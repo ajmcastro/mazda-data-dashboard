@@ -10,6 +10,7 @@ Usage: python -m mazda_dash.contract --out ../mobile/contract
 """
 
 import argparse
+import dataclasses
 import json
 import os
 import shutil
@@ -245,6 +246,7 @@ def record(client: TestClient) -> list[dict]:
         rec.get("/api/day", date=bad)
 
     rec.get("/api/service-log")
+    rec.get("/api/car-mesh")  # the sample cars have none: the same 404 on both apps
     rec.get("/api/signals/values")
     rec.get("/api/status/tire-forecast")
     rec.get("/api/forecast")
@@ -313,7 +315,8 @@ def generate(out: Path, source_db: Path | None = None, model_id: str = "cx5") ->
     """Record the goldens of one model into ``out``. With ``source_db`` (e.g. your real database) that
     database is used instead of the model's sample data; it is copied first because the alert requests
     change state."""
-    model = load_registry(REPO).get(model_id)
+    # mesh_dir=None: the owner's bought 3D model (M73) never goes into a recorded pack
+    model = dataclasses.replace(load_registry(REPO).get(model_id), mesh_dir=None)
     out.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
         db = Path(tmp) / "contract.duckdb"

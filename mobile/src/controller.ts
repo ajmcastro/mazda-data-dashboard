@@ -9,7 +9,7 @@
 import { Api, type ModelInfo, type Summary } from './engine/api'
 import { replayAcks } from './engine/alerts'
 import { Con, type RawDb } from './engine/db'
-import { clearDatabase, loadPack, readPack, type Manifest } from './engine/pack'
+import { clearDatabase, loadPack, packMesh, readPack, type Manifest } from './engine/pack'
 import {
   deleteAllStoredData, deleteStoredModel, discardLegacyPack, ModelAckStore, readStoredPacks, readStoredSummaries,
   writeStoredPack, writeStoredSummary, type StoredPack,
@@ -174,6 +174,7 @@ export class DataController {
       hidden_pages: p.manifest.model.hidden_pages,
       body: p.manifest.model.body ?? null, // a pack made before M41 has none: the generic car is drawn
       layout: p.manifest.model.layout ?? [], // a pack made before M59 has none: nothing is placed
+      mesh: p.manifest.model.mesh ?? false, // the owner's own 3D model (M73): a pack made before has none
       has_data: true,
       first_day: p.manifest.first_data_day,
       last_day: p.manifest.last_data_day,
@@ -290,6 +291,7 @@ export class DataController {
     this.acks.use(id)
     await replayAcks(new Con(raw), this.acks)
     this.api.use(raw, id)
+    this.api.setMesh(manifest.model.mesh ? packMesh(stored.bytes) : null)
     this.stored.set(id, { ...stored, manifest })
     await this.summariseLoaded(stored)
     this.publishSummaries()

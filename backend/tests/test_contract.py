@@ -44,6 +44,8 @@ def test_every_api_route_has_a_successful_golden_case(golden):
             )
         ):
             continue
+        if route.path == "/api/car-mesh":
+            continue  # the sample cars have no 3D model: its golden is the 404 (test_car_mesh.py tests a file)
         if route.path in ("/api/import", "/api/imports"):
             continue  # loading Mazda's files is the Mac's job (M53): tested in test_import.py
         if route.path == "/api/service-log" and "POST" in route.methods:

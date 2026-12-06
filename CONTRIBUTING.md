@@ -83,7 +83,8 @@ The code tour is in [CLAUDE.md](CLAUDE.md); the ones that matter most when chang
     part and nothing else, so the list and the drawing cannot disagree. `three` stays in the chunk that is loaded with
     the view: only `scene.ts` and `Car3D.tsx` import it (a test fails otherwise). It renders on a change, never in a
     loop. Colours come from the CSS variables; red and amber mean "check" and "open", so details such as the tail
-    lights are drawn in neutral tones. No model files and no textures: a car's shape is numbers in `car3d/shapes/`.
+    lights are drawn in neutral tones. No model files and no textures in the repository: a car's shape is numbers in
+    `car3d/shapes/`. An owner may draw their own model file instead (M73, `models3d/`, gitignored): never commit one.
 14. **A new car shape.** Take a flat photo of the car's side from far away (zoom in, so the lens distorts less),
     plus front and rear. Trace the outline as fractions (`p` along the car by the axles, `h` of the height; see
     `shapes/traced.ts`) into a `Traced` spec like `shapes/cx5.ts`, add its name to `SHAPES` in

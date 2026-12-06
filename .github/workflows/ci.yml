@@ -83,11 +83,12 @@ jobs:
       - run: cd mobile && npm ci
       - run: make mobile-test
       - run: make mobile-build
-      - name: The build holds the synthetic demo packs (one per model) and no other data pack
+      - name: The build holds the synthetic demo packs (one per model), no other data pack and no 3D model file
         run: |
           test -f mobile/dist/demo-cx5.cx5pack
           test -f mobile/dist/demo-cx60.cx5pack
           test -z "$(find mobile/dist -name '*.cx5pack' ! -name 'demo-*.cx5pack')"
+          test -z "$(find mobile/dist -iname '*.glb' -o -iname '*.gltf' -o -iname '*.fbx' -o -iname '*.obj' -o -iname '*.blend')"
       - name: The 3D view is a chunk of its own and the service worker precaches it (it must work offline)
         run: |
           ls mobile/dist/assets/Car3D-*.js

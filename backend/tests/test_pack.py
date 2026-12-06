@@ -1,5 +1,6 @@
 """The data pack for the offline mobile app: contents, privacy, and that it can rebuild every view."""
 
+import dataclasses
 import json
 import zipfile
 from pathlib import Path
@@ -283,9 +284,9 @@ def test_the_manifest_names_the_car_model(tmp_path):
     registry = load_registry(Path(__file__).parents[2])
     generate(tmp_path / "data")
     ingest(tmp_path / "data", tmp_path / "m.duckdb", CONFIG)
-    manifest = build_pack(
-        tmp_path / "m.duckdb", tmp_path / "m.cx5pack", model=registry.get("cx60")
-    )
+    # mesh_dir=None: never pack the owner's bought 3D model (M73) in a test
+    cx60 = dataclasses.replace(registry.get("cx60"), mesh_dir=None)
+    manifest = build_pack(tmp_path / "m.duckdb", tmp_path / "m.cx5pack", model=cx60)
     assert manifest["format"] == 2
     assert manifest["model"] == {
         "id": "cx60",
@@ -294,6 +295,7 @@ def test_the_manifest_names_the_car_model(tmp_path):
         "hidden_pages": [],
         "body": registry.get("cx60").body.as_dict(),
         "layout": [u.as_dict() for u in registry.get("cx60").layout],
+        "mesh": False,
     }
     assert manifest["model"]["body"]["steering"] in ("left", "right")
     assert plain_body(tmp_path) is None

@@ -41,6 +41,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/car-mesh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Car Mesh
+         * @description The owner's own 3D model of the car (M73): ``models3d/<id>/car.glb``, made by ``make car-mesh``. Never in
+         *     the repository or the demo; 404 when the model has none.
+         */
+        get: operations["car_mesh_api_car_mesh_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/span": {
         parameters: {
             query?: never;
@@ -2300,6 +2321,11 @@ export interface components {
              * @default []
              */
             layout: components["schemas"]["ModelUnit"][];
+            /**
+             * Mesh
+             * @default false
+             */
+            mesh: boolean;
             /** Has Data */
             has_data: boolean;
             /** First Day */
@@ -3426,6 +3452,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ModelInfo"][];
+                };
+            };
+        };
+    };
+    car_mesh_api_car_mesh_get: {
+        parameters: {
+            query?: {
+                /** @description Model id from /api/models; the default model when omitted */
+                model?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "model/gltf-binary": unknown;
+                };
+            };
+            /** @description No 3D model for this car (see `make car-mesh`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

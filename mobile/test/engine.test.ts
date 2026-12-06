@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { Api, createFetch } from '../src/engine/api'
+import { Api, createFetch, NO_MESH } from '../src/engine/api'
 import { MemoryAckStore, replayAcks } from '../src/engine/alerts'
 import { bind, Con, Ts } from '../src/engine/db'
-import { loadPack, PackError, readPack } from '../src/engine/pack'
+import { loadPack, MESH_IN_PACK, packMesh, PackError, readPack } from '../src/engine/pack'
+import { unzipSync, zipSync } from 'fflate'
 import { pyRound } from '../src/engine/pyround'
 import { nodeDb } from './support/node-db'
 
@@ -90,6 +91,35 @@ describe('fetch adapter', () => {
   it('health reports data once a pack is loaded', async () => {
     const { api } = await fresh()
     expect((await api.handle('GET', '/api/health')).body).toMatchObject({ status: 'ok', has_data: true })
+  })
+})
+
+describe("the owner's own 3D model (M73)", () => {
+  const glb = new Uint8Array([0x67, 0x6c, 0x54, 0x46, 2, 0, 0, 0])
+
+  it('is served from the loaded pack as bytes, and is a 404 without one', async () => {
+    const { api, raw } = await fresh()
+    const none = await api.handle('GET', '/api/car-mesh?model=cx5')
+    expect(none).toEqual({ status: 404, body: { detail: NO_MESH } })
+    api.setMesh(glb)
+    const f = createFetch(api, globalThis.fetch)
+    const r = await f('http://localhost/api/car-mesh?model=cx5')
+    expect(r.status).toBe(200)
+    expect(r.headers.get('content-type')).toBe('model/gltf-binary')
+    expect(new Uint8Array(await r.arrayBuffer())).toEqual(glb)
+    // another model's is never answered from this pack
+    expect((await api.handle('GET', '/api/car-mesh?model=cx60')).status).toBe(404)
+    // loading a pack (another car, or the same one again) forgets the file until the controller sets it
+    api.use(raw, 'cx5')
+    expect((await api.handle('GET', '/api/car-mesh')).status).toBe(404)
+  })
+
+  it('is read from the pack only when it holds one', () => {
+    const bytes = packBytes()
+    expect(packMesh(bytes)).toBeNull()
+    const withMesh = zipSync({ ...unzipSync(bytes), [MESH_IN_PACK]: glb }, { level: 0 })
+    expect(packMesh(withMesh)).toEqual(glb)
+    expect(readPack(withMesh).manifest.model.id).toBe('cx5') // the extra file does not upset the reader
   })
 })
 

@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Literal
 
 import duckdb
-from fastapi import Body, Depends, FastAPI, HTTPException, Query
+from fastapi import Body, Depends, FastAPI, HTTPException, Query, Response
 
 from ..forecast import FORECAST_SQL as PACE_SQL
 from ..importer import ImportBusy, ImportRefused, import_upload, past_imports
@@ -96,11 +96,42 @@ def list_models():
                 hidden_pages=list(model.hidden_pages),
                 body=m.ModelBody(**model.body.as_dict()) if model.body else None,
                 layout=[m.ModelUnit(**u.as_dict()) for u in model.layout],
+                mesh=mesh_of(model) is not None,
                 has_data=path.exists(),
                 **_span(path),
             )
         )
     return out
+
+
+NO_MESH = "No 3D model for this car (see `make car-mesh`)"
+
+
+def mesh_of(model: Model) -> Path | None:
+    """The model's own 3D file, but never under ``MAZDA_DB`` (tests and the goldens answer another database:
+    the owner's bought file must not end up in what they record)."""
+    return None if os.environ.get("MAZDA_DB") else model.mesh_path
+
+
+@app.get(
+    "/api/car-mesh",
+    response_class=Response,
+    responses={
+        200: {"content": {"model/gltf-binary": {}}},
+        404: {"description": NO_MESH},
+    },
+)
+def car_mesh(model: Model = Selected):
+    """The owner's own 3D model of the car (M73): ``models3d/<id>/car.glb``, made by ``make car-mesh``. Never in
+    the repository or the demo; 404 when the model has none."""
+    path = mesh_of(model)
+    if path is None:
+        raise HTTPException(404, NO_MESH)
+    return Response(
+        path.read_bytes(),
+        media_type="model/gltf-binary",
+        headers={"Cache-Control": "no-cache"},
+    )
 
 
 @app.get("/api/span", response_model=m.DataSpan)

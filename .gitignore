@@ -27,3 +27,6 @@ mobile/contract/
 
 # Mazda's own documentation (PDFs sent to the owner; not ours to publish, see PLAN.md M72)
 docs/mazda-pdfs/
+
+# Bought 3D car models (M73): kept on this Mac only, never committed or deployed
+models3d/

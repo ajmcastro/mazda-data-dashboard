@@ -76,6 +76,54 @@
         }
       }
     },
+    "/api/car-mesh": {
+      "get": {
+        "summary": "Car Mesh",
+        "description": "The owner's own 3D model of the car (M73): ``models3d/<id>/car.glb``, made by ``make car-mesh``. Never in\nthe repository or the demo; 404 when the model has none.",
+        "operationId": "car_mesh_api_car_mesh_get",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Model id from /api/models; the default model when omitted",
+              "title": "Model"
+            },
+            "description": "Model id from /api/models; the default model when omitted"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "model/gltf-binary": {}
+            }
+          },
+          "404": {
+            "description": "No 3D model for this car (see `make car-mesh`)"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/span": {
       "get": {
         "summary": "Data Span",
@@ -8082,6 +8130,11 @@
             "type": "array",
             "title": "Layout",
             "default": []
+          },
+          "mesh": {
+            "type": "boolean",
+            "title": "Mesh",
+            "default": false
           },
           "has_data": {
             "type": "boolean",

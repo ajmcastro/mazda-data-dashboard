@@ -16,6 +16,8 @@ export interface PackModel {
   body?: PackBody | null
   /** the control units the owner placed (M59); absent in a pack made before */
   layout?: PackUnit[]
+  /** the pack holds the owner's own 3D model as `car.glb` (M73); absent in a pack made before */
+  mesh?: boolean
 }
 
 /** A control unit the owner placed (`layout.yaml`): a zone, or fractions of the car. */
@@ -52,6 +54,15 @@ export interface Manifest {
 }
 
 export class PackError extends Error {}
+
+/** Where the owner's own 3D model is in a pack (`MESH_IN_PACK` in pack.py). */
+export const MESH_IN_PACK = 'car.glb'
+
+/** The owner's own 3D model in a pack (M73), or null; reads only that file of the zip. */
+export function packMesh(bytes: Uint8Array): Uint8Array | null {
+  const files = unzipSync(bytes, { filter: (f) => f.name === MESH_IN_PACK })
+  return files[MESH_IN_PACK] ?? null
+}
 
 /** Signal families the views read (`starts_with(signal, '<prefix>')`): the warning-lamp bit flags. */
 export function usedSignalPrefixes(sql: string = viewsSql): string[] {

@@ -8,7 +8,8 @@ import { ANIMATE, fmtDateTime } from '../lib'
 import { carGeometry, type Body } from './geometry'
 import { COMPACT_WIDTH, LABEL, PIN_RADIUS, labelText, labelledParts, layoutLabels, layoutPins, type Pin, type Placed, type Side } from './labels'
 import { VIEWS, dragOrbit, keyOrbit, mixOrbit, viewOrbit, zoomOrbit, type Orbit, type ViewId } from './orbit'
-import { CarScene, webglAvailable } from './scene'
+import { meshFrame, type MeshFrame } from './mesh'
+import { CarScene, loadCarMesh, webglAvailable, type LoadedMesh } from './scene'
 
 const TWEEN_MS = 320
 /** A press that moves less than this many pixels is a click on a part, not a drag. */
@@ -19,12 +20,45 @@ const CLICK_SLOP = 5
  * It draws `car` (from `car.ts`) and nothing else, so it always agrees with the list. `onFail` is called when
  * the browser cannot draw it (no WebGL, or the context was lost); the panel then shows the list.
  */
-export default function Car3D({ car, body, onFail }: { car: CarState; body?: Partial<Body>; onFail: (why: string) => void }) {
+export default function Car3D({
+  car, body, onFail, file, onFileFail,
+}: {
+  car: CarState
+  body?: Partial<Body>
+  onFail: (why: string) => void
+  /** The owner's own model file (M73), drawn instead of the built-in car; null or absent: the built-in car. */
+  file?: ArrayBuffer | 'pending' | null
+  /** The file could not be read: the panel goes back to the built-in car and says why. */
+  onFileFail?: (why: string) => void
+}) {
   const geometry = useMemo(() => carGeometry(body), [body])
+  const [loaded, setLoaded] = useState<{ mesh: LoadedMesh; frame: MeshFrame; file: ArrayBuffer } | null>(null)
+  const fileFailRef = useRef(onFileFail)
+  useEffect(() => {
+    fileFailRef.current = onFileFail
+  })
+  // the file is read first; the scene is made once it is (no built-in car flashing in between)
+  useEffect(() => {
+    if (!file || file === 'pending') return
+    let cancelled = false
+    loadCarMesh(file.slice(0))
+      .then((mesh) => {
+        if (!cancelled) setLoaded({ mesh, frame: meshFrame(mesh.boxes, mesh.all, geometry, geometry.body.steering), file })
+      })
+      .catch(() => {
+        if (!cancelled) fileFailRef.current?.(tr('The 3D model file could not be read.'))
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [file, geometry])
+  const drawn = file && file !== 'pending' && loaded?.file === file ? loaded : null
+  const waiting = !!file && !drawn
+  const radius = drawn ? drawn.frame.radius : geometry.radius
   const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const sceneRef = useRef<CarScene | null>(null)
-  const orbitRef = useRef<Orbit>(viewOrbit('front', geometry.radius))
+  const orbitRef = useRef<Orbit>(viewOrbit('front', radius))
   const sidesRef = useRef(new Map<PartId, Side>())
   const sizeRef = useRef({ width: 0, height: 0 })
   const tweenRef = useRef(0)
@@ -90,16 +124,18 @@ export default function Car3D({ car, body, onFail }: { car: CarState; body?: Par
     const canvas = canvasRef.current
     const wrap = wrapRef.current
     if (!canvas || !wrap) return
+    if (waiting) return
     let scene: CarScene
     try {
       if (!webglAvailable()) throw new Error('no WebGL') // asked first: three.js logs an error when it finds out itself
-      scene = new CarScene(canvas, geometry, () => failRef.current(tr('The 3D view was interrupted by the browser.')))
+      const lost = () => failRef.current(tr('The 3D view was interrupted by the browser.'))
+      scene = new CarScene(canvas, geometry, lost, drawn ? { loaded: drawn.mesh, frame: drawn.frame, steering: geometry.body.steering } : undefined)
     } catch {
       failRef.current(tr('This browser cannot draw the 3D view (WebGL is not available).'))
       return
     }
     sceneRef.current = scene
-    orbitRef.current = viewOrbit('front', geometry.radius)
+    orbitRef.current = viewOrbit('front', radius)
 
     const fit = () => {
       const { width, height } = wrap.getBoundingClientRect()
@@ -126,7 +162,7 @@ export default function Car3D({ car, body, onFail }: { car: CarState; body?: Par
       if (!e.ctrlKey && !e.metaKey) return
       e.preventDefault()
       stopTween()
-      orbitRef.current = zoomOrbit(orbitRef.current, Math.exp(e.deltaY * 0.01), geometry.radius)
+      orbitRef.current = zoomOrbit(orbitRef.current, Math.exp(e.deltaY * 0.01), radius)
       refresh()
     }
     canvas.addEventListener('wheel', wheel, { passive: false })
@@ -140,12 +176,12 @@ export default function Car3D({ car, body, onFail }: { car: CarState; body?: Par
       sceneRef.current = null
       scene.dispose()
     }
-  }, [geometry, refresh])
+  }, [geometry, drawn, waiting, radius, refresh])
 
   useEffect(() => {
     sceneRef.current?.setCar(car, selected)
     refresh()
-  }, [car, selected, geometry, refresh])
+  }, [car, selected, geometry, drawn, refresh])
 
   const toggle = (id: PartId | null) => setSelected((now) => (id === null || now === id ? null : id))
 
@@ -168,7 +204,7 @@ export default function Car3D({ car, body, onFail }: { car: CarState; body?: Par
     drag.x = e.clientX
     drag.y = e.clientY
     drag.moved += Math.abs(dx) + Math.abs(dy)
-    orbitRef.current = dragOrbit(orbitRef.current, dx, dy, geometry.radius)
+    orbitRef.current = dragOrbit(orbitRef.current, dx, dy, radius)
     refresh()
   }
   const onPointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -182,9 +218,9 @@ export default function Car3D({ car, body, onFail }: { car: CarState; body?: Par
     if (e.key === 'Escape') return setSelected(null)
     if (e.key === 'Home') {
       e.preventDefault()
-      return moveTo(viewOrbit('front', geometry.radius))
+      return moveTo(viewOrbit('front', radius))
     }
-    const next = keyOrbit(orbitRef.current, e.key, geometry.radius)
+    const next = keyOrbit(orbitRef.current, e.key, radius)
     if (!next) return
     e.preventDefault()
     stopTween()
@@ -192,8 +228,8 @@ export default function Car3D({ car, body, onFail }: { car: CarState; body?: Par
     refresh()
   }
 
-  const view = (id: ViewId) => moveTo(viewOrbit(id, geometry.radius))
-  const zoom = (factor: number) => moveTo(zoomOrbit(orbitRef.current, factor, geometry.radius))
+  const view = (id: ViewId) => moveTo(viewOrbit(id, radius))
+  const zoom = (factor: number) => moveTo(zoomOrbit(orbitRef.current, factor, radius))
   const byId = new Map(car.parts.map((p) => [p.id, p]))
   const picked = selected ? byId.get(selected) : undefined
   const pickedBadge = picked ? stateBadge(picked) : null
@@ -272,7 +308,11 @@ export default function Car3D({ car, body, onFail }: { car: CarState; body?: Par
           <button type="button" onClick={() => zoom(0.8)} aria-label={tr('Zoom in')}>+</button>
         </div>
         <span className="muted car3d-hint">
-          {compact ? tr('Drag sideways to turn · schematic shape, not the real body') : tr('Drag to turn · Ctrl + scroll to zoom · schematic shape, not the real body')}
+          {waiting
+            ? tr('Reading the 3D model…')
+            : drawn
+              ? compact ? tr('Drag sideways to turn · your own 3D model') : tr('Drag to turn · Ctrl + scroll to zoom · your own 3D model')
+              : compact ? tr('Drag sideways to turn · schematic shape, not the real body') : tr('Drag to turn · Ctrl + scroll to zoom · schematic shape, not the real body')}
         </span>
       </div>
 

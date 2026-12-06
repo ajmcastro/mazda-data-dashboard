@@ -1,6 +1,6 @@
 import { msg, tr, trn } from '../i18n'
 import { Component, lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { useAlerts, useCarWarnings, useDoors, useOilService, useOverview, useSignalValues, useStatusTimeline, useTireForecast, useTires, useUnusualReports, useFrameVoltage } from '../api/hooks'
+import { useAlerts, useCarMesh, useCarWarnings, useDoors, useOilService, useOverview, useSignalValues, useStatusTimeline, useTireForecast, useTires, useUnusualReports, useFrameVoltage } from '../api/hooks'
 import { meanings } from '../signals'
 import { engineNote } from '../voltage'
 import { MOMENT_MINUTES, momentOf, moments, reasonText } from '../unusual'
@@ -10,12 +10,21 @@ import {
   carNotes, CAR_VIEW_KEY, carHeadline, carState, carView, listedParts, parseCarView, stateBadge, type CarState, type CarView, type PartGroup, alertCounts, SCRUB_NOTE, carStateAt, reportText,
 } from '../car'
 import { bodyOfModel } from '../car3d/shapes/common' // not geometry.ts: the outlines belong in the 3D chunk
+import { DRAWING_KEY, parseDrawing, type Drawing } from '../car3d/mesh'
 import { ANIMATE, fmtDateTime } from '../lib'
 import { useCurrentModel } from '../model'
 import { Badge, Panel, QueryState } from './ui'
 
 // three.js is only fetched when the 3D view is shown (PLAN.md M39): keep this the only import of it
 const Car3D = lazy(() => import('../car3d/Car3D'))
+
+function savedDrawing(): Drawing {
+  try {
+    return parseDrawing(localStorage.getItem(DRAWING_KEY))
+  } catch {
+    return 'model'
+  }
+}
 
 function savedView(): CarView {
   try {
@@ -126,12 +135,30 @@ export function CarPanel() {
     return () => clearInterval(timer)
   }, [playing, total])
   // the model's own dimensions and steering side (model.yaml `body:`); none = the generic car
-  const modelBody = useCurrentModel().model?.body
+  const current = useCurrentModel().model
+  const modelBody = current?.body
   const body = useMemo(() => bodyOfModel(modelBody), [modelBody])
+  // the owner's own 3D model (M73), when the car has one: chosen per device, the model file by default
+  const hasFile = !!current?.mesh
+  const [drawing, setDrawing] = useState(savedDrawing)
+  const [fileFailed, setFileFailed] = useState<string | null>(null)
   const [choice, setChoice] = useState(savedView)
   const [failed, setFailed] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const view = carView(choice, failed)
+  const wantsFile = hasFile && drawing === 'model' && view === '3d' && !fileFailed
+  const mesh = useCarMesh(wantsFile)
+  // 'pending' while it is fetched, so the built-in car does not flash up first
+  const file = !wantsFile || mesh.isError || mesh.data === null ? null : (mesh.data ?? 'pending')
+  const drawWith = (next: Drawing) => {
+    setDrawing(next)
+    setFileFailed(null) // asking again is a retry
+    try {
+      localStorage.setItem(DRAWING_KEY, next)
+    } catch {
+      /* not remembered */
+    }
+  }
   const choose = (next: CarView) => {
     setChoice(next)
     if (next === '3d') {
@@ -156,14 +183,23 @@ export function CarPanel() {
               <button type="button" aria-pressed={view === 'list'} onClick={() => choose('list')}>{tr('List')}</button>
             </div>
           )}
+          {car.hasData && hasFile && view === '3d' && (
+            <div className="theme-toggle" role="group" aria-label={tr('How the car is drawn')}>
+              <button type="button" aria-pressed={drawing === 'built-in'} onClick={() => drawWith('built-in')}>{tr('Built-in')}</button>
+              <button type="button" aria-pressed={drawing === 'model'} onClick={() => drawWith('model')}>{tr('Model file')}</button>
+            </div>
+          )}
         </div>
         {car.hasData && (
           <>
             {failed && choice === '3d' && <p className="muted car-failed">{failed} {tr('Showing the list instead.')}</p>}
+            {(fileFailed || (wantsFile && mesh.isError)) && (
+              <p className="muted car-failed">{fileFailed ?? tr('The 3D model file could not be loaded.')} {tr('Showing the built-in car instead.')}</p>
+            )}
             {view === '3d' ? (
               <Guard key={attempt} onError={setFailed}>
                 <Suspense fallback={list}>
-                  <Car3D car={car} body={body} onFail={setFailed} />
+                  <Car3D car={car} body={body} onFail={setFailed} file={file} onFileFail={setFileFailed} />
                 </Suspense>
               </Guard>
             ) : (

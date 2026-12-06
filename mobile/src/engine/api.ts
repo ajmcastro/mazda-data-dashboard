@@ -33,6 +33,9 @@ import type { PackBody, PackUnit } from './pack'
 import { trendsMonthly } from './trends'
 import { unmapped, warningDaily, warningEvents, warningFrequency } from './warnings'
 
+/** The same text as the Python API's 404 (NO_MESH in api/app.py). */
+export const NO_MESH = 'No 3D model for this car (see `make car-mesh`)'
+
 export interface ApiResponse {
   status: number
   body: unknown
@@ -47,6 +50,7 @@ export interface ModelInfo {
   hidden_pages: string[]
   body: PackBody | null
   layout?: PackUnit[]
+  mesh?: boolean
   has_data: boolean
   first_day: string | null
   last_day: string | null
@@ -79,6 +83,7 @@ export class Api {
   private loadedModel: string | null = null
   private models: ModelInfo[] = []
   private summaries = new Map<string, Summary>()
+  private mesh: Uint8Array | null = null
   private readonly routes: Route[] = []
   private readonly database: string
 
@@ -92,6 +97,10 @@ export class Api {
     }
     add('GET', '/api/health', async () => ({ status: 'ok', database: this.database, has_data: this.con !== null, writable: false }), false)
     add('GET', '/api/models', async () => this.models, false)
+    add('GET', '/api/car-mesh', async () => {
+      if (!this.mesh) throw new HttpError(404, NO_MESH)
+      return this.mesh
+    }, false)
     add('GET', '/api/span', span)
     add('GET', '/api/garage', garage)
     add('GET', '/api/overview', overview)
@@ -150,6 +159,12 @@ export class Api {
   use(raw: RawDb | null, model: string | null = null): void {
     this.con = raw ? new Con(raw) : null
     this.loadedModel = raw ? model : null
+    this.mesh = null
+  }
+
+  /** The loaded car's own 3D model (`car.glb` of its pack, M73), served by GET /api/car-mesh. */
+  setMesh(bytes: Uint8Array | null): void {
+    this.mesh = bytes
   }
 
   /**
@@ -221,6 +236,9 @@ export function createFetch(api: Api, passthrough: typeof fetch = globalThis.fet
     const url = new URL(request.url)
     if (!url.pathname.startsWith('/api/') && url.pathname !== '/api') return passthrough(input, init)
     const { status, body } = await api.handle(request.method, url.pathname + url.search)
+    if (body instanceof Uint8Array) {
+      return new Response(body as BufferSource, { status, headers: { 'content-type': 'model/gltf-binary' } })
+    }
     return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
   }
 }

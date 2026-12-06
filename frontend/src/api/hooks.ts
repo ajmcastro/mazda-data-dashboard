@@ -30,6 +30,25 @@ export const useOverview = () => {
 }
 
 /** The car models, with what data each has. The phone app has no such route (one pack, one model). */
+/**
+ * The owner's own 3D model of the car on screen (M73): the bytes of its car.glb, or null when it has none.
+ * Asked only when `enabled` (the model list says there is one and the reader wants it); kept for the visit.
+ */
+export const useCarMesh = (enabled: boolean) => {
+  const { model } = useRangeQuery()
+  return useQuery({
+    queryKey: ['car-mesh', model],
+    enabled,
+    staleTime: Infinity,
+    queryFn: async () => {
+      const { data, response } = await client.GET('/api/car-mesh', { params: { query: { model } }, parseAs: 'arrayBuffer' })
+      if (response.status === 404) return null
+      if (!response.ok || !(data instanceof ArrayBuffer)) throw new Error(`HTTP ${response.status}`)
+      return data
+    },
+  })
+}
+
 export const useModels = () =>
   useQuery({
     queryKey: ['models'],

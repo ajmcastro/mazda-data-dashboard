@@ -100,6 +100,7 @@ model, and where this project keeps it, so that **nothing from one model leaks i
 | Alert rules and thresholds | `config/models/<id>/alerts.yaml` | per model; built-in defaults when absent |
 | Pages with no data for the model | `pages:` in `config/models/<id>/model.yaml` | the page leaves the navigation |
 | The car's outer dimensions, steering side and outline (3D drawing on Status) | `body:` in `config/models/<id>/model.yaml` (`length_mm`, `width_mm`, `height_mm`, `wheelbase_mm`, `track_mm`, `wheel_diameter_mm`, `steering`, `shape`) | optional; millimetres; `shape` names an outline the code can draw (`generic`, `cx5`, `cx60`); served by `GET /api/models` and carried in the data pack's manifest. No new data is read for the drawing: it shows the status figures the other panels already use |
+| The owner's own 3D model of the car (3D drawing on Status, M73) | `models3d/<id>/car.glb`, made by `make car-mesh` from the files in `models3d/<id>/` and `mesh.yaml` | optional; gitignored, never in the demo; served by `GET /api/car-mesh` (404 without one), flagged as `mesh` by `GET /api/models`, and carried in the data pack as `car.glb` |
 | How many diagnostic reports, and when | the exports you download | each dump is a report of its own (content hash) |
 | The vehicle | one VIN per model folder | `make ingest` warns when a database holds two |
 

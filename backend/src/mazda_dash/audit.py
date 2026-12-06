@@ -100,9 +100,14 @@ def audit(data_dir: Path, repo: Path, extra: list[str] | None = None) -> Report:
 
     for path in files:
         rel = str(path.relative_to(repo))
-        # data packs for the phone app (*.cx5pack) hold the VIN too: only gitignored ones are fine
-        if re.search(r"\.(duckdb|wal|cx5pack)$|(^|/)\.env$", rel) or rel.startswith(
-            "data/"
+        # data packs for the phone app (*.cx5pack) hold the VIN too: only gitignored ones are fine; and the
+        # owner's bought 3D models (M73) are theirs, never published (models3d/ and any 3D model file)
+        if (
+            re.search(r"\.(duckdb|wal|cx5pack)$|(^|/)\.env$", rel)
+            or rel.startswith(("data/", "models3d/"))
+            or re.search(
+                r"\.(glb|gltf|fbx|obj|blend|blend1|max|3ds)$", rel, re.IGNORECASE
+            )
         ):
             report.bad_files.append(rel)
             continue

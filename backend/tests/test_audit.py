@@ -99,6 +99,23 @@ def test_flags_data_packs_unless_gitignored(repo):
     assert report.bad_files == ["mine.cx5pack"] and not report.clean
 
 
+def test_flags_bought_3d_models_unless_gitignored(repo):
+    """The owner's bought 3D models (M73) are never published: the folder, or a model file anywhere."""
+    repo_dir, data = repo
+    (repo_dir / "models3d" / "cx5").mkdir(parents=True)
+    (repo_dir / "models3d" / "cx5" / "mesh.yaml").write_text("source: a.blend\n")
+    (repo_dir / "car.glb").write_bytes(b"glTF")
+    (repo_dir / "Scene.BLEND").write_bytes(b"BLENDER")
+    report = audit(data, repo_dir)
+    assert sorted(report.bad_files) == [
+        "Scene.BLEND",
+        "car.glb",
+        "models3d/cx5/mesh.yaml",
+    ]
+    (repo_dir / ".gitignore").write_text("models3d/\n*.glb\n*.BLEND\n")
+    assert audit(data, repo_dir).bad_files == []
+
+
 def test_mask_hides_most_of_the_value():
     assert "REALVIN" not in mask(SECRET_VIN)
     assert mask("abc") == "abc"

@@ -194,6 +194,8 @@ class Model:
     ] = ()  # layout.yaml: the control units the owner placed (M59)
     legacy: tuple[str, ...] = ()  # what is still in the single-car layout: "data", "db"
     db_prefix: str = ""  # MAZDA_DB_PREFIX: the demo keeps its databases apart from yours (demo-cx5.duckdb)
+    # models3d/<id>/ (M73): the owner's bought 3D model, gitignored; None for the demo, which never shows it
+    mesh_dir: Path | None = None
 
     @property
     def codes_dir(self) -> Path:
@@ -216,6 +218,12 @@ class Model:
     @property
     def alerts_path(self) -> Path:
         return self.config_dir / "alerts.yaml"
+
+    @property
+    def mesh_path(self) -> Path | None:
+        """car.glb made by `make car-mesh` (M73), when there is one."""
+        path = self.mesh_dir / "car.glb" if self.mesh_dir else None
+        return path if path and path.is_file() else None
 
     @property
     def pack_path(self) -> Path:
@@ -315,6 +323,7 @@ def _load_model(root: Path, model_id: str) -> Model:
         layout=load_layout(config_dir / "layout.yaml"),
         legacy=tuple(legacy),
         db_prefix=prefix,
+        mesh_dir=None if prefix else root / "models3d" / model_id,
     )
 
 

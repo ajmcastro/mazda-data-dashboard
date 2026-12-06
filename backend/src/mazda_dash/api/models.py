@@ -48,6 +48,7 @@ class ModelInfo(BaseModel):
     hidden_pages: list[str] = []
     body: ModelBody | None = None
     layout: list[ModelUnit] = []
+    mesh: bool = False  # the owner's own 3D model (M73): GET /api/car-mesh serves it
     has_data: bool
     first_day: date | None = None
     last_day: date | None = None

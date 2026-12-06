@@ -155,8 +155,8 @@ With more than one car model loaded, the sidebar has a model selector (here the 
 - [Try it in two minutes (no data needed)](#try-it-in-two-minutes-no-data-needed)
 - [What is in the dashboard](#what-is-in-the-dashboard): the pages, the words used, units, language, periods
 - [Use your own data](#use-your-own-data): getting it from Mazda, loading it, car models, and the optional
-  settings (time zone, fuel cost, warning episodes, fill-ups, looking ahead, service log, fault map, clues for unknown codes, sharing
-  code descriptions)
+  settings (time zone, fuel cost, warning episodes, fill-ups, looking ahead, service log, fault map, your own 3D model, clues for
+  unknown codes, sharing code descriptions)
 - [Use it on your iPhone](#use-it-on-your-iphone-offline-with-your-data-on-the-phone)
 - [Alerts](#alerts) · [Commands](#commands) · [How it works](#how-it-works) · [Limitations](#limitations)
 - [Privacy](#privacy) · [Troubleshooting](#troubleshooting) · [Development](#development)
@@ -598,6 +598,47 @@ units:
 
 Restart the dashboard to see it (no `make ingest` needed); the phone shows it after a new pack.
 
+### Use your own 3D model (optional)
+
+The 3D view on the Status page draws a car built in code. If you have a 3D model of your car (bought or made), the
+dashboard can draw that instead, with the same colours for each part's state, the same opening doors, hood and
+tailgate, and the same labels. Each device chooses: **Built-in** or **Model file**, next to the 3D / List switch
+(the model file is shown by default when there is one).
+
+**Your model files never leave your machine through this project**: `models3d/` is git-ignored, `make audit` fails on
+any 3D model file git would publish, and the demo and the published phone app never use one. A model file does go
+into the phone pack you make with `make mobile-pack`, so check its licence before you give that pack to anyone.
+
+1. Install [Blender](https://www.blender.org) (free): `brew install --cask blender`. It reads the files and makes
+   them small enough for a phone; scripts saved inside a `.blend` file are never run.
+2. Put the files as you got them in `models3d/<id>/` (for example `models3d/cx5/`). Blender reads `.blend`, `.fbx`,
+   `.obj` and `.glb`; a 3ds Max `.max` file cannot be read, so use the OBJ or FBX export that usually comes with it.
+3. Look at the file: `make car-mesh-inspect MODEL=cx5 SOURCE="export/my car.fbx"`. It lists every piece with its
+   size and position, and the loose parts each piece is made of.
+4. Write `models3d/<id>/mesh.yaml`:
+
+   ```yaml
+   source: export/my car.fbx              # the file, relative to this folder
+   axes: {front: -y, up: +z, right: -x}   # where the file's front, top and right side point, as the listing shows
+   unit_m: 1.0                            # metres per unit of the file (0.001 for millimetres)
+   budget: 150000                         # triangles at most (the default)
+   hide: [interior, plate]                # pieces left out (number plates, seats, brake discs)
+   tones: {glass: [windscreen]}           # a colour for whole pieces; otherwise from the material's name
+   parts:                                 # the parts the dashboard shows a state for
+     door_front_left: [front_left_door]   # whole pieces, by name...
+     wheel_fl:                            # ...or the loose parts of pieces whose centre is in a box (metres:
+       - {piece: [tires, rims], box: {x: [0, 3], side: left}}  #  front +x, up +y, right +z, centred)
+   ```
+
+   The parts are `wheel_fl`, `wheel_fr`, `wheel_rl`, `wheel_rr`, `door_front_left`, `door_front_right`,
+   `door_rear_left`, `door_rear_right`, `hood`, `trunk` and `fuel`. Doors are named by side; the dashboard knows which
+   is the driver's from `steering` in `model.yaml`. Run `make car-mesh-inspect MODEL=<id>` again (without `SOURCE`)
+   to see positions in these axes, with a *suggested* part beside the loose parts that look like one: check each
+   suggestion before you use it. Add `faces: true` to a box to cut a single piece by each face's position instead
+   (a side window that runs across both doors).
+5. Make the file the dashboard reads: `make car-mesh MODEL=<id>` writes `models3d/<id>/car.glb` (a few MB). Reload
+   the Status page. For the phone, run `make mobile-pack` again and import the new pack.
+
 ### Service log (optional)
 
 Keep a note of what was done to the car and the dashboard shows it on the Status page, as marks on the fuel, tire
@@ -791,6 +832,7 @@ Run them from the project folder. The first group is what you need to use the da
 | `make models`, `make migrate-models` | show the car models and where their files are; move a single-car install into the model folders |
 | `make compat` | per model: which signals the dashboard reads are missing from your data, and which of your signals nothing reads yet |
 | `make codes-export` / `make codes-import` | share the codes you described, or look at a file another owner shared (see [Sharing code descriptions](#sharing-code-descriptions)) |
+| `make car-mesh-inspect` / `make car-mesh` | look at your own 3D model of the car, then make `models3d/<id>/car.glb` from it (needs Blender; see [Use your own 3D model](#use-your-own-3d-model-optional)) |
 | `make mobile-pack` | export each model's database as `db/<model>.cx5pack` for the phone app |
 | `make mobile-dev` | run the phone app on this computer (with the demo data bundled) |
 | `make audit` | check for private values before publishing (see [Privacy](#privacy)) |
@@ -903,7 +945,8 @@ only descriptions, never a VIN, a count or a date (the file it writes, `<model>-
 
 The two car shapes of the 3D view were traced by hand from the owner's photos of the cars. No photo is in the
 repository, and nothing was read from a number plate: only the outline, as fractions of the car's length and
-height.
+height. A 3D model of your own (`models3d/`) is git-ignored and never in the demo; its number plates and textures
+are left out when it is converted.
 
 If you fork this project, or publish your own copy, run:
 

@@ -208,6 +208,9 @@ def _select(
     return f'(SELECT * FROM "{table}")'
 
 
+MESH_IN_PACK = "car.glb"  # the owner's own 3D model (M73), when the model has one
+
+
 def model_info(model: Model | None) -> dict:
     """What the pack says about the car model it holds (the phone's model list is built from it)."""
     if model is None:  # a pack made without a registry (tests): the original single car
@@ -221,6 +224,8 @@ def model_info(model: Model | None) -> dict:
         "body": model.body.as_dict() if model.body else None,
         # optional too (M59): the control units the owner placed; a pack without it has an empty fault map
         "layout": [u.as_dict() for u in model.layout],
+        # optional too (M73): the owner's own 3D model is in the pack as car.glb
+        "mesh": model.mesh_path is not None,
     }
 
 
@@ -297,6 +302,8 @@ def build_pack(
                 z.writestr("manifest.json", json.dumps(manifest, indent=1))
                 for name, data in files.items():
                     z.writestr(name, data)
+                if model is not None and model.mesh_path is not None:
+                    z.write(model.mesh_path, MESH_IN_PACK)
         if with_reference:
             ref = reference(con, kept)
             ref["views_sql_sha256"] = manifest["views_sql_sha256"]
