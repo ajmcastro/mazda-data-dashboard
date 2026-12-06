@@ -208,10 +208,22 @@ def _select(
     return f'(SELECT * FROM "{table}")'
 
 
-MESH_IN_PACK = "car.glb"  # the owner's own 3D model (M73), when the model has one
+# the owner's own 3D model (M73), only when asked (--with-mesh): its licence forbids giving it away, and a pack
+# is a zip anyone can open, so a pack that holds it is for the owner's own phone only
+MESH_IN_PACK = "car.glb"
 
 
-def model_info(model: Model | None) -> dict:
+def mesh_file(model: Model, root: Path) -> Path:
+    """The model's car.glb, also for the demo (whose models have no mesh_dir): for the owner's own phone only."""
+    path = root / "models3d" / model.id / "car.glb"
+    if not path.is_file():
+        raise SystemExit(
+            f"{path} not found: make it first with `make car-mesh MODEL={model.id}`"
+        )
+    return path
+
+
+def model_info(model: Model | None, mesh: bool = False) -> dict:
     """What the pack says about the car model it holds (the phone's model list is built from it)."""
     if model is None:  # a pack made without a registry (tests): the original single car
         return {"id": "cx5", "name": "Mazda CX-5", "platform": None, "hidden_pages": []}
@@ -225,7 +237,7 @@ def model_info(model: Model | None) -> dict:
         # optional too (M59): the control units the owner placed; a pack without it has an empty fault map
         "layout": [u.as_dict() for u in model.layout],
         # optional too (M73): the owner's own 3D model is in the pack as car.glb
-        "mesh": model.mesh_path is not None,
+        "mesh": mesh,
     }
 
 
@@ -237,11 +249,12 @@ def build_pack(
     with_reference: bool = False,
     compression: str = "zstd",
     all_signals: bool = False,
+    mesh: Path | None = None,
 ) -> dict:
     """Write the pack (and optionally its reference file); returns the manifest.
 
     By default ``signal_readings`` keeps only the signals the views read; ``all_signals`` keeps
-    every signal except GPS."""
+    every signal except GPS. ``mesh`` adds the owner's own 3D model as ``car.glb`` (M73): never by default."""
     con = duckdb.connect(str(db), read_only=True)
     try:
         missing = [t for t in TABLES if t not in ("alerts",) and not _has_table(con, t)]
@@ -283,7 +296,7 @@ def build_pack(
             manifest = {
                 "format": PACK_FORMAT,
                 "kind": "cx5pack",
-                "model": model_info(model),
+                "model": model_info(model, mesh=mesh is not None),
                 "created_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
                 "generator": "mazda-dash",
                 "duckdb": duckdb.__version__,
@@ -302,8 +315,8 @@ def build_pack(
                 z.writestr("manifest.json", json.dumps(manifest, indent=1))
                 for name, data in files.items():
                     z.writestr(name, data)
-                if model is not None and model.mesh_path is not None:
-                    z.write(model.mesh_path, MESH_IN_PACK)
+                if mesh is not None:
+                    z.write(mesh, MESH_IN_PACK)
         if with_reference:
             ref = reference(con, kept)
             ref["views_sql_sha256"] = manifest["views_sql_sha256"]
@@ -313,7 +326,7 @@ def build_pack(
         con.close()
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     add_model_option(ap)
     ap.add_argument("--db", type=Path, help="database (default: the model's)")
@@ -333,7 +346,12 @@ def main() -> None:
         action="store_true",
         help="keep signals no view reads (bigger, slower to load)",
     )
-    args = ap.parse_args()
+    ap.add_argument(
+        "--with-mesh",
+        action="store_true",
+        help="add your own 3D model (models3d/<id>/car.glb, M73): for your own phone only, never give the pack away",
+    )
+    args = ap.parse_args(argv)
     model = resolve(args.model, args.root)
     args.db, args.out = args.db or model.db_path, args.out or model.pack_path
     manifest = build_pack(
@@ -343,6 +361,7 @@ def main() -> None:
         with_reference=args.reference,
         compression=args.compression,
         all_signals=args.all_signals,
+        mesh=mesh_file(model, args.root) if args.with_mesh else None,
     )
     size = args.out.stat().st_size
     rows = sum(t["rows"] for t in manifest["tables"].values())
@@ -352,6 +371,10 @@ def main() -> None:
     )
     if args.reference:
         print(f"{args.out}.reference.json written")
+    if args.with_mesh:
+        print(
+            "  with your own 3D model: for your own phone only (its licence forbids giving it away)"
+        )
 
 
 if __name__ == "__main__":

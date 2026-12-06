@@ -25,7 +25,8 @@ from mazda_dash.carmesh.core import (
     tone_of,
 )
 from mazda_dash.models import load_registry
-from mazda_dash.pack import MESH_IN_PACK, build_pack, model_info
+from mazda_dash.pack import MESH_IN_PACK, build_pack, mesh_file, model_info
+from mazda_dash.pack import main as pack_main
 
 REPO = Path(__file__).resolve().parents[2]
 GLB = b"glTF\x02\x00\x00\x00 a stand-in for car.glb"
@@ -268,12 +269,10 @@ def test_never_in_the_demo(root, monkeypatch):
     )
 
 
-def test_the_pack_carries_the_file(root, tmp_path_factory):
+@pytest.fixture
+def sample_db(tmp_path_factory):
     from mazda_dash.ingest import ingest
 
-    reg = load_registry(root)
-    cx60, cx5 = reg.get("cx60"), reg.get("cx5")
-    assert model_info(cx60)["mesh"] is True and model_info(cx5)["mesh"] is False
     db = tmp_path_factory.mktemp("db") / "s.duckdb"
     ingest(
         REPO / "sample_data" / "cx60",
@@ -281,11 +280,83 @@ def test_the_pack_carries_the_file(root, tmp_path_factory):
         REPO / "config" / "models" / "cx60" / "codes",
         REPO / "sample_data" / "cx60" / "settings.yaml",
     )
-    out = db.with_suffix(".cx5pack")
-    manifest = build_pack(db, out, model=cx60)
-    assert manifest["model"]["mesh"] is True
-    with zipfile.ZipFile(out) as z:
-        assert z.read(MESH_IN_PACK) == GLB
-    build_pack(db, out, model=cx5)
+    return db
+
+
+def test_a_pack_leaves_the_file_out_unless_asked(root, sample_db):
+    """Its licence forbids giving the model away and a pack is a zip anyone can open: only on request."""
+    cx60 = load_registry(root).get("cx60")
+    out = sample_db.with_suffix(".cx5pack")
+    assert build_pack(sample_db, out, model=cx60)["model"]["mesh"] is False
     with zipfile.ZipFile(out) as z:
         assert MESH_IN_PACK not in z.namelist()
+    manifest = build_pack(sample_db, out, model=cx60, mesh=mesh_file(cx60, root))
+    assert manifest["model"]["mesh"] is True and model_info(cx60)["mesh"] is False
+    with zipfile.ZipFile(out) as z:
+        assert z.read(MESH_IN_PACK) == GLB
+
+
+def test_the_command_line_option(root, sample_db, monkeypatch, capsys):
+    out = root / "mine.cx5pack"
+    pack_main(
+        [
+            "--model",
+            "cx60",
+            "--root",
+            str(root),
+            "--db",
+            str(sample_db),
+            "--out",
+            str(out),
+            "--with-mesh",
+        ]
+    )
+    with zipfile.ZipFile(out) as z:
+        assert MESH_IN_PACK in z.namelist()
+    assert "for your own phone only" in capsys.readouterr().out
+    pack_main(
+        [
+            "--model",
+            "cx60",
+            "--root",
+            str(root),
+            "--db",
+            str(sample_db),
+            "--out",
+            str(out),
+        ]
+    )
+    with zipfile.ZipFile(out) as z:
+        assert MESH_IN_PACK not in z.namelist()
+    # the demo's models have no mesh_dir, but a demo pack for the owner's own phone may still take the file
+    monkeypatch.setenv("MAZDA_DB_PREFIX", "demo-")
+    pack_main(
+        [
+            "--model",
+            "cx60",
+            "--root",
+            str(root),
+            "--db",
+            str(sample_db),
+            "--out",
+            str(out),
+            "--with-mesh",
+        ]
+    )
+    with zipfile.ZipFile(out) as z:
+        assert z.read(MESH_IN_PACK) == GLB
+    # a model without car.glb says what to do
+    with pytest.raises(SystemExit, match="make car-mesh MODEL=cx5"):
+        pack_main(
+            [
+                "--model",
+                "cx5",
+                "--root",
+                str(root),
+                "--db",
+                str(sample_db),
+                "--out",
+                str(out),
+                "--with-mesh",
+            ]
+        )

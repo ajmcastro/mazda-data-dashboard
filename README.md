@@ -606,8 +606,9 @@ tailgate, and the same labels. Each device chooses: **Built-in** or **Model file
 (the model file is shown by default when there is one).
 
 **Your model files never leave your machine through this project**: `models3d/` is git-ignored, `make audit` fails on
-any 3D model file git would publish, and the demo and the published phone app never use one. A model file does go
-into the phone pack you make with `make mobile-pack`, so check its licence before you give that pack to anyone.
+any 3D model file git would publish, the demo and the published phone app never use one, and a data pack holds one
+only when you ask for it (`MESH=1`, below). Bought models usually come with a licence that forbids giving them away
+or publishing them in any form, converted or not: keep a pack with a model in it for your own phone.
 
 1. Install [Blender](https://www.blender.org) (free): `brew install --cask blender`. It reads the files and makes
    them small enough for a phone; scripts saved inside a `.blend` file are never run.
@@ -637,7 +638,8 @@ into the phone pack you make with `make mobile-pack`, so check its licence befor
    suggestion before you use it. Add `faces: true` to a box to cut a single piece by each face's position instead
    (a side window that runs across both doors).
 5. Make the file the dashboard reads: `make car-mesh MODEL=<id>` writes `models3d/<id>/car.glb` (a few MB). Reload
-   the Status page. For the phone, run `make mobile-pack` again and import the new pack.
+   the Status page.
+6. For your phone, see [Your own 3D model on the phone](#your-own-3d-model-on-the-phone).
 
 ### Service log (optional)
 
@@ -784,6 +786,21 @@ Good to know:
 - To try the app on the Mac: `make mobile-dev` (installs its packages the first time) and open
   <http://localhost:5174>.
 
+### Your own 3D model on the phone
+
+A data pack leaves your own 3D model out unless you ask (see [Use your own 3D model](#use-your-own-3d-model-optional)).
+Such a pack is for **your own phone only**: it is a zip anyone can open, so giving it away gives the model away.
+
+- **With your data:** `make mobile-pack MESH=1` (or `make mobile-pack MODEL=cx5 MESH=1`), then AirDrop and import
+  `db/cx5.cx5pack` as above.
+- **With the demo data:** the published app's **Load demo data** never has a model in it. Make your own demo packs
+  instead: `make mobile-demo-pack-3d` writes `db/demo-cx5-3d.cx5pack` and `db/demo-cx60-3d.cx5pack` (for each car
+  that has `models3d/<id>/car.glb`). Import them on the Data screen like your own packs. The phone keeps one pack
+  per car model, so a demo CX-5 pack replaces your own CX-5 pack until you import that again. A pack you imported
+  is never replaced by the app's own demo data at an update; **Load demo data** does replace it.
+
+On the Status page choose **Model file** or **Built-in** next to 3D / List, as on the Mac.
+
 ## Alerts
 
 `make ingest` (or `make alerts`) evaluates the rules in each model's `alerts.yaml` (for example [config/models/cx5/alerts.yaml](config/models/cx5/alerts.yaml));
@@ -833,7 +850,8 @@ Run them from the project folder. The first group is what you need to use the da
 | `make compat` | per model: which signals the dashboard reads are missing from your data, and which of your signals nothing reads yet |
 | `make codes-export` / `make codes-import` | share the codes you described, or look at a file another owner shared (see [Sharing code descriptions](#sharing-code-descriptions)) |
 | `make car-mesh-inspect` / `make car-mesh` | look at your own 3D model of the car, then make `models3d/<id>/car.glb` from it (needs Blender; see [Use your own 3D model](#use-your-own-3d-model-optional)) |
-| `make mobile-pack` | export each model's database as `db/<model>.cx5pack` for the phone app |
+| `make mobile-pack` | export each model's database as `db/<model>.cx5pack` for the phone app (`MESH=1` adds your own 3D model: for your own phone only) |
+| `make mobile-demo-pack-3d` | the demo data with your own 3D model, `db/demo-<model>-3d.cx5pack`, for your own phone only |
 | `make mobile-dev` | run the phone app on this computer (with the demo data bundled) |
 | `make audit` | check for private values before publishing (see [Privacy](#privacy)) |
 | `make reset-db` | **delete** `db/<id>.duckdb`, including acknowledged alerts (with several models, name one: `MODEL=<id>`) |

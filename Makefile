@@ -1,4 +1,4 @@
-.PHONY: models migrate-models codes-export codes-import car-mesh car-mesh-inspect compat setup profile ingest model timezone unmapped screenshots alerts reset-db api web dev types test lint format clean sample-data demo-ingest demo audit mobile-pack mobile-demo-pack mobile-install mobile-dev mobile-build mobile-golden mobile-golden-real mobile-test mobile-typecheck
+.PHONY: models migrate-models codes-export codes-import car-mesh car-mesh-inspect compat setup profile ingest model timezone unmapped screenshots alerts reset-db api web dev types test lint format clean sample-data demo-ingest demo audit mobile-pack mobile-demo-pack mobile-demo-pack-3d mobile-install mobile-dev mobile-build mobile-golden mobile-golden-real mobile-test mobile-typecheck
 
 # ---- car models (PLAN.md M21-M28) ----
 # MODEL=cx60 acts on one model (ids are listed in config/models.yaml). Without it, ingest acts on every model and
@@ -115,8 +115,14 @@ audit:
 # ---- offline phone app (mobile/), see PLAN.md M12-M16 ----
 
 # Data pack of YOUR database (db/<model>.cx5pack) to copy to the phone (AirDrop / Files). Contains your VIN.
+# MESH=1 adds your own 3D model (models3d/<id>/car.glb, M73): such a pack is for your own phone only
 mobile-pack:
-	cd backend && for m in $(LOADED); do uv run python -m mazda_dash.pack --model $$m || exit 1; done
+	cd backend && for m in $(LOADED); do uv run python -m mazda_dash.pack --model $$m $(if $(MESH),--with-mesh,) || exit 1; done
+
+# The demo's data with your own 3D model, for your own phone only: db/demo-<id>-3d.cx5pack for each model that has
+# models3d/<id>/car.glb. Never in mobile/public (that is what gets published) and never to be given away (M73).
+mobile-demo-pack-3d: demo-ingest
+	cd backend && for m in $(MODELS); do if [ -f ../models3d/$$m/car.glb ]; then MAZDA_DB_PREFIX=demo- uv run python -m mazda_dash.pack --model $$m --with-mesh --out ../db/demo-$$m-3d.cx5pack || exit 1; else echo "$$m: no models3d/$$m/car.glb, skipped"; fi; done
 
 # Data packs of the synthetic demo databases (one per model): the phone app ships them as its "Load demo data"
 mobile-demo-pack: demo-ingest
