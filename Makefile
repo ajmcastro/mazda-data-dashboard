@@ -165,5 +165,5 @@ mobile-test: mobile/node_modules mobile-golden mobile-typecheck
 
 # Re-take the README screenshots from the synthetic demo data (needs Google Chrome; starts and stops its own
 # servers on :8000, :5173 and :5174, so stop `make dev` first). Set CHROME_PATH if Chrome is elsewhere.
-screenshots: demo-ingest mobile-demo-pack mobile/node_modules
+screenshots: demo-ingest mobile-demo-pack mobile-demo-pack-3d mobile/node_modules
 	cd docs/screenshots && npm install --no-audit --no-fund && node capture.mjs

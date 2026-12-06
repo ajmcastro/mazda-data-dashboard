@@ -323,7 +323,11 @@ def _load_model(root: Path, model_id: str) -> Model:
         layout=load_layout(config_dir / "layout.yaml"),
         legacy=tuple(legacy),
         db_prefix=prefix,
-        mesh_dir=None if prefix else root / "models3d" / model_id,
+        # the demo never shows the owner's bought model, unless asked on this machine (MAZDA_DEMO_MESH=1: the
+        # screenshots); it is still served only by the local API, never published
+        mesh_dir=None
+        if prefix and not os.environ.get("MAZDA_DEMO_MESH")
+        else root / "models3d" / model_id,
     )
 
 

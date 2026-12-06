@@ -232,6 +232,7 @@ def root(tmp_path, monkeypatch):
     monkeypatch.setenv("MAZDA_ROOT", str(tmp_path))
     monkeypatch.delenv("MAZDA_DB", raising=False)
     monkeypatch.delenv("MAZDA_DB_PREFIX", raising=False)
+    monkeypatch.delenv("MAZDA_DEMO_MESH", raising=False)
     return tmp_path
 
 
@@ -267,6 +268,10 @@ def test_never_in_the_demo(root, monkeypatch):
         TestClient(app).get("/api/car-mesh", params={"model": "cx60"}).status_code
         == 404
     )
+    # unless asked on this machine (the screenshots): served by the local API like the owner's own
+    monkeypatch.setenv("MAZDA_DEMO_MESH", "1")
+    assert load_registry(root).get("cx60").mesh_path is not None
+    assert TestClient(app).get("/api/car-mesh", params={"model": "cx60"}).content == GLB
 
 
 @pytest.fixture

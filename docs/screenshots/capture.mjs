@@ -1,5 +1,7 @@
 // Takes the README screenshots from the SYNTHETIC demo data: `make screenshots` (needs Google Chrome).
 // Starts the demo API (:8000), the Mac dashboard (:5173) and the phone app (:5174), shoots, and stops them.
+// The 3D car is drawn from the owner's own 3D models where this machine has them (models3d/<id>/car.glb, M73):
+// only a picture of it goes into the repository (the licence allows showing the model), never the file.
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import net from 'node:net'
@@ -41,7 +43,7 @@ async function waitFor(url) {
   throw new Error(`${url} did not start`)
 }
 
-start('uv', ['run', 'uvicorn', 'mazda_dash.api.app:app', '--port', '8000'], path.join(root, 'backend'), { MAZDA_DB_PREFIX: 'demo-' })
+start('uv', ['run', 'uvicorn', 'mazda_dash.api.app:app', '--port', '8000'], path.join(root, 'backend'), { MAZDA_DB_PREFIX: 'demo-', MAZDA_DEMO_MESH: '1' })
 start('npm', ['run', 'dev', '--', '--port', '5173', '--strictPort'], path.join(root, 'frontend'))
 start('npm', ['run', 'dev'], path.join(root, 'mobile'))
 await Promise.all([waitFor('http://127.0.0.1:8000/api/health'), waitFor('http://localhost:5173/'), waitFor('http://localhost:5174/')])
@@ -194,12 +196,20 @@ console.log('wrote all-cars.png')
 await garage.close()
 
 // ---- the phone app (390 x 844, loaded with the demo pack)
-async function phone(file, hash, { scheme = 'dark', theme, prepare } = {}) {
+async function phone(file, hash, { scheme = 'dark', theme, prepare, pack } = {}) {
   const page = await newPage(390, 844, 2, scheme)
   await page.evaluateOnNewDocument((t) => { if (t) localStorage.setItem('cx5.theme', t) }, theme)
   await page.goto('http://localhost:5174/', { waitUntil: 'networkidle0' })
   const demo = await page.waitForSelector('xpath/.//button[contains(., "Load demo data")]', { timeout: 20000 }).catch(() => null)
-  if (demo) await demo.click()
+  if (pack && existsSync(pack)) {
+    // a demo pack with the owner's own 3D model (make mobile-demo-pack-3d), imported like a pack of one's own
+    // on the Data screen (the earlier shots' demo data is still stored, so the app may open elsewhere)
+    await page.evaluate(() => { location.hash = '#/data' })
+    const input = await page.waitForSelector('input[type=file]', { timeout: 20000 })
+    await input.uploadFile(pack)
+    await page.waitForFunction(() => !document.body.textContent.includes('Loading'), { timeout: 60000 }).catch(() => {})
+    await sleep(2000)
+  } else if (demo) await demo.click()
   await page.waitForSelector('.tabbar', { timeout: 60000 })
   await page.evaluate((h) => { location.hash = h }, hash)
   await sleep(2500)
@@ -212,7 +222,10 @@ async function phone(file, hash, { scheme = 'dark', theme, prepare } = {}) {
 await phone('phone-overview.png', '#/')
 await phone('phone-overview-light.png', '#/', { theme: 'light', scheme: 'light' })
 await phone('phone-alerts.png', '#/alerts')
-await phone('phone-car-3d.png', '#/status', { prepare: (p) => car3d(p, 'phone-car-3d.png') })
+await phone('phone-car-3d.png', '#/status', {
+  prepare: (p) => car3d(p, 'phone-car-3d.png'),
+  pack: path.join(root, 'db', 'demo-cx5-3d.cx5pack'),
+})
 await phone('phone-lamps.png', '#/status', {
   prepare: async (p) => {
     await scrollToHeading(p, 'Warning lamps')

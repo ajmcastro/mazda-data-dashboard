@@ -95,12 +95,14 @@ recurring kinds of trip, a step in consumption, a fault that comes and goes, and
   </tr>
 </table>
 
-The Status page opens with **the car in 3D**, with each figure next to the part it belongs to:
+The Status page opens with **the car in 3D**, with each figure next to the part it belongs to. The screenshots show
+the author's own 3D models of the two cars ([Use your own 3D model](#use-your-own-3d-model-optional)); without
+one, the dashboard draws its built-in car:
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/car-3d.png" alt="The CX-5 in 3D on the Status page: tire pressures, fuel, oil change and odometer at the parts, the rear left wheel marked"></td>
-    <td><img src="docs/screenshots/car-3d-cx60.png" alt="The CX-60 in 3D: its own silhouette, the front left wheel marked"></td>
+    <td><img src="docs/screenshots/car-3d.png" alt="The CX-5 in 3D on the Status page, drawn from a 3D model of the car: tire pressures, fuel, oil change and odometer at the parts, the rear left wheel marked"></td>
+    <td><img src="docs/screenshots/car-3d-cx60.png" alt="The CX-60 in 3D, drawn from a 3D model of the car: the front left wheel marked"></td>
   </tr>
 </table>
 
