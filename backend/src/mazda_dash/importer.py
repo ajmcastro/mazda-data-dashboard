@@ -27,6 +27,7 @@ from .alerts import evaluate
 from .ingest import distinct_vins, ingest
 from .ingest.csv_loaders import ORDER
 from .ingest.diag_parser import parse_diag_file
+from .ingest.obd_loader import DlgError, dlg_vin
 from .models import Model
 
 MAX_FILES = 200
@@ -41,6 +42,7 @@ KIND_LABEL = {
     "vis": "door reports",
     "alt": "alarm reports",
     "diag": "diagnostic reports",
+    "obd": "trip logs",
 }
 _running = threading.Lock()
 # The page that sent the upload is also reading: its requests hold read-only connections in this same
@@ -79,6 +81,8 @@ def kind_of(name: str) -> str | None:
                 return kind
     if low.endswith(".txt") and "diag-tool" in name:
         return "diag"
+    if low.endswith(".dlg"):  # a trip log of an OBD adapter (M74)
+        return "obd"
     return None
 
 
@@ -120,6 +124,17 @@ def members(name: str, data: bytes) -> list[tuple[str, bytes]]:
 
 def vins_of(name: str, kind: str, data: bytes) -> set[str]:
     """The VINs a file is about (normally one)."""
+    if kind == "obd":
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / name
+            path.write_bytes(data)
+            try:
+                vin = dlg_vin(path)
+            except DlgError as e:
+                raise ImportRefused(
+                    f"{name!r} is not a trip log this dashboard can read"
+                ) from e
+        return {vin} if vin else set()
     if kind == "diag":
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / name
@@ -236,7 +251,7 @@ def _import(model: Model, name: str, data: bytes, now: datetime) -> dict:
         if kind is None:
             raise ImportRefused(
                 f"{fname!r} is not one of Mazda's export files (their names hold _war-, _dtc-h-, _dtc-d-, "
-                "_dtc-ssr-, _rts-, _vis-, _alt- or diag-tool); nothing was imported"
+                "_dtc-ssr-, _rts-, _vis-, _alt- or diag-tool) nor a trip log (.dlg); nothing was imported"
             )
         kinds.append(kind)
         vins |= vins_of(fname, kind, content)
@@ -298,7 +313,7 @@ def _import(model: Model, name: str, data: bytes, now: datetime) -> dict:
         "files": listed,
         "rows_new": [
             {"kind": k, "label": KIND_LABEL[k], "rows": rows[k]}
-            for k in [*ORDER, "diag"]
+            for k in [*ORDER, "diag", "obd"]
             if rows.get(k)
         ],
         "newest_day_before": before["day"],

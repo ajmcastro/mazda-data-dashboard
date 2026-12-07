@@ -12,6 +12,7 @@ from mazda_dash.compat import compat_report
 from mazda_dash.ingest import distinct_vins, find_files, ingest
 from mazda_dash.models import load_registry
 from mazda_dash.sample import CX5, CX60, PROFILES, generate
+from mazda_dash.sample_obd import contents
 from mazda_dash.timezone_check import check
 
 REPO = Path(__file__).parents[2]
@@ -45,8 +46,8 @@ def test_the_committed_sample_data_is_what_the_generator_writes(tmp_path):
     for profile in PROFILES.values():
         generate(tmp_path / profile.id, profile=profile)
         committed = REPO / "sample_data" / profile.id
-        fresh = {p.name: p.read_bytes() for p in (tmp_path / profile.id).iterdir()}
-        assert fresh == {p.name: p.read_bytes() for p in committed.iterdir()}
+        fresh = {p.name: contents(p) for p in (tmp_path / profile.id).iterdir()}
+        assert fresh == {p.name: contents(p) for p in committed.iterdir()}
 
 
 def test_both_models_ingest_every_kind_and_keep_to_their_own_vin(built):
@@ -61,13 +62,17 @@ def test_both_models_ingest_every_kind_and_keep_to_their_own_vin(built):
             "vis",
             "alt",
             "diag",
+            "obd",
         }
         assert distinct_vins(db) == [profile.vin] * len(distinct_vins(db))
         assert set(distinct_vins(db)) == {profile.vin}
 
 
 def test_the_platform_code_in_the_file_names_differs_and_ingestion_does_not_care(built):
-    names = {m: {p.name for _, p in find_files(built[m][0])} for m in built}
+    names = {
+        m: {p.name for kind, p in find_files(built[m][0]) if kind != "obd"}
+        for m in built
+    }  # a trip log is named by its start, not by a platform code
     assert all("sample60" in n for n in names["cx60"]) and all(
         "sample60" not in n for n in names["cx5"]
     )
@@ -198,7 +203,7 @@ def test_each_sample_model_does_not_depend_on_the_machines_time_zone(
         monkeypatch.setenv("TZ", tz)
         time.tzset()
         generate(tmp_path / name, profile=profile)
-        return {p.name: p.read_bytes() for p in sorted((tmp_path / name).iterdir())}
+        return {p.name: contents(p) for p in sorted((tmp_path / name).iterdir())}
 
     try:
         utc = build("UTC", "utc")

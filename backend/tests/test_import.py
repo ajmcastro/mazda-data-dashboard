@@ -168,6 +168,7 @@ def test_the_zip_as_it_arrives_is_loaded_and_summarised(root, download):
         "vis",
         "alt",
         "diag",
+        "obd",  # the sample's trip logs (M74), stored flat like the rest
     ]
     assert all(k["rows"] > 0 for k in s["rows_new"])
     assert (

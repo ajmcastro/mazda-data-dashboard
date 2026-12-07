@@ -1,7 +1,7 @@
 import { t, tr, useLang } from '@frontend/i18n'
 import { useEffect, type ReactNode } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
-import { useOverview } from '@frontend/api/hooks'
+import { useObdTrips, useOverview } from '@frontend/api/hooks'
 import { DateRangeBar } from '@frontend/components/DateRangeBar'
 import { ModelGate } from '@frontend/components/ModelGate'
 import { ModelSwitcher } from '@frontend/components/ModelSwitcher'
@@ -19,6 +19,7 @@ import Garage from '@frontend/pages/Garage'
 import OverviewPage from '@frontend/pages/Overview'
 import Status from '@frontend/pages/Status'
 import Trends from '@frontend/pages/Trends'
+import Trips from '@frontend/pages/Trips'
 import Warnings from '@frontend/pages/Warnings'
 import { isPageHidden } from '@frontend/lib'
 import { useCurrentModel } from '@frontend/model'
@@ -31,7 +32,7 @@ import { applyUpdate, usePwa } from './pwa'
 // Pages about a period get the date-range bar (same list as the Mac app)
 const PERIOD_PAGES = ['/', '/trends', '/warnings', '/faults', '/status', '/health', '/report']
 
-function More({ hidden, canCompare, severalCars }: { hidden: readonly string[] | undefined; canCompare: boolean; severalCars: boolean }) {
+function More({ hidden, canCompare, severalCars, trips }: { hidden: readonly string[] | undefined; canCompare: boolean; severalCars: boolean; trips: boolean }) {
   const link = (to: string, label: string) => (isPageHidden(to, hidden) ? null : <RangeNavLink to={to}>{label}</RangeNavLink>)
   return (
     <>
@@ -43,6 +44,7 @@ function More({ hidden, canCompare, severalCars }: { hidden: readonly string[] |
         {canCompare && <RangeNavLink to="/compare">{t('nav.compare')}</RangeNavLink>}
         {isPageHidden('/diagnostics', hidden) ? null : <RangeNavLink to="/diagnostics">{t('nav.diagnostics')}</RangeNavLink>}
         <RangeNavLink to="/day">{t('nav.day')}</RangeNavLink>
+        {trips && <RangeNavLink to="/trips">{t('nav.trips')}</RangeNavLink>}
         <RangeNavLink to="/report">{t('nav.reportLong')}</RangeNavLink>
         <RangeNavLink to="/health">{t('nav.health')}</RangeNavLink>
         <NavLink to="/data">{t('nav.data')}</NavLink>
@@ -53,6 +55,7 @@ function More({ hidden, canCompare, severalCars }: { hidden: readonly string[] |
 
 function Ready() {
   const overview = useOverview()
+  const trips = useObdTrips() // the Trips page shows once the car has a trip log (M74)
   const { pathname } = useLocation()
   const search = useRangeSearch()
   const { model, models } = useCurrentModel()
@@ -67,7 +70,7 @@ function Ready() {
   const page = (path: string, element: ReactNode) => (
     <Route path={path} element={isPageHidden(path, hidden) ? <Navigate to={{ pathname: '/', search }} replace /> : element} />
   )
-  const moreActive = ['/more', '/warnings', '/status', '/diagnostics', '/compare', '/garage', '/health', '/day', '/report', '/data'].includes(pathname)
+  const moreActive = ['/more', '/warnings', '/status', '/diagnostics', '/compare', '/garage', '/health', '/day', '/trips', '/report', '/data'].includes(pathname)
   const [units] = useUnits() // pages are drawn again when the units change
   const [lang] = useLang() // ... and when the language does
   return (
@@ -87,10 +90,11 @@ function Ready() {
             <Route path="/compare" element={<SummaryGate><Compare /></SummaryGate>} />
             <Route path="/garage" element={<SummaryGate><Garage /></SummaryGate>} />
             <Route path="/day" element={<DayPage />} />
+            <Route path="/trips" element={<Trips />} />
             <Route path="/report" element={<ReportPage />} />
             <Route path="/health" element={<DataHealth />} />
             <Route path="/data" element={<DataScreen />} />
-            <Route path="/more" element={<More hidden={hidden} canCompare={canCompare} severalCars={models.filter((m) => m.has_data).length >= 1} />} />
+            <Route path="/more" element={<More hidden={hidden} canCompare={canCompare} severalCars={models.filter((m) => m.has_data).length >= 1} trips={(trips.data?.trips.length ?? 0) > 0} />} />
             <Route path="*" element={<div className="state">{t('page.notFound')}</div>} />
           </Routes>
         </ModelGate>

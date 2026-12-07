@@ -9,7 +9,7 @@ const h = (over: Partial<DataHealth> = {}): DataHealth => ({
   gap_threshold_hours: 48, gaps_total: 3, longest_gap_hours: 262.2, median_gap_hours: 1.6,
   signals_checked: 37, readings_checked: 50000, invalid_readings: 797,
   kinds: [], gaps: [{ from_at: '2026-07-01T10:00:00Z', to_at: '2026-07-12T08:12:00Z', hours: 262.2 }],
-  invalid: [{ source: 'vis', signal: 'drstatdrv', readings: 197, invalid: 20, pct: 10.2 }],
+  invalid: [{ source: 'vis', signal: 'drstatdrv', readings: 197, invalid: 20, pct: 10.2 }], obd_pids: [],
   ...over,
 })
 

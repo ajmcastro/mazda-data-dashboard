@@ -961,6 +961,113 @@
         }
       }
     },
+    "/api/obd/trips": {
+      "get": {
+        "summary": "Obd Trips Route",
+        "description": "Every drive logged with an OBD adapter (M74), newest first, each with what its log recorded and the\nstretch of Mazda's data that encloses it. Not a period: a log is often newer than Mazda's latest export.",
+        "operationId": "obd_trips_route_api_obd_trips_get",
+        "parameters": [
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Model id from /api/models; the default model when omitted",
+              "title": "Model"
+            },
+            "description": "Model id from /api/models; the default model when omitted"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObdTrips"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/obd/trip": {
+      "get": {
+        "summary": "Obd Trip Route",
+        "description": "One logged drive (M74): its figures, the readings drawn as charts, time in each gear, every PID.",
+        "operationId": "obd_trip_route_api_obd_trip_get",
+        "parameters": [
+          {
+            "name": "trip_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Trip Id"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Model id from /api/models; the default model when omitted",
+              "title": "Model"
+            },
+            "description": "Model id from /api/models; the default model when omitted"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObdTripDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/trips/pattern": {
       "get": {
         "summary": "Trips Pattern",
@@ -4796,6 +4903,14 @@
             },
             "type": "array",
             "title": "Invalid"
+          },
+          "obd_pids": {
+            "items": {
+              "$ref": "#/components/schemas/ObdPid"
+            },
+            "type": "array",
+            "title": "Obd Pids",
+            "default": []
           }
         },
         "type": "object",
@@ -5215,7 +5330,7 @@
           "kind"
         ],
         "title": "DayEntry",
-        "description": "One thing that happened on a day. `kind` says which fields are filled: drive, status, doors, warning,\nreadout, alarm, fill_up, diag, alert, service."
+        "description": "One thing that happened on a day. `kind` says which fields are filled: drive, status, doors, warning,\nreadout, alarm, fill_up, diag, alert, service, obd_trip (a drive logged with an OBD adapter, M74: `ref` is\nits trip id, `litres` what its log measured)."
       },
       "DiagDelta": {
         "properties": {
@@ -8645,6 +8760,186 @@
         "title": "MonthMetrics",
         "description": "One calendar month. Metrics are None when the month has no data for them (a gap, not 0)."
       },
+      "ObdGear": {
+        "properties": {
+          "gear": {
+            "type": "integer",
+            "title": "Gear"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "gear",
+          "seconds"
+        ],
+        "title": "ObdGear"
+      },
+      "ObdPid": {
+        "properties": {
+          "pid": {
+            "type": "string",
+            "title": "Pid"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "trips": {
+            "type": "integer",
+            "title": "Trips"
+          },
+          "readings": {
+            "type": "integer",
+            "title": "Readings"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pid",
+          "trips",
+          "readings"
+        ],
+        "title": "ObdPid",
+        "description": "A PID the trip logs of the period carry (M74): what the adapter read from this car."
+      },
+      "ObdPidStats": {
+        "properties": {
+          "pid": {
+            "type": "string",
+            "title": "Pid"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "readings": {
+            "type": "integer",
+            "title": "Readings"
+          },
+          "min": {
+            "type": "number",
+            "title": "Min"
+          },
+          "median": {
+            "type": "number",
+            "title": "Median"
+          },
+          "max": {
+            "type": "number",
+            "title": "Max"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pid",
+          "readings",
+          "min",
+          "median",
+          "max"
+        ],
+        "title": "ObdPidStats"
+      },
+      "ObdPoint": {
+        "properties": {
+          "t_s": {
+            "type": "number",
+            "title": "T S"
+          },
+          "value": {
+            "type": "number",
+            "title": "Value"
+          }
+        },
+        "type": "object",
+        "required": [
+          "t_s",
+          "value"
+        ],
+        "title": "ObdPoint"
+      },
+      "ObdSeries": {
+        "properties": {
+          "pid": {
+            "type": "string",
+            "title": "Pid"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ObdPoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pid",
+          "points"
+        ],
+        "title": "ObdSeries"
+      },
       "ObdTest": {
         "properties": {
           "ecu": {
@@ -8739,6 +9034,424 @@
           "test"
         ],
         "title": "ObdTest"
+      },
+      "ObdTrip": {
+        "properties": {
+          "trip_id": {
+            "type": "string",
+            "title": "Trip Id"
+          },
+          "source_file": {
+            "type": "string",
+            "title": "Source File"
+          },
+          "start_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start Utc"
+          },
+          "end_utc": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End Utc"
+          },
+          "local": {
+            "type": "string",
+            "title": "Local"
+          },
+          "local_until": {
+            "type": "string",
+            "title": "Local Until"
+          },
+          "duration_s": {
+            "type": "number",
+            "title": "Duration S"
+          },
+          "signals": {
+            "type": "integer",
+            "title": "Signals"
+          },
+          "readings": {
+            "type": "integer",
+            "title": "Readings"
+          },
+          "odometer_start_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Odometer Start Km"
+          },
+          "odometer_end_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Odometer End Km"
+          },
+          "km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Km"
+          },
+          "km_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Km From"
+          },
+          "litres": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Litres"
+          },
+          "l_per_100km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "L Per 100Km"
+          },
+          "idle_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Idle S"
+          },
+          "engine_off_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engine Off S"
+          },
+          "moving_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moving S"
+          },
+          "moving_speed_kmh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Moving Speed Kmh"
+          },
+          "max_speed_kmh": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Speed Kmh"
+          },
+          "coolant_start_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coolant Start C"
+          },
+          "coolant_end_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coolant End C"
+          },
+          "warm_after_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warm After S"
+          },
+          "start_voltage_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Voltage Min"
+          },
+          "module_voltage_median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Module Voltage Median"
+          },
+          "hybrid_soc_start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hybrid Soc Start"
+          },
+          "hybrid_soc_end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hybrid Soc End"
+          },
+          "ltft_median": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ltft Median"
+          },
+          "app_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Km"
+          },
+          "app_fuel_l": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Fuel L"
+          },
+          "app_idle_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "App Idle S"
+          },
+          "stretch_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stretch Start"
+          },
+          "stretch_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stretch End"
+          },
+          "stretch_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stretch Km"
+          },
+          "stretch_l_per_100km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stretch L Per 100Km"
+          },
+          "stretch_fuel_l": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stretch Fuel L"
+          },
+          "stretch_trips": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stretch Trips"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trip_id",
+          "source_file",
+          "start_utc",
+          "end_utc",
+          "local",
+          "local_until",
+          "duration_s",
+          "signals",
+          "readings"
+        ],
+        "title": "ObdTrip",
+        "description": "One drive logged with an OBD adapter: what its log recorded, and the stretch between two of Mazda's\nstatus reports that encloses it (Mazda's own estimate, shown next to the log's, never added to it)."
+      },
+      "ObdTripDetail": {
+        "properties": {
+          "trip": {
+            "$ref": "#/components/schemas/ObdTrip"
+          },
+          "series": {
+            "items": {
+              "$ref": "#/components/schemas/ObdSeries"
+            },
+            "type": "array",
+            "title": "Series"
+          },
+          "gears": {
+            "items": {
+              "$ref": "#/components/schemas/ObdGear"
+            },
+            "type": "array",
+            "title": "Gears"
+          },
+          "pids": {
+            "items": {
+              "$ref": "#/components/schemas/ObdPidStats"
+            },
+            "type": "array",
+            "title": "Pids"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trip",
+          "series",
+          "gears",
+          "pids"
+        ],
+        "title": "ObdTripDetail"
+      },
+      "ObdTrips": {
+        "properties": {
+          "trips": {
+            "items": {
+              "$ref": "#/components/schemas/ObdTrip"
+            },
+            "type": "array",
+            "title": "Trips"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trips"
+        ],
+        "title": "ObdTrips"
       },
       "Occupancy": {
         "properties": {

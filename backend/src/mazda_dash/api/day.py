@@ -163,6 +163,19 @@ SOURCES = [
         d_fuel_pct="round(points, 1)",
         doubtful="doubtful",
     ),
+    # a drive logged with an OBD adapter (M74), on the day it started
+    _select(
+        "obd_trip",
+        10,
+        "start_utc",
+        "start_utc",
+        "v_obd_trip_summary",
+        until_utc="end_utc",
+        km="round(km, 1)",
+        l_per_100km="l_per_100km",
+        litres="round(litres, 2)",
+        ref="trip_id",
+    ),
     _select(
         "diag",
         8,

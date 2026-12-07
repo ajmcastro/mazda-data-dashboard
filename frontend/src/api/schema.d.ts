@@ -284,6 +284,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/obd/trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obd Trips Route
+         * @description Every drive logged with an OBD adapter (M74), newest first, each with what its log recorded and the
+         *     stretch of Mazda's data that encloses it. Not a period: a log is often newer than Mazda's latest export.
+         */
+        get: operations["obd_trips_route_api_obd_trips_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/obd/trip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obd Trip Route
+         * @description One logged drive (M74): its figures, the readings drawn as charts, time in each gear, every PID.
+         */
+        get: operations["obd_trip_route_api_obd_trip_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/pattern": {
         parameters: {
             query?: never;
@@ -1410,6 +1451,11 @@ export interface components {
             gaps: components["schemas"]["DataGap"][];
             /** Invalid */
             invalid: components["schemas"]["InvalidSignal"][];
+            /**
+             * Obd Pids
+             * @default []
+             */
+            obd_pids: components["schemas"]["ObdPid"][];
         };
         /**
          * DataKind
@@ -1454,7 +1500,8 @@ export interface components {
         /**
          * DayEntry
          * @description One thing that happened on a day. `kind` says which fields are filled: drive, status, doors, warning,
-         *     readout, alarm, fill_up, diag, alert, service.
+         *     readout, alarm, fill_up, diag, alert, service, obd_trip (a drive logged with an OBD adapter, M74: `ref` is
+         *     its trip id, `litres` what its log measured).
          */
         DayEntry: {
             /** Kind */
@@ -2445,6 +2492,64 @@ export interface components {
             /** Tire Min Kpa */
             tire_min_kpa?: number | null;
         };
+        /** ObdGear */
+        ObdGear: {
+            /** Gear */
+            gear: number;
+            /** Seconds */
+            seconds: number;
+        };
+        /**
+         * ObdPid
+         * @description A PID the trip logs of the period carry (M74): what the adapter read from this car.
+         */
+        ObdPid: {
+            /** Pid */
+            pid: string;
+            /** Name */
+            name?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Trips */
+            trips: number;
+            /** Readings */
+            readings: number;
+        };
+        /** ObdPidStats */
+        ObdPidStats: {
+            /** Pid */
+            pid: string;
+            /** Name */
+            name?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Readings */
+            readings: number;
+            /** Min */
+            min: number;
+            /** Median */
+            median: number;
+            /** Max */
+            max: number;
+        };
+        /** ObdPoint */
+        ObdPoint: {
+            /** T S */
+            t_s: number;
+            /** Value */
+            value: number;
+        };
+        /** ObdSeries */
+        ObdSeries: {
+            /** Pid */
+            pid: string;
+            /** Name */
+            name?: string | null;
+            /** Unit */
+            unit?: string | null;
+            /** Points */
+            points: components["schemas"]["ObdPoint"][];
+        };
         /** ObdTest */
         ObdTest: {
             /** Ecu */
@@ -2465,6 +2570,108 @@ export interface components {
             in_range?: boolean | null;
             /** Position */
             position?: number | null;
+        };
+        /**
+         * ObdTrip
+         * @description One drive logged with an OBD adapter: what its log recorded, and the stretch between two of Mazda's
+         *     status reports that encloses it (Mazda's own estimate, shown next to the log's, never added to it).
+         */
+        ObdTrip: {
+            /** Trip Id */
+            trip_id: string;
+            /** Source File */
+            source_file: string;
+            /**
+             * Start Utc
+             * Format: date-time
+             */
+            start_utc: string;
+            /**
+             * End Utc
+             * Format: date-time
+             */
+            end_utc: string;
+            /** Local */
+            local: string;
+            /** Local Until */
+            local_until: string;
+            /** Duration S */
+            duration_s: number;
+            /** Signals */
+            signals: number;
+            /** Readings */
+            readings: number;
+            /** Odometer Start Km */
+            odometer_start_km?: number | null;
+            /** Odometer End Km */
+            odometer_end_km?: number | null;
+            /** Km */
+            km?: number | null;
+            /** Km From */
+            km_from?: string | null;
+            /** Litres */
+            litres?: number | null;
+            /** L Per 100Km */
+            l_per_100km?: number | null;
+            /** Idle S */
+            idle_s?: number | null;
+            /** Engine Off S */
+            engine_off_s?: number | null;
+            /** Moving S */
+            moving_s?: number | null;
+            /** Moving Speed Kmh */
+            moving_speed_kmh?: number | null;
+            /** Max Speed Kmh */
+            max_speed_kmh?: number | null;
+            /** Coolant Start C */
+            coolant_start_c?: number | null;
+            /** Coolant End C */
+            coolant_end_c?: number | null;
+            /** Warm After S */
+            warm_after_s?: number | null;
+            /** Start Voltage Min */
+            start_voltage_min?: number | null;
+            /** Module Voltage Median */
+            module_voltage_median?: number | null;
+            /** Hybrid Soc Start */
+            hybrid_soc_start?: number | null;
+            /** Hybrid Soc End */
+            hybrid_soc_end?: number | null;
+            /** Ltft Median */
+            ltft_median?: number | null;
+            /** App Km */
+            app_km?: number | null;
+            /** App Fuel L */
+            app_fuel_l?: number | null;
+            /** App Idle S */
+            app_idle_s?: number | null;
+            /** Stretch Start */
+            stretch_start?: string | null;
+            /** Stretch End */
+            stretch_end?: string | null;
+            /** Stretch Km */
+            stretch_km?: number | null;
+            /** Stretch L Per 100Km */
+            stretch_l_per_100km?: number | null;
+            /** Stretch Fuel L */
+            stretch_fuel_l?: number | null;
+            /** Stretch Trips */
+            stretch_trips?: number | null;
+        };
+        /** ObdTripDetail */
+        ObdTripDetail: {
+            trip: components["schemas"]["ObdTrip"];
+            /** Series */
+            series: components["schemas"]["ObdSeries"][];
+            /** Gears */
+            gears: components["schemas"]["ObdGear"][];
+            /** Pids */
+            pids: components["schemas"]["ObdPidStats"][];
+        };
+        /** ObdTrips */
+        ObdTrips: {
+            /** Trips */
+            trips: components["schemas"]["ObdTrip"][];
         };
         /** Occupancy */
         Occupancy: {
@@ -3896,6 +4103,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Day"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obd_trips_route_api_obd_trips_get: {
+        parameters: {
+            query?: {
+                /** @description Model id from /api/models; the default model when omitted */
+                model?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObdTrips"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    obd_trip_route_api_obd_trip_get: {
+        parameters: {
+            query: {
+                trip_id: string;
+                /** @description Model id from /api/models; the default model when omitted */
+                model?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObdTripDetail"];
                 };
             };
             /** @description Validation Error */

@@ -187,7 +187,7 @@ export const PAGES: Record<string, string> = {
   'Overview': 'Resumo',
   'See it on the': 'Veja no',
   'The import failed.': 'A importação falhou.',
-  'This is not one of Mazda\'s export files (the zip, the CSV files or the diagnostic report).': 'Este não é um dos ficheiros de exportação da Mazda (o zip, os ficheiros CSV ou o relatório de diagnóstico).',
+  'This is not one of Mazda\'s export files (the zip, the CSV files or the diagnostic report) nor a trip log (.dlg).': 'Este não é um dos ficheiros de exportação da Mazda (o zip, os ficheiros CSV ou o relatório de diagnóstico) nem um registo de viagem (.dlg).',
   'This server is read-only (the demo, or': 'Este servidor é só de leitura (a demonstração, ou',
   'and the': 'e nos',
   'are not listed here.': 'não aparecem aqui.',

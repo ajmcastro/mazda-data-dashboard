@@ -26,6 +26,7 @@ import { faultComeback } from './comeback'
 import { frameVoltage } from './voltage'
 import { monthForecast } from './month'
 import { unusualReports } from './unusual'
+import { obdTrip, obdTrips } from './obd'
 import { refuels } from './refuels'
 import { serviceLog } from './service'
 import { tireForecast } from './tires'
@@ -114,6 +115,8 @@ export class Api {
     add('GET', '/api/forecast', forecast)
     add('GET', '/api/forecast/month', monthForecast)
     add('GET', '/api/day', day)
+    add('GET', '/api/obd/trips', obdTrips)
+    add('GET', '/api/obd/trip', obdTrip)
     add('GET', '/api/trips/pattern', drivingPattern)
     add('GET', '/api/trips/routines', drivingRoutines)
     add('GET', '/api/trips/segments', tripSegments)

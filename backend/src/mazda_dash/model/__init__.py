@@ -24,6 +24,11 @@ def build_model(
     settings_path = settings_path or config_dir.parent / "settings.yaml"
     settings = load_settings(con, settings_path)
     load_signal_values(con, config_dir, settings, settings_path)
+    from ..ingest.schema import init_obd  # here: the ingest package imports this one
+
+    init_obd(
+        con
+    )  # views.sql reads the trip-log tables (M74), which an older database lacks
     con.execute(resources.files(__package__).joinpath("views.sql").read_text())
 
 

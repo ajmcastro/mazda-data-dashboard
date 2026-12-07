@@ -25,6 +25,7 @@ def con(tmp_path_factory):
         "vis",
         "alt",
         "diag",
+        "obd",
     }
     assert all(new > 0 for *_, new in results)
     evaluate(db, CONFIG / "alerts.yaml")
@@ -85,7 +86,9 @@ def test_sample_data_does_not_depend_on_the_machines_time_zone(tmp_path, monkeyp
         time.tzset()
         out = tmp_path / name
         generate(out)
-        return {p.name: p.read_bytes() for p in sorted(out.iterdir())}
+        from mazda_dash.sample_obd import contents
+
+        return {p.name: contents(p) for p in sorted(out.iterdir())}
 
     try:
         utc = build("UTC", "utc")

@@ -17,6 +17,7 @@ export const KINDS: Record<string, { label: string; file: string; unit: string }
   vis: { label: msg('Door and lock reports'), file: '_vis-', unit: msg('reports') },
   alt: { label: msg('Alarm reports'), file: '_alt-', unit: msg('reports') },
   diag: { label: msg('Diagnostic-tool reports'), file: 'diag-tool', unit: msg('reports') },
+  obd: { label: msg('Trip logs (OBD adapter)'), file: '.dlg', unit: msg('drives') },
 }
 
 export const kindLabel = (kind: string): string => tr(KINDS[kind]?.label ?? kind)

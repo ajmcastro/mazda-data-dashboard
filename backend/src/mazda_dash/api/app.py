@@ -28,6 +28,7 @@ from .driving import driving_pattern
 from .episodes import warning_episodes
 from .health import data_health
 from .month import month_forecast
+from .obd import obd_trip, obd_trips
 from .refuels import refuels
 from .routines import driving_routines
 from .selection import registry
@@ -410,6 +411,19 @@ def add_to_service_log(
 def one_day(date: dt.date | None = None, con: duckdb.DuckDBPyConnection = Con):
     """Everything the exports say about one day of the car's local calendar (M49), in time order."""
     return day(con, date)
+
+
+@app.get("/api/obd/trips", response_model=m.ObdTrips)
+def obd_trips_route(con: duckdb.DuckDBPyConnection = Con):
+    """Every drive logged with an OBD adapter (M74), newest first, each with what its log recorded and the
+    stretch of Mazda's data that encloses it. Not a period: a log is often newer than Mazda's latest export."""
+    return obd_trips(con)
+
+
+@app.get("/api/obd/trip", response_model=m.ObdTripDetail)
+def obd_trip_route(trip_id: str, con: duckdb.DuckDBPyConnection = Con):
+    """One logged drive (M74): its figures, the readings drawn as charts, time in each gear, every PID."""
+    return obd_trip(con, trip_id)
 
 
 @app.get("/api/trips/pattern", response_model=m.DrivingPattern)

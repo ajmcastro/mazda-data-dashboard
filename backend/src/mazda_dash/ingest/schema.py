@@ -150,6 +150,51 @@ DDL = [
 ]
 
 
+# Trip logs of an OBD adapter (M74). build_model creates these too, because views.sql reads them and a database
+# loaded before M74 has to get its views rebuilt (`make model`) without a new ingest.
+OBD_DDL = [
+    # Trip logs of an OBD adapter (M74), one row per drive. started_local / ended_local are the car's LOCAL
+    # time as the phone logged it (the views turn them into UTC with car_timezone); app_* are the OBDLink app's
+    # own final figures, kept to compare. No GPS is ever stored.
+    """
+    CREATE TABLE IF NOT EXISTS obd_trips (
+        trip_id VARCHAR,
+        vin VARCHAR,
+        source_file VARCHAR,
+        started_local TIMESTAMP,
+        ended_local TIMESTAMP,
+        app_km DOUBLE,
+        app_fuel_l DOUBLE,
+        app_idle_s DOUBLE,
+        signals INTEGER
+    )""",
+    # pid: '01.<pid>' (a standard PID read from the car) or 'adapter_voltage'; t_s = seconds from the start
+    # of the drive; frame = the adapter's pass over its list of PIDs (readings of one pass are seconds apart).
+    # Named pid, not signal, so it is never mistaken for one of Mazda's signals (pack.used_signals).
+    """
+    CREATE TABLE IF NOT EXISTS obd_readings (
+        trip_id VARCHAR,
+        pid VARCHAR,
+        frame INTEGER,
+        t_s DOUBLE,
+        value DOUBLE
+    )""",
+    # the name and unit the app gives each PID (the first log that had it)
+    """
+    CREATE TABLE IF NOT EXISTS obd_pids (
+        pid VARCHAR,
+        name VARCHAR,
+        unit VARCHAR
+    )""",
+]
+DDL += OBD_DDL
+
+
 def init_schema(con: duckdb.DuckDBPyConnection) -> None:
     for stmt in DDL:
+        con.execute(stmt)
+
+
+def init_obd(con: duckdb.DuckDBPyConnection) -> None:
+    for stmt in OBD_DDL:
         con.execute(stmt)

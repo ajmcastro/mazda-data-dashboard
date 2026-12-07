@@ -22,6 +22,8 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from .sample_obd import Drive, pick_drives, write_trips
+
 TIRE_CLOCK_SIGNALS = (
     "tprsdispyear",
     "tprsdispmonth",
@@ -90,6 +92,10 @@ class Profile:
     fuel_currency: str = "EUR"
     # fuel price per litre from a date on (the generator writes them into settings.yaml for the demo)
     fuel_prices: tuple[tuple[date, float], ...] = ()
+    # trip logs of an OBD adapter (M74): which PIDs the car sends. From the drives already simulated (the last
+    # two short ones, inside the data's span): no random numbers
+    obd_gear: bool = True
+    obd_hybrid: bool = True
     seed: int = 7
 
 
@@ -204,6 +210,8 @@ CX60 = Profile(
     fuel_prices=(
         (date(2026, 4, 10), 1.79),
     ),  # one price, written in the single-price form
+    obd_gear=False,  # a plug-in hybrid's logs carry other PIDs: no gear, no mild-hybrid battery
+    obd_hybrid=False,
     seed=11,
 )
 PROFILES = {p.id: p for p in (CX5, CX60)}
@@ -248,11 +256,13 @@ class Car:
         self.events: list[
             tuple[datetime, float]
         ] = []  # (time, odometer) of every drive end
+        self.drives: list[Drive] = []  # every drive, for the trip logs (M74)
 
     def drive(self, start: datetime, km: float, l100: float) -> datetime:
         seconds = km / self.rng.uniform(38, 68) * 3600
         end = start + timedelta(seconds=seconds)
         fuel = km * l100 / 100
+        self.drives.append(Drive(start, end, km, l100, self.odo))
         self.odo += km
         self.trip_km += km
         self.trip_fuel += fuel
@@ -946,6 +956,14 @@ def generate(out: Path, seed: int | None = None, profile: Profile = CX5) -> None
     write_warnings(out, rng, car, profile)
     write_dtcs(out, rng, car, profile)
     write_diag(out, car, profile)
+    write_trips(
+        out,
+        pick_drives(car.drives),
+        profile.vin,
+        profile.timezone,
+        profile.obd_gear,
+        profile.obd_hybrid,
+    )
 
 
 def main() -> None:

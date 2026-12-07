@@ -282,6 +282,25 @@ export const useDay = (day: string | undefined) => {
   })
 }
 
+/** Every drive logged with an OBD adapter (M74): a state, not a period (a log is often newer than Mazda's data). */
+export const useObdTrips = () => {
+  const { model } = useRangeQuery()
+  return useQuery({
+    queryKey: ['obd-trips', model],
+    queryFn: () => unwrap(client.GET('/api/obd/trips', { params: { query: { model } } })),
+  })
+}
+
+/** One logged drive with its charts, gears and PIDs (M74). */
+export const useObdTrip = (tripId: string | null | undefined) => {
+  const { model } = useRangeQuery()
+  return useQuery({
+    queryKey: ['obd-trip', model, tripId ?? null],
+    queryFn: () => unwrap(client.GET('/api/obd/trip', { params: { query: { model, trip_id: tripId ?? '' } } })),
+    enabled: !!tripId,
+  })
+}
+
 /** The supply voltage of the freeze frames over time, by engine state (M68; a state). */
 export const useFrameVoltage = () => {
   const { model } = useRangeQuery()

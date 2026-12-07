@@ -158,7 +158,7 @@ With more than one car model loaded, the sidebar has a model selector (here the 
 - [What is in the dashboard](#what-is-in-the-dashboard): the pages, the words used, units, language, periods
 - [Use your own data](#use-your-own-data): getting it from Mazda, loading it, car models, and the optional
   settings (time zone, fuel cost, warning episodes, fill-ups, looking ahead, service log, fault map, your own 3D model, clues for
-  unknown codes, sharing code descriptions)
+  unknown codes, sharing code descriptions), and trip logs from an OBD adapter
 - [Use it on your iPhone](#use-it-on-your-iphone-offline-with-your-data-on-the-phone)
 - [Alerts](#alerts) · [Commands](#commands) · [How it works](#how-it-works) · [Limitations](#limitations)
 - [Privacy](#privacy) · [Troubleshooting](#troubleshooting) · [Development](#development)
@@ -230,6 +230,7 @@ are under *More*.
 | **Diagnostics** | The diagnostic report(s) in your downloads: emission monitors, stored fault lists, counters, and how they changed from one report to the next. |
 | **All cars** | One card per car model with data: its side view, the odometer, the last 30 days, the **fuel used and its cost** over those days (estimates; the cost only when a fuel price is set), fuel level, the car's own next-oil-change countdown, new alerts, faults still listed, the car's own warnings that are on, and a note when its newest reading is more than a week old. |
 | **Day** | One day at a glance, in the car's own time: the stretches driven, each status report with what changed, doors, the warning codes of the day, fault read-outs, alarm reports, a fill-up, a service-log entry, a diagnostic report and the alerts about that day, in order, each linking to its page; a status or door report that stands out says why, and each drive names its closest routine. Arrows step to the previous and next day that has anything. |
+| **Trips** (when the car has a trip log) | Drives you logged with an **OBD adapter** (an OBDLink adapter and its iPhone app): per drive the distance, the fuel the log measured, time standing with the engine running or stopped, speeds, how the coolant warmed up, the voltage at the start, the mild-hybrid battery, the long-term fuel trim, charts of the drive, time in each gear and every PID the car answered; next to it, Mazda's own estimate for the same stretch, never added to it. See [Trip logs from an OBD adapter](#trip-logs-from-an-obd-adapter-optional). |
 | **Report** | One page to print or save as a PDF for the workshop, for the period you chose: the car, its faults with what their freeze frames show and whether they came back, the car's own warnings, the warning-lamp flags that changed, tires, the newest diagnostic report against the one before, your service log and the open alerts. Untick what you do not want; the VIN is left out unless you tick it. |
 | **Data health** | How far to trust the rest: what each kind of export file covers (first and last record, how many, on how many days), how many days have a status report, the silences between status reports of two days or more, and the signals the car itself flagged as Invalid (those readings are never used). It describes the exports, not the car. |
 | **Import** (the Mac only) | Drop a new download from Mazda on the page: it is checked, stored in the model's data folder, loaded, and summarised (new rows, the newest day, distance since the last load, faults that appeared or left, new warning codes, new alerts). See [Adding newer data later](#adding-newer-data-later). |
@@ -662,6 +663,34 @@ The panel also lists what the data hints at and your log does not have: the oil 
 diagnostic report. These are **suggestions, never entries**: nothing is added unless you add it. Set
 `MAZDA_READONLY=1` to switch the form off; the demo is always read-only.
 
+### Trip logs from an OBD adapter (optional)
+
+Mazda's downloads describe the car in snapshots. An **OBD adapter** plugged into the car's OBD-II port can log a
+whole drive while it happens: engine speed, coolant, fuel flow, voltage, gear, every few seconds. The dashboard
+reads the logs of the **OBDLink** app (tried with an OBDLink MX+ and the iPhone app):
+
+1. Log a drive in the OBDLink app, then export it. The app writes one `.dlg` file per drive (for example
+   `2026-12-07 152802.dlg`); keep that format, not CSV: it carries the units, the VIN and the start and stop.
+2. Put the files anywhere under the car's data folder, for example `data/cx5/obd_exports/` (subfolders are read
+   for trip logs), and run `make ingest`, or drop them on the **Import** page.
+3. Open **Trips** (in the menu once the car has a log; on the phone under *More*, after a new `make mobile-pack`).
+
+Things to know:
+
+- **Your Mazda figures do not change.** Distance, consumption and cost on every other page keep coming from
+  Mazda's downloads only. A trip shows Mazda's estimate for the stretch around it next to its own figures,
+  never added to them. A log newer than your latest Mazda download is listed straight away (the Trips page is
+  not limited to the period bar) and is matched to Mazda's status reports once a download covers it.
+- **No duplicates.** A drive is recognised by the car and the moment logging started: loading it again, or
+  exporting it again under another name, adds nothing.
+- **What is read:** the car's own OBD values (PIDs) and the adapter's voltage. **The phone's GPS track and
+  motion sensors in the file are never read**, so no position reaches the database, a phone pack or git.
+- **One car per model:** a log of another car (another VIN) is refused, as Mazda's files are.
+- Which values a car answers depends on the car: a figure the car does not send is simply not shown, and
+  *Data health* lists the PIDs your logs carry.
+- The times in the file are taken as the car's local time (`car_timezone`); this is still to be checked on a
+  log made in summer time.
+
 ### Adding newer data later
 
 You can keep adding exports as you receive them; history is never lost. There are two ways.
@@ -949,8 +978,8 @@ data/<id>/*.csv, *.txt ──ingest──▶ DuckDB tables ──views + your co
 
 ## Privacy
 
-Vehicle exports contain your VIN, and may contain GPS positions. `data/`, `db/` and `*.duckdb`
-are git-ignored, and nothing you load is sent anywhere: the dashboard talks only to the API on
+Vehicle exports contain your VIN, and may contain GPS positions; an OBDLink trip log (`.dlg`) holds the VIN and
+the GPS track of the drive (the track is never loaded). `data/`, `db/` and `*.duckdb` are git-ignored, and nothing you load is sent anywhere: the dashboard talks only to the API on
 your own machine. The fonts are bundled, so neither the dashboard nor the phone app makes any request
 to an outside host. Data packs (`*.cx5pack`, which hold the VIN) are
 git-ignored too.
@@ -974,7 +1003,7 @@ If you fork this project, or publish your own copy, run:
 make audit
 ```
 
-It reads the private values (VINs, positions) from every model's folder in `data/` and searches every file
+It reads the private values (VINs, positions; the VIN of a trip log too) from every model's folder in `data/` and searches every file
 git would publish **and the whole git history** for them, checks that the synthetic data in `sample_data/` holds
 only made-up VINs, and lists the commit author emails for review. The tests and the sample data use only made-up values. **When you report a problem, do not
 post your VIN, your export files or a data pack**: describe the problem, or reproduce it with the demo

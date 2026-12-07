@@ -8,10 +8,11 @@ import { distanceText } from './units'
 import { alertTitle } from './alerttext'
 
 
-/** The file names a browser offers that look like Mazda's download: the zip, or the loose export files. */
+/** The file names a browser offers that look like Mazda's download (the zip, or the loose export files) or a trip
+ *  log of an OBD adapter (`.dlg`, M74). */
 export function looksImportable(name: string): boolean {
   const low = name.toLowerCase()
-  if (low.endsWith('.zip')) return true
+  if (low.endsWith('.zip') || low.endsWith('.dlg')) return true
   if (low.endsWith('.txt')) return name.includes('diag-tool')
   return low.endsWith('.csv') && ['_war-', '_dtc-h-', '_dtc-d-', '_dtc-ssr-', '_rts-', '_vis-', '_alt-'].some((k) => name.includes(k))
 }
@@ -71,10 +72,12 @@ export const SEEN_KEY = 'cx5.importSeen'
 /** The names the server gives each kind of export (`KIND_LABEL` in backend/src/mazda_dash/importer.py), so they can be translated. */
 export const KIND_LABELS = [
   msg('warnings'), msg('fault read-outs'), msg('faults'), msg('freeze frames'), msg('status reports'), msg('door reports'), msg('alarm reports'), msg('diagnostic reports'),
+  msg('trip logs'),
 ]
 
 export const IMPORT_NOTES = [
   msg("Drop the zip as Mazda sends it, or the export files themselves. Anything that is not one of Mazda's export files is refused, and so are files of another car."),
+  msg("A trip log the OBDLink app exported (a .dlg file) can be dropped here too: it is listed on the Trips page."),
   msg("The files are copied into this model's data folder on this Mac and loaded as `make ingest` does. Nothing leaves this computer."),
   msg('A file that is already loaded is skipped; history is never lost. The phone app is not changed: make it a new pack afterwards.'),
 ] as const

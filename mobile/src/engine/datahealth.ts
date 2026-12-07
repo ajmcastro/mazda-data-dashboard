@@ -6,6 +6,7 @@
  */
 import type { Handler } from './context'
 import { pick } from './http'
+import { obdPids } from './obd'
 import { usedSignals } from './pack'
 import { DATA_GAP, DATA_KIND, INVALID_SIGNAL } from './shapes'
 
@@ -25,6 +26,7 @@ const DATA_KINDS: [string, string, string][] = [
   ['vis', snapshots('vis'), 'created_at'],
   ['alt', snapshots('alt'), 'created_at'],
   ['diag', 'diag_reports', 'taken_at'],
+  ['obd', 'v_obd_trips', 'start_utc'], // trip logs of an OBD adapter (M74): one record per drive
 ]
 
 const day = (at: unknown): string | null => (typeof at === 'string' ? at.slice(0, 10) : null)
@@ -111,5 +113,6 @@ export const dataHealth: Handler = async ({ con, range }) => {
     kinds,
     gaps: gaps.map((r) => pick(r, DATA_GAP)),
     invalid: invalid.map((r) => pick(r, INVALID_SIGNAL)),
+    obd_pids: await obdPids(con, rng),
   }
 }

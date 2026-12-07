@@ -1,6 +1,6 @@
 import { t, tr } from '../i18n'
 import { useDataHealth } from '../api/hooks'
-import type { DataGap, DataKind, InvalidSignal } from '../api/types'
+import type { DataGap, DataKind, InvalidSignal, ObdPid } from '../api/types'
 import { DataTable, Panel, QueryState, Stat, type Column } from '../components/ui'
 import { HEALTH_NOTE, KINDS, coverageBar, coverageLine, gapLength, gapsNote, invalidLine, kindLabel, share, usualLine } from '../health'
 import { fmtDate, fmtDateTime, fmtNum } from '../lib'
@@ -36,6 +36,13 @@ export default function DataHealthPage() {
     { key: 'to', header: tr('Next report'), sort: (g) => g.to_at, render: (g) => fmtDateTime(g.to_at) },
     { key: 'len', header: tr('Silence'), num: true, sort: (g) => g.hours, render: (g) => gapLength(g.hours) },
     { key: 'h', header: tr('Hours'), num: true, sort: (g) => g.hours, render: (g) => fmtNum(g.hours, 1) },
+  ]
+  const pidCols: Column<ObdPid>[] = [
+    { key: 'pid', header: tr('PID'), sort: (p) => p.pid, render: (p) => <span className="mono">{p.pid}</span> },
+    { key: 'name', header: tr('Name'), sort: (p) => p.name ?? '', render: (p) => p.name ?? '—' },
+    { key: 'unit', header: tr('Unit'), render: (p) => p.unit || '—' },
+    { key: 'trips', header: tr('Drives'), num: true, sort: (p) => p.trips, render: (p) => fmtNum(p.trips) },
+    { key: 'n', header: tr('Readings'), num: true, sort: (p) => p.readings, render: (p) => fmtNum(p.readings) },
   ]
   const invalidCols: Column<InvalidSignal>[] = [
     { key: 'sig', header: tr('Signal'), sort: (s) => s.signal, render: (s) => <span className="mono">{s.signal}</span> },
@@ -100,6 +107,15 @@ export default function DataHealthPage() {
                   {gapsNote(h) && <p className="muted note">{gapsNote(h)}</p>}
                   <p className="muted note">{tr(HEALTH_NOTE)}</p>
                 </Panel>
+
+                {h.obd_pids.length > 0 && (
+                  <Panel title={tr('What the trip logs carry')} hint={tr('PIDs the OBD adapter read from this car')} className="mt">
+                    <DataTable rows={h.obd_pids} columns={pidCols} rowKey={(p) => p.pid} />
+                    <p className="muted note">
+                      {tr("A PID is a value the car answers through its OBD port; which ones it answers depends on the car. The names are the OBDLink app's.")}
+                    </p>
+                  </Panel>
+                )}
 
                 <Panel title={tr('Signals the car flagged Invalid')} hint={tr('of the signals the dashboard reads')} className="mt">
                   <p style={{ margin: '0 0 10px' }}>{invalidLine(h)}</p>

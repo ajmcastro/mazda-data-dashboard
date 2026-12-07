@@ -5,6 +5,7 @@ import pytest
 
 from mazda_dash.audit import audit, collect_tokens, mask
 from mazda_dash.sample import VIN, generate
+from mazda_dash.sample_obd import contents
 
 SECRET_VIN = "ZZZREALVIN0000042"  # made up for the test; looks like a VIN, is not one
 
@@ -127,7 +128,7 @@ def test_sample_data_is_clean_and_deterministic(tmp_path):
     generate(b, seed=3)
     assert sorted(p.name for p in a.iterdir()) == sorted(p.name for p in b.iterdir())
     for p in a.iterdir():
-        assert p.read_bytes() == (b / p.name).read_bytes()
+        assert contents(p) == contents(b / p.name)
     assert collect_tokens(a, []) == set()  # only the safe sample VIN, no positions
 
 

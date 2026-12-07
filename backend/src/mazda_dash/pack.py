@@ -58,6 +58,11 @@ TABLES = [
     "ref_service_log",
     "ref_warning_flags",
     "ref_signal_values",  # M72; optional on the phone (an older pack shows raw values)
+    # trip logs of an OBD adapter (M74); optional on the phone (an older pack has no trips). Never a GPS
+    # position: the loader does not read the phone's positions at all.
+    "obd_trips",
+    "obd_readings",
+    "obd_pids",
 ]
 # The one big signal source; the others (vis, alt) are small and exported whole.
 TRIMMED_SOURCE = "rts"
@@ -304,7 +309,7 @@ def build_pack(
                 "views_sql_sha256": _sha256(sql.encode()),
                 "first_data_day": span[0],
                 "last_data_day": span[1],
-                "excluded": "GPS positions (latitude, longitude)",
+                "excluded": "GPS positions (latitude, longitude; trip logs carry none)",
                 "signals": "all" if signals is None else signals,
                 "signal_prefixes": prefixes,
                 "tables": tables,

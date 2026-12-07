@@ -245,6 +245,12 @@ def record(client: TestClient) -> list[dict]:
     for bad in ("x", "2026-02-30", ""):
         rec.get("/api/day", date=bad)
 
+    # --- trip logs of an OBD adapter (M74): every drive, an unknown one, none named
+    for trip in rec.get("/api/obd/trips")["trips"]:
+        rec.get("/api/obd/trip", trip_id=trip["trip_id"])
+    rec.get("/api/obd/trip", trip_id="nope")
+    rec.get("/api/obd/trip")
+
     rec.get("/api/service-log")
     rec.get("/api/car-mesh")  # the sample cars have none: the same 404 on both apps
     rec.get("/api/signals/values")

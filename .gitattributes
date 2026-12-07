@@ -2,3 +2,5 @@
 sample_data/** text eol=lf
 frontend/openapi.json text eol=lf
 frontend/src/api/schema.d.ts text eol=lf
+# trip logs of an OBD adapter (M74) are SQLite files: never converted
+*.dlg binary

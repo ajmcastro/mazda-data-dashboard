@@ -124,6 +124,15 @@ export function describe(e: DayEntry, m?: Meanings): Line {
         to: '/diagnostics',
         params: e.ref ? { report: e.ref } : undefined,
       }
+    case 'obd_trip':
+      return {
+        title: tr('Logged a drive: {distance}', { distance: distanceText(e.km, 1) }),
+        detail: has(e.litres)
+          ? `${tr('{n} l measured by the trip log', { n: fmtNum(e.litres, 2) })}${has(e.l_per_100km) ? `, ${fmtConsumption(e.l_per_100km, 1)} ${consumptionLabel()}` : ''}`
+          : tr('a trip log of an OBD adapter'),
+        to: '/trips',
+        params: e.ref ? { trip: e.ref } : undefined,
+      }
     case 'service':
       return {
         title: tr('Service log: {kind}', { kind: tr((e.code ?? 'entry').replace('_', ' ')) }),
@@ -166,5 +175,5 @@ export function summary(d: Day | undefined): string | null {
 /** The label of each kind, for the mark next to an entry. */
 export const KIND_LABEL: Record<string, string> = {
   drive: msg('drive'), status: msg('status'), doors: msg('doors'), warning: msg('warning'), readout: msg('faults'), alarm: msg('alarm'),
-  fill_up: msg('fuel'), diag: msg('diagnostic'), alert: msg('alert'), service: msg('service'),
+  fill_up: msg('fuel'), diag: msg('diagnostic'), alert: msg('alert'), service: msg('service'), obd_trip: msg('trip log'),
 }

@@ -761,6 +761,130 @@ SELECT ecu, dtc_code, record_number, snapshot_at, signal,
 FROM v_dtc_snapshot_signals
 GROUP BY ecu, dtc_code, record_number, snapshot_at, signal;
 
+-- ------------------------------------------------------------ OBD trip logs (M74)
+-- Drives logged with an OBD adapter (obd_trips / obd_readings, loaded from the OBDLink app's .dlg files). The
+-- file's times are the car's LOCAL time: one timezone() call turns them into UTC (as v_tire_snapshots). A
+-- reading's time is the drive's UTC start plus its seconds from the start. PIDs are named '01.<pid>'
+-- (the column is `pid`, never `signal`, so they are never taken for Mazda's signals).
+CREATE OR REPLACE VIEW v_obd_trips AS
+WITH c AS (SELECT coalesce(max(value) FILTER (WHERE key = 'car_timezone'), 'UTC') AS zone FROM ref_settings)
+SELECT t.trip_id, t.vin, t.source_file, t.started_local, t.ended_local,
+       make_timestamp(epoch_us(timezone(c.zone, t.started_local))) AS start_utc,
+       make_timestamp(epoch_us(timezone(c.zone, t.ended_local))) AS end_utc,
+       round((epoch_us(t.ended_local) - epoch_us(t.started_local)) / 1000000.0, 1) AS duration_s,
+       t.app_km, t.app_fuel_l, t.app_idle_s, t.signals
+FROM obd_trips t CROSS JOIN c;
+
+-- One row per pass of the adapter over its PIDs (`frame`), with the speed, engine speed, fuel rate and gear of
+-- that pass; a value missing from a pass is the last one read before it in the drive. `dt` = seconds to the
+-- next pass, NULL across a silence of more than 30 s (the log paused) or after the last pass.
+CREATE OR REPLACE VIEW v_obd_frames AS
+WITH f AS (
+    SELECT trip_id, frame, min(t_s) AS t_s,
+           max(value) FILTER (WHERE pid = '01.0D') AS speed,
+           max(value) FILTER (WHERE pid = '01.0C') AS rpm,
+           max(value) FILTER (WHERE pid = '01.A4.1') AS gear
+    FROM obd_readings GROUP BY trip_id, frame
+), g AS (
+    SELECT trip_id, frame, t_s,
+           last_value(speed IGNORE NULLS) OVER w AS speed_kmh,
+           last_value(rpm IGNORE NULLS) OVER w AS rpm,
+           last_value(gear IGNORE NULLS) OVER w AS gear,
+           lead(t_s) OVER (PARTITION BY trip_id ORDER BY t_s, frame) - t_s AS gap
+    FROM f
+    WINDOW w AS (PARTITION BY trip_id ORDER BY t_s, frame ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+)
+SELECT trip_id, frame, t_s, speed_kmh, rpm, gear, CASE WHEN gap <= 30 THEN gap END AS dt
+FROM g;
+
+-- What one drive's log says: distance (the odometer PID, else the speed over time), litres from the fuel rate
+-- PID (trapezoids between readings, not across a silence of more than 30 s), time standing with the engine
+-- running and with it stopped, coolant at start and end and when it first reached 80 C (NULL when it started
+-- at 80 or more, or never got there), the lowest adapter voltage in the first minute (the start), the median
+-- voltage of the engine's control module, the mild-hybrid battery's charge at start and end and the median
+-- long-term fuel trim. A figure whose PIDs the car does not send is NULL.
+CREATE OR REPLACE VIEW v_obd_trip_summary AS
+WITH r AS (SELECT trip_id, pid, t_s, value FROM obd_readings),
+fuel AS (
+    SELECT trip_id, sum((value + prev) / 2 * (t_s - prev_t) / 3600) AS litres
+    FROM (SELECT trip_id, t_s, value, lag(value) OVER w AS prev, lag(t_s) OVER w AS prev_t
+          FROM r WHERE pid = '01.5E' WINDOW w AS (PARTITION BY trip_id ORDER BY t_s))
+    WHERE prev IS NOT NULL AND t_s - prev_t <= 30
+    GROUP BY trip_id
+),
+frames AS (
+    SELECT trip_id,
+           sum(speed_kmh * dt) / 3600 AS speed_km,
+           sum(dt) FILTER (WHERE speed_kmh = 0 AND rpm > 0) AS idle_s,
+           sum(dt) FILTER (WHERE speed_kmh = 0 AND rpm = 0) AS engine_off_s,
+           sum(dt) FILTER (WHERE speed_kmh > 0) AS moving_s
+    FROM v_obd_frames GROUP BY trip_id
+),
+p AS (
+    SELECT trip_id,
+           count(*) AS readings,
+           arg_min(value, t_s) FILTER (WHERE pid = '01.A6') AS odo_start,
+           arg_max(value, t_s) FILTER (WHERE pid = '01.A6') AS odo_end,
+           max(value) FILTER (WHERE pid = '01.0D') AS max_speed_kmh,
+           arg_min(value, t_s) FILTER (WHERE pid = '01.05') AS coolant_start_c,
+           arg_max(value, t_s) FILTER (WHERE pid = '01.05') AS coolant_end_c,
+           min(t_s) FILTER (WHERE pid = '01.05' AND value >= 80) AS warm_at_s,
+           min(value) FILTER (WHERE pid = 'adapter_voltage' AND t_s <= 60) AS start_voltage_min,
+           median(value) FILTER (WHERE pid = '01.42') AS module_voltage_median,
+           arg_min(value, t_s) FILTER (WHERE pid = '01.5B') AS hybrid_soc_start,
+           arg_max(value, t_s) FILTER (WHERE pid = '01.5B') AS hybrid_soc_end,
+           median(value) FILTER (WHERE pid = '01.07') AS ltft_median,
+           count(*) FILTER (WHERE pid = '01.5E') AS fuel_rate_readings
+    FROM r GROUP BY trip_id
+),
+s AS (
+    SELECT t.*, p.readings, p.odo_start, p.odo_end, p.max_speed_kmh, p.coolant_start_c, p.coolant_end_c,
+           p.warm_at_s, p.start_voltage_min, p.module_voltage_median, p.hybrid_soc_start, p.hybrid_soc_end,
+           p.ltft_median, f.speed_km, f.idle_s, f.engine_off_s, f.moving_s,
+           CASE WHEN p.fuel_rate_readings > 1 THEN coalesce(fu.litres, 0) END AS litres,
+           CASE WHEN p.odo_end >= p.odo_start AND p.odo_end - p.odo_start > 0 THEN p.odo_end - p.odo_start
+                ELSE f.speed_km END AS km_raw,
+           CASE WHEN p.odo_end >= p.odo_start AND p.odo_end - p.odo_start > 0 THEN 'odometer'
+                WHEN f.speed_km IS NOT NULL THEN 'speed' END AS km_from
+    FROM v_obd_trips t
+    LEFT JOIN p ON p.trip_id = t.trip_id
+    LEFT JOIN frames f ON f.trip_id = t.trip_id
+    LEFT JOIN fuel fu ON fu.trip_id = t.trip_id
+)
+SELECT trip_id, vin, source_file, start_utc, end_utc, duration_s, signals, coalesce(readings, 0) AS readings,
+       round(odo_start, 1) AS odometer_start_km, round(odo_end, 1) AS odometer_end_km,
+       round(km_raw, 2) AS km, km_from,
+       round(litres, 3) AS litres,
+       CASE WHEN km_raw >= 1 AND litres IS NOT NULL THEN round(100 * litres / km_raw, 1) END AS l_per_100km,
+       round(idle_s) AS idle_s, round(engine_off_s) AS engine_off_s, round(moving_s) AS moving_s,
+       CASE WHEN moving_s > 0 THEN round(km_raw / (moving_s / 3600), 1) END AS moving_speed_kmh,
+       round(max_speed_kmh) AS max_speed_kmh,
+       round(coolant_start_c) AS coolant_start_c, round(coolant_end_c) AS coolant_end_c,
+       CASE WHEN coolant_start_c < 80 THEN round(warm_at_s) END AS warm_after_s,
+       round(start_voltage_min, 2) AS start_voltage_min, round(module_voltage_median, 2) AS module_voltage_median,
+       round(hybrid_soc_start, 1) AS hybrid_soc_start, round(hybrid_soc_end, 1) AS hybrid_soc_end,
+       round(ltft_median, 2) AS ltft_median,
+       round(app_km, 2) AS app_km, round(app_fuel_l, 3) AS app_fuel_l, round(app_idle_s) AS app_idle_s
+FROM s;
+
+-- The stretch between two of Mazda's status reports (v_trip_segments) that encloses each drive, allowing
+-- 15 minutes either side (the car's report may come a little before the log stops); the shortest one wins.
+-- Mazda's figures for it are its own estimate: never added to the log's.
+CREATE OR REPLACE VIEW v_obd_trip_stretch AS
+WITH m AS (
+    SELECT t.trip_id, s.start_at, s.end_at, s.km, s.l_per_100km, s.fuel_l,
+           row_number() OVER (PARTITION BY t.trip_id ORDER BY s.end_at - s.start_at, s.start_at) AS k
+    FROM v_obd_trips t JOIN v_trip_segments s
+      ON s.start_at <= t.start_utc + INTERVAL 15 MINUTE AND s.end_at >= t.end_utc - INTERVAL 15 MINUTE
+     AND s.start_at < t.end_utc AND s.end_at > t.start_utc
+)
+SELECT m.trip_id, m.start_at AS stretch_start, m.end_at AS stretch_end,
+       round(m.km, 1) AS stretch_km, round(m.l_per_100km, 1) AS stretch_l_per_100km,
+       round(m.fuel_l, 2) AS stretch_fuel_l,
+       (SELECT count(*) FROM v_obd_trips o
+         WHERE o.start_utc < m.end_at AND o.end_utc > m.start_at) AS stretch_trips
+FROM m WHERE k = 1;
+
 -- ----------------------------------------------------------- housekeeping
 -- Codes seen in the data that have no description yet (fill them in config/codes).
 CREATE OR REPLACE VIEW v_unmapped_codes AS

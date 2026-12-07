@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { useOverview, useWritable } from './api/hooks'
+import { useObdTrips, useOverview, useWritable } from './api/hooks'
 import { DateRangeBar } from './components/DateRangeBar'
 import { LangControl } from './components/LangControl'
 import { t, tr, useLang } from './i18n'
@@ -25,6 +25,7 @@ import ReportPage from './pages/Report'
 import OverviewPage from './pages/Overview'
 import Status from './pages/Status'
 import Trends from './pages/Trends'
+import Trips from './pages/Trips'
 import Warnings from './pages/Warnings'
 
 function Logo() {
@@ -69,6 +70,7 @@ export default function App() {
   const [units] = useUnits()
   const [lang] = useLang() // the pages are drawn again in the other language
   const writable = useWritable()
+  const trips = useObdTrips().data?.trips.length ?? 0 // the Trips page shows once the car has a trip log (M74)
   return (
     <div className="shell">
       <aside className="rail">
@@ -91,6 +93,7 @@ export default function App() {
           {nav('/diagnostics', t('nav.diagnostics'))}
           {withData >= 1 && nav('/garage', t('nav.garage'))}
           {nav('/day', t('nav.day'))}
+          {trips > 0 && nav('/trips', t('nav.trips'))}
           {nav('/report', t('nav.report'))}
           {nav('/health', t('nav.health'))}
           {writable && nav('/import', t('nav.import'))}
@@ -118,6 +121,7 @@ export default function App() {
             {page('/diagnostics', <Diagnostics />)}
             <Route path="/garage" element={<Garage />} />
             <Route path="/day" element={<DayPage />} />
+            <Route path="/trips" element={<Trips />} />
             <Route path="/health" element={<DataHealth />} />
             <Route path="/import" element={<ImportPage />} />
             <Route path="/report" element={<ReportPage />} />

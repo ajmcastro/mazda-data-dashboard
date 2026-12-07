@@ -23,7 +23,7 @@ const nothing = s({
 
 describe('what the browser may offer', () => {
   it('is the zip or one of the export files, by name', () => {
-    for (const ok of ['Mazda.ZIP', 'all-war-24pf_war-24pf.csv', 'all-dtc-ssr-24pf_dtc-ssr-24pf.csv', 'all-24pf-diag-tool_x.txt']) {
+    for (const ok of ['Mazda.ZIP', 'all-war-24pf_war-24pf.csv', 'all-dtc-ssr-24pf_dtc-ssr-24pf.csv', 'all-24pf-diag-tool_x.txt', '2026-12-07 152802.dlg']) {
       expect(looksImportable(ok), ok).toBe(true)
     }
     for (const no of ['notes.txt', 'photo.jpg', 'war.csv', 'settings.yaml']) expect(looksImportable(no), no).toBe(false)

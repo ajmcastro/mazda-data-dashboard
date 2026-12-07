@@ -117,3 +117,15 @@ export const HINT_FAULT = ['ecu', 'dtc_code', 'failure_type', 'title', 'severity
 export const PATTERN_CODE = ['code', 'title', 'role', 'pct']
 export const COMMON_CODE = ['code', 'title', 'pct']
 export const PATTERN_FAULT = ['ecu', 'dtc_code', 'title', 'episodes', 'pct', 'pct_all']
+
+/** Trip logs of an OBD adapter (M74): fields of ObdTrip and friends in api/models.py, in order. */
+export const OBD_TRIP = [
+  'trip_id', 'source_file', 'start_utc', 'end_utc', 'local', 'local_until', 'duration_s', 'signals', 'readings',
+  'odometer_start_km', 'odometer_end_km', 'km', 'km_from', 'litres', 'l_per_100km', 'idle_s', 'engine_off_s', 'moving_s',
+  'moving_speed_kmh', 'max_speed_kmh', 'coolant_start_c', 'coolant_end_c', 'warm_after_s', 'start_voltage_min',
+  'module_voltage_median', 'hybrid_soc_start', 'hybrid_soc_end', 'ltft_median', 'app_km', 'app_fuel_l', 'app_idle_s',
+  'stretch_start', 'stretch_end', 'stretch_km', 'stretch_l_per_100km', 'stretch_fuel_l', 'stretch_trips',
+]
+export const OBD_GEAR = ['gear', 'seconds']
+export const OBD_PID_STATS = ['pid', 'name', 'unit', 'readings', 'min', 'median', 'max']
+export const OBD_PID = ['pid', 'name', 'unit', 'trips', 'readings']

@@ -12,6 +12,7 @@ from ..model import build_model
 from ..models import add_model_option, resolve
 from .csv_loaders import LOADERS, ORDER
 from .diag_parser import parse_diag_file
+from .obd_loader import load_obd
 from .schema import init_schema
 
 
@@ -52,19 +53,33 @@ def find_files(data_dir: Path) -> list[tuple[str, Path]]:
     for kind in ORDER:
         found += [(kind, p) for p in sorted(data_dir.glob(f"*_{kind}-*.csv"))]
     found += [("diag", p) for p in sorted(data_dir.glob("*diag-tool*.txt"))]
+    # trip logs of an OBD adapter (M74), in any folder under the model's (the owner keeps them apart)
+    found += [("obd", p) for p in sorted(data_dir.rglob("*.dlg"))]
     return found
 
 
-VIN_TABLES = ("warning_events", "dtc_headers", "signal_readings", "diag_reports")
+VIN_TABLES = (
+    "warning_events",
+    "dtc_headers",
+    "signal_readings",
+    "diag_reports",
+    "obd_trips",
+)
 
 
 def distinct_vins(db_path: Path) -> list[str]:
     """Every VIN stored in the database. A model's database is meant to hold one car."""
     con = duckdb.connect(str(db_path), read_only=True)
     try:
+        present = {
+            r[0]
+            for r in con.execute("SELECT table_name FROM duckdb_tables()").fetchall()
+        }  # a database made before a table existed (obd_trips, M74) lacks it
+        tables = [t for t in VIN_TABLES if t in present]
+        if not tables:
+            return []
         sql = " UNION ".join(
-            f"SELECT vin FROM {t} WHERE vin IS NOT NULL AND vin <> ''"
-            for t in VIN_TABLES
+            f"SELECT vin FROM {t} WHERE vin IS NOT NULL AND vin <> ''" for t in tables
         )
         return sorted(r[0] for r in con.execute(sql).fetchall())
     finally:
@@ -83,7 +98,7 @@ def ingest(
     results = []
     now = datetime.now(UTC).replace(tzinfo=None)
     for kind, path in find_files(data_dir):
-        loader = load_diag if kind == "diag" else LOADERS[kind]
+        loader = {"diag": load_diag, "obd": load_obd}.get(kind) or LOADERS[kind]
         rows_read, rows_new = loader(con, path)
         con.execute(
             "INSERT INTO ingest_runs VALUES (?, ?, ?, ?, ?)",

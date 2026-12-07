@@ -89,6 +89,10 @@ const SOURCES = [
   select('fill_up', 7, 'after_at', 'before_at', 'v_refuels', {
     until_utc: 'after_at', litres: 'round(litres, 1)', fuel_level_pct: 'level_after', d_fuel_pct: 'round(points, 1)', doubtful: 'doubtful',
   }),
+  // a drive logged with an OBD adapter (M74), on the day it started
+  select('obd_trip', 10, 'start_utc', 'start_utc', 'v_obd_trip_summary', {
+    until_utc: 'end_utc', km: 'round(km, 1)', l_per_100km: 'l_per_100km', litres: 'round(litres, 2)', ref: 'trip_id',
+  }),
   select('diag', 8, 'taken_at', 'taken_at', 'diag_reports WHERE taken_at IS NOT NULL', { odometer_km: 'odometer_km', ref: 'report_id' }),
 ]
 const ALERTS = select('alert', 9, 'occurred_at', 'occurred_at', 'alerts WHERE occurred_at IS NOT NULL', {

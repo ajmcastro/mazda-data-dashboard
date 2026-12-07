@@ -5,8 +5,10 @@ to be written down anywhere. The tool then looks for them in every file git woul
 (tracked files and untracked files that are not ignored) and in the whole git history, and
 lists the commit author emails for you to review.
 
-``--data`` is searched recursively, so every model's folder (data/cx5/, data/cx60/, ...) is covered. The
-synthetic data in ``sample_data/<model>/`` must hold only the synthetic VINs and no position.
+``--data`` is searched recursively, so every model's folder (data/cx5/, data/cx60/, ...) is covered, trip logs
+of an OBD adapter (``*.dlg``, M74) included: their VIN is a private value, and a trip log is never published
+outside ``sample_data/`` (it holds the route of a drive). The synthetic data in ``sample_data/<model>/`` must hold
+only the synthetic VINs and no position, so a sample trip log must have no GPS row.
 
 Usage: python -m mazda_dash.audit --data ../data --repo ..   (exit status 1 when something is found)
 """
@@ -15,6 +17,7 @@ import argparse
 import csv
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -72,7 +75,31 @@ def collect_tokens(data_dir: Path, extra: list[str]) -> set[str]:
                 tokens.update(row[c] for c in columns if row[c])
     for path in sorted(data_dir.rglob("*.txt")) if data_dir.exists() else []:
         tokens.update(VIN_RE.findall(path.read_text(errors="replace")))
+    for path in sorted(data_dir.rglob("*.dlg")) if data_dir.exists() else []:
+        vin, _ = dlg_private(path)
+        tokens.update([vin] if vin else [])
     return {t for t in tokens if t not in SAFE and len(t) >= 5}
+
+
+def dlg_private(path: Path) -> tuple[str | None, bool]:
+    """A trip log's VIN, and whether it holds positions (the phone's GPS, kind 10). An unreadable file has
+    neither."""
+    try:
+        con = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+    except sqlite3.Error:
+        return None, False
+    try:
+        vin = con.execute(
+            "SELECT Value FROM StringEntry WHERE Key = 'Vin' AND Value <> '' LIMIT 1"
+        ).fetchone()
+        gps = con.execute(
+            "SELECT 1 FROM PidDataEntry WHERE PidType = 10 LIMIT 1"
+        ).fetchone()
+        return (vin[0].strip() if vin else None), gps is not None
+    except sqlite3.Error:
+        return None, False
+    finally:
+        con.close()
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -97,6 +124,11 @@ def audit(data_dir: Path, repo: Path, extra: list[str] | None = None) -> Report:
     sample = repo / "sample_data"
     if sample.is_dir():
         report.sample_tokens = sorted(mask(t) for t in collect_tokens(sample, []))
+        report.sample_tokens += [
+            f"GPS positions in {p.relative_to(repo)}"
+            for p in sorted(sample.rglob("*.dlg"))
+            if dlg_private(p)[1]
+        ]
 
     for path in files:
         rel = str(path.relative_to(repo))
@@ -105,6 +137,8 @@ def audit(data_dir: Path, repo: Path, extra: list[str] | None = None) -> Report:
         if (
             re.search(r"\.(duckdb|wal|cx5pack)$|(^|/)\.env$", rel)
             or rel.startswith(("data/", "models3d/"))
+            # a trip log (M74) holds a VIN and the route of a drive: only the synthetic ones are published
+            or (rel.lower().endswith(".dlg") and not rel.startswith("sample_data/"))
             or re.search(
                 r"\.(glb|gltf|fbx|obj|blend|blend1|max|3ds)$", rel, re.IGNORECASE
             )

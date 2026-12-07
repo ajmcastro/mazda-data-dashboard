@@ -364,3 +364,32 @@ describe('documented signal values (M72)', () => {
     }
   }, 120_000)
 })
+
+describe('trip logs of an OBD adapter (M74)', () => {
+  type Trips = { trips: { trip_id: string; litres: number | null; stretch_km: number | null }[] }
+
+  it('lists the drives the pack carries', async () => {
+    const { api } = await fresh()
+    const got = (await api.handle('GET', '/api/obd/trips')).body as Trips
+    expect(got.trips).toHaveLength(2)
+    expect(got.trips.every((t) => (t.litres ?? 0) > 0 && (t.stretch_km ?? 0) > 0)).toBe(true)
+  }, 120_000)
+
+  it('has no trips, and the views still work, from a pack made before M74', async () => {
+    const { files, manifest } = readPack(packBytes())
+    const { zipSync, strToU8 } = await import('fflate')
+    const gone = ['obd_trips', 'obd_readings', 'obd_pids']
+    const tables = Object.fromEntries(Object.entries(manifest.tables).filter(([name]) => !gone.includes(name)))
+    const rest = Object.fromEntries(Object.entries(files).filter(([name]) => !gone.some((t) => name === `tables/${t}.parquet`)))
+    const old = zipSync({ ...rest, 'manifest.json': strToU8(JSON.stringify({ ...manifest, tables })) }, { level: 0 })
+    const raw = await nodeDb()
+    await loadPack(raw, old)
+    const api = new Api({ acks: new MemoryAckStore(), now: clock })
+    api.use(raw, 'cx5')
+    expect(((await api.handle('GET', '/api/obd/trips')).body as Trips).trips).toEqual([])
+    expect((await api.handle('GET', '/api/obd/trip?trip_id=x')).status).toBe(404)
+    for (const path of ['/api/day', '/api/data/health', '/api/overview']) {
+      expect((await api.handle('GET', path)).status).toBe(200)
+    }
+  }, 120_000)
+})

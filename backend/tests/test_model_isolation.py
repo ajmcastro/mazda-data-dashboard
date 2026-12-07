@@ -167,3 +167,23 @@ def test_documented_signal_values_reach_only_a_model_of_that_platform(root):
     assert rows(
         by_id["cx60"], "SELECT count(*) FROM ref_settings WHERE key = 'platform'"
     ) == [(0,)]
+
+
+def test_trip_logs_stay_with_their_own_model(root):
+    """A trip log (M74) in one model's folder is loaded into that model only, with that model's time zone."""
+    from datetime import datetime
+
+    from test_obd import make_dlg
+
+    make_dlg(
+        root / "data" / "cx60" / "obd" / "a.dlg", datetime(2026, 7, 1, 8, 0), vin=VIN2
+    )
+    registry = load_registry(root)
+    for m in registry.models:
+        ingest(m.data_dir, m.db_path, m.codes_dir)
+    cx5, cx60 = registry.get("cx5"), registry.get("cx60")
+    assert rows(cx5, "SELECT count(*) FROM obd_trips") == [(0,)]
+    assert rows(cx60, "SELECT vin, start_utc FROM v_obd_trips") == [
+        (VIN2, datetime(2026, 6, 30, 23, 0))  # Tokyo is UTC+9
+    ]
+    assert set(distinct_vins(cx60.db_path)) == {VIN2}

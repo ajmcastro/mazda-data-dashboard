@@ -153,6 +153,15 @@ let loads = 0
 /** The table of `backend/src/mazda_dash/model/signal_values.py` (keep the two equal). */
 export const SIGNAL_VALUES_DDL = 'CREATE TABLE ref_signal_values (signal VARCHAR, value DOUBLE, label VARCHAR, state VARCHAR)'
 
+/** The trip-log tables of `backend/src/mazda_dash/ingest/schema.py` (OBD_DDL, M74; keep them equal). A pack made
+ * before M74 has none: they are created empty, so the views that read them work. */
+export const OBD_DDL = [
+  'CREATE TABLE obd_trips (trip_id VARCHAR, vin VARCHAR, source_file VARCHAR, started_local TIMESTAMP, ' +
+    'ended_local TIMESTAMP, app_km DOUBLE, app_fuel_l DOUBLE, app_idle_s DOUBLE, signals INTEGER)',
+  'CREATE TABLE obd_readings (trip_id VARCHAR, pid VARCHAR, frame INTEGER, t_s DOUBLE, value DOUBLE)',
+  'CREATE TABLE obd_pids (pid VARCHAR, name VARCHAR, unit VARCHAR)',
+]
+
 export interface LoadOptions {
   /** Verify each table's SHA-256 against the manifest (skipped where crypto.subtle is unavailable). */
   verify?: boolean
@@ -178,6 +187,10 @@ export async function loadPack(raw: RawDb, bytes: Uint8Array, options: LoadOptio
   }
   // a pack made before M72 has no documented signal values: an empty table, so the views that read it work
   if (!('ref_signal_values' in manifest.tables)) await con.exec(SIGNAL_VALUES_DDL)
+  for (const ddl of OBD_DDL) {
+    const table = ddl.split(' ')[2]
+    if (!(table in manifest.tables)) await con.exec(ddl)
+  }
   for (const st of statements(viewsSql)) await con.exec(st)
   return manifest
 }

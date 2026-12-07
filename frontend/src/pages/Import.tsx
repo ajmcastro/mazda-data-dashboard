@@ -40,7 +40,7 @@ export default function ImportPage() {
     const done: Result[] = []
     for (const file of list) {
       if (!looksImportable(file.name)) {
-        done.push({ name: file.name, error: tr("This is not one of Mazda's export files (the zip, the CSV files or the diagnostic report).") })
+        done.push({ name: file.name, error: tr("This is not one of Mazda's export files (the zip, the CSV files or the diagnostic report) nor a trip log (.dlg).") })
         continue
       }
       setBusy(file.name)
@@ -91,7 +91,7 @@ export default function ImportPage() {
               ref={input}
               type="file"
               multiple
-              accept=".zip,.csv,.txt"
+              accept=".zip,.csv,.txt,.dlg"
               hidden
               onChange={(e) => {
                 if (e.target.files) void take(e.target.files)

@@ -728,7 +728,8 @@ class ServiceAdded(BaseModel):
 
 class DayEntry(BaseModel):
     """One thing that happened on a day. `kind` says which fields are filled: drive, status, doors, warning,
-    readout, alarm, fill_up, diag, alert, service."""
+    readout, alarm, fill_up, diag, alert, service, obd_trip (a drive logged with an OBD adapter, M74: `ref` is
+    its trip id, `litres` what its log measured)."""
 
     kind: str
     at: datetime | None = None  # UTC; a drive's or a fill-up's EARLIER report
@@ -1093,7 +1094,7 @@ class DrivingPattern(BaseModel):
 class DataKind(BaseModel):
     """One kind of export file (named as in Mazda's file names) and what it covers in the period."""
 
-    kind: str  # war | dtc-h | dtc-d | dtc-ssr | rts | vis | alt | diag
+    kind: str  # war | dtc-h | dtc-d | dtc-ssr | rts | vis | alt | diag | obd (trip logs, M74)
     first_at: datetime | None = None
     last_at: datetime | None = None
     records: int  # events, read-outs, reports; for rts / vis / alt the status snapshots
@@ -1118,6 +1119,16 @@ class InvalidSignal(BaseModel):
     pct: float
 
 
+class ObdPid(BaseModel):
+    """A PID the trip logs of the period carry (M74): what the adapter read from this car."""
+
+    pid: str  # '01.<pid>' or 'adapter_voltage'
+    name: str | None = None  # the OBDLink app's English name (not translated)
+    unit: str | None = None
+    trips: int
+    readings: int
+
+
 class DataHealth(BaseModel):
     """How much the loaded data can be trusted in a period (PLAN.md M46). Nothing here is a judgement of
     the car: it describes the exports."""
@@ -1140,6 +1151,7 @@ class DataHealth(BaseModel):
     kinds: list[DataKind]
     gaps: list[DataGap]  # longest first
     invalid: list[InvalidSignal]  # highest share first
+    obd_pids: list[ObdPid] = []  # the PIDs the period's trip logs carry (M74), by pid
 
 
 class ContextWarning(BaseModel):
@@ -1336,3 +1348,93 @@ class DiagHistoryPoint(BaseModel):
     monitors_total: int
     monitors_passed: int
     dtcs_listed: int
+
+
+# ------------------------------------------------------------ trip logs of an OBD adapter (M74)
+
+
+class ObdTrip(BaseModel):
+    """One drive logged with an OBD adapter: what its log recorded, and the stretch between two of Mazda's
+    status reports that encloses it (Mazda's own estimate, shown next to the log's, never added to it)."""
+
+    trip_id: str
+    source_file: str
+    start_utc: datetime
+    end_utc: datetime
+    local: str  # the start in the car's time zone, "YYYY-MM-DD HH:MM"
+    local_until: str
+    duration_s: float
+    signals: int  # PIDs in the log
+    readings: int
+    odometer_start_km: float | None = None
+    odometer_end_km: float | None = None
+    km: float | None = None
+    km_from: str | None = None  # odometer | speed
+    litres: float | None = None  # from the fuel rate PID
+    l_per_100km: float | None = None  # from 1 km
+    idle_s: float | None = None  # standing, engine running
+    engine_off_s: float | None = None  # standing, engine stopped (stop-start)
+    moving_s: float | None = None
+    moving_speed_kmh: float | None = None
+    max_speed_kmh: float | None = None
+    coolant_start_c: float | None = None
+    coolant_end_c: float | None = None
+    warm_after_s: float | None = (
+        None  # coolant first at 80 C; None if it started warm or never got there
+    )
+    start_voltage_min: float | None = None  # the adapter's lowest in the first minute
+    module_voltage_median: float | None = None
+    hybrid_soc_start: float | None = None
+    hybrid_soc_end: float | None = None
+    ltft_median: float | None = None  # long-term fuel trim, %
+    app_km: float | None = None  # the OBDLink app's own figures, to compare
+    app_fuel_l: float | None = None
+    app_idle_s: float | None = None
+    stretch_start: datetime | None = (
+        None  # None: no stretch of Mazda's data encloses the drive
+    )
+    stretch_end: datetime | None = None
+    stretch_km: float | None = None
+    stretch_l_per_100km: float | None = None
+    stretch_fuel_l: float | None = None
+    stretch_trips: int | None = (
+        None  # logged drives inside that stretch (this one included)
+    )
+
+
+class ObdTrips(BaseModel):
+    trips: list[ObdTrip]  # every logged drive, newest first
+
+
+class ObdPoint(BaseModel):
+    t_s: float  # seconds from the start of the drive
+    value: float
+
+
+class ObdSeries(BaseModel):
+    pid: str
+    name: str | None = None
+    unit: str | None = None
+    points: list[ObdPoint]
+
+
+class ObdGear(BaseModel):
+    gear: int
+    seconds: float  # moving in that gear
+
+
+class ObdPidStats(BaseModel):
+    pid: str
+    name: str | None = None
+    unit: str | None = None
+    readings: int
+    min: float
+    median: float
+    max: float
+
+
+class ObdTripDetail(BaseModel):
+    trip: ObdTrip
+    series: list[ObdSeries]  # the charted PIDs the log has, in a fixed order
+    gears: list[ObdGear]
+    pids: list[ObdPidStats]  # every PID of the log
