@@ -4,8 +4,9 @@ Thanks for looking. This is a small personal project made public; issues and pul
 
 ## Before anything else: privacy
 
-Mazda's exports contain your **VIN** and sometimes GPS positions. Never put your export files, your
-database, a data pack (`*.cx5pack`) or your VIN in an issue, a pull request, a screenshot or a commit.
+Mazda's exports contain your **VIN** and sometimes GPS positions, and an OBD trip log (`*.dlg`) holds the VIN and
+the GPS track of the drive. Never put your export files, your trip logs, your database, a data pack (`*.cx5pack`) or
+your VIN in an issue, a pull request, a screenshot or a commit.
 `data/`, `db/` and `*.cx5pack` are git-ignored; `make audit` checks the files and the whole git history
 for the private values found in your `data/` folders (it also checks that `sample_data/` holds only made-up VINs), and CI refuses a data pack. To show a problem,
 reproduce it with the synthetic demo data (`make demo`) or describe the shape of the data.
@@ -18,6 +19,8 @@ reproduce it with the synthetic demo data (`make demo`) or describe the shape of
 - **Other models and markets**: whether the export looks the same, and what differs (without personal data).
   `make compat MODEL=<id>` after loading an export lists the signals the dashboard reads that the car does not send;
   that output (no VIN in it) is a good start for an issue.
+- **Trip logs of other cars or adapters**: which PIDs your car answers (the list on *Data health*, which holds no
+  VIN), and whether another OBDLink adapter or the Android app writes the same `.dlg` file.
 - Bug reports with the page, what you expected, and the demo data or a description that reproduces it.
 
 ## Set up and check
@@ -66,8 +69,9 @@ The code tour is in [CLAUDE.md](CLAUDE.md); the ones that matter most when chang
    frontend hook takes the model from `useRangeQuery()` in both the request and the query key. Code
    descriptions are never shared between models.
 9. **A new model** needs `config/models/<id>/`, a line in `config/models.yaml`, and, to be demonstrated, a
-   profile in `sample.py` (`PROFILES`) and `make sample-data`. The CX-5 profile must keep producing the same
-   bytes. Follow the README's "How to add a model"; `tests/test_add_a_model.py` does exactly that.
+   profile in `sample.py` (`PROFILES`) and `make sample-data`. The existing profiles must keep producing the same
+   bytes: anything a new car does differently is a `Profile` flag (the MX-5's `rear_doors`, `obd_fuel_rate`), never a
+   change to the shared random stream. (Trip logs are compared by their rows, not their bytes.) Follow the README's "How to add a model"; `tests/test_add_a_model.py` does exactly that.
 10. **The phone caches each car's figures.** `/api/trends/monthly` and `/api/garage` are also stored on the phone for
     cars that are not loaded (`SUMMARY_VERSION` in `mobile/src/controller.ts`): when you change either answer (a field
     or the maths), raise `SUMMARY_VERSION`, or a stale figure will be shown.
@@ -89,7 +93,9 @@ The code tour is in [CLAUDE.md](CLAUDE.md); the ones that matter most when chang
     plus front and rear. Trace the outline as fractions (`p` along the car by the axles, `h` of the height; see
     `shapes/traced.ts`) into a `Traced` spec like `shapes/cx5.ts`, add its name to `SHAPES` in
     `shapes/common.ts` **and** in `backend/src/mazda_dash/models.py` and to `BUILDERS` in `geometry.ts`, and set
-    `shape:` in the model's `model.yaml`. The tests that every shape must pass then run on it. **Never commit the
+    `shape:` in the model's `model.yaml`. The tests that every shape must pass then run on it. Without photos, a shape
+    can be set from a car's published dimensions and proportions, as `shapes/mx5.ts` is (say so in its file); a
+    two-door car uses `rearDoor: null`, a car with a boot lid instead of a tailgate `boot: true`. **Never commit the
     photos** (or anything read from a number plate), and do not use a manufacturer's model or drawing. The generic
     shape is pinned by a fixture and must not change.
 15. **Text is in two languages.** Anything a reader sees goes through `tr('English text', { values })` (or `trn` for a
@@ -117,6 +123,15 @@ The code tour is in [CLAUDE.md](CLAUDE.md); the ones that matter most when chang
     finds identical answers. Each result gives what it rests on and stays silent under a minimum. Try a new method on
     real data before wiring it, and say so in PLAN.md when it changes nothing. When the demo should show it, plant it
     through a `Profile` flag of the second demo car, derived from the clock, never from new random numbers.
+
+21. **Trip logs of an OBD adapter** (`ingest/obd_loader.py`, the Trips page). The GPS and motion rows of a `.dlg` are
+    never read; the readings' column is `pid` (`01.0C`, `adapter_voltage`), never `signal`, because the phone pack
+    builder reads every `signal = '<name>'` in `views.sql` as one of Mazda's signals. **A trip's figures are never
+    added to Mazda's totals** (a test compares the Overview with and without logs). Trip figures live in the
+    `v_obd_*` views; a new chart needs its PID in `CHART_PIDS` in both `api/obd.py` and `mobile/src/engine/obd.ts`
+    (the series SQL is the same text in both) and an entry with its group in `SERIES` in `frontend/src/obd.ts`. A
+    figure appears only when the car sends its PIDs, a value that never changes during a drive is not shown, and the
+    words are "the trip log recorded", never a verdict on the engine or the driver.
 
 ## Pull requests
 

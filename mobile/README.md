@@ -16,6 +16,9 @@ How it works (details and measurements in `../PLAN.md`):
   `backend/src/mazda_dash/model/views.sql`, and answers the pages' `/api/...` requests with
   `src/engine/`, a TypeScript port of the Python API proven identical by contract tests.
 - **Compare** and **All cars** (More): the engine holds one car at a time, so each stored car's monthly figures (the answer of `/api/trends/monthly` without a period) and its `/api/garage` card (a few KiB together) are cached in IndexedDB the first time that car is loaded, keyed by the pack and by a version of the engine's answer. The first time you open one of these pages, cars that have never been loaded are loaded one after the other ("Preparing the comparison…") and the car you were looking at comes back; after that it opens at once, offline too. Replacing or deleting a pack discards its figures.
+- **Trips**: the trip logs of an OBD adapter travel in the pack (the `obd_*` tables; GPS never, since it is never
+  loaded on the Mac either), so the Trips page, its charts and figures work offline like the rest. A car whose pack
+  holds trip logs and no Mazda data (a car known only from its logs) opens on Trips, with Trips as the first tab.
 - The panels that learn from the data (warning patterns, unusual reports, steps in consumption, routines, whether a
   fault comes back, the voltage in the freeze frames, the next 30 days as a range) are computed on the phone from the
   same pack, by the same SQL views or the same code as the Mac: a pack made before them shows them too.
@@ -47,7 +50,7 @@ real pack over the network.
 | `src/storage.ts` | IndexedDB: packs (keyed by model) and acknowledgements (prefixed by model) |
 | `src/engine-browser.ts` | DuckDB-WASM in a Web Worker (one query at a time) |
 | `src/SummaryGate.tsx` | the pages about several cars (Compare, All cars): prepares the cached figures of the stored cars first |
-| `src/DataScreen.tsx` | import, demo (both demo cars), pack information per model, units and language, delete one or all |
+| `src/DataScreen.tsx` | import, demo (the three demo cars), pack information per model, units and language, delete one or all |
 | `src/messages.ts` | what the controller and the pack reader say, worded in the reader's language (they stay English and UI-free themselves) |
 | `src/engine/` | the Python API in TypeScript (`api.ts` routes, one file per area, `pack.ts` loader) |
 | `test/` | contract tests (replay the Python API's answers), controller and engine tests |
