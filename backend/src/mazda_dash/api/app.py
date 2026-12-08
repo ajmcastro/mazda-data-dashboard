@@ -62,7 +62,8 @@ def writable() -> bool:
 
 
 def _span(path: Path) -> dict:
-    """First and last day of a model's data; empty when it has none (or is being written)."""
+    """First and last day of a model's Mazda data and whether it has trip logs; empty when it has none (or is
+    being written)."""
     if not path.exists():
         return {}
     try:
@@ -70,11 +71,18 @@ def _span(path: Path) -> dict:
     except duckdb.Error:
         return {}
     try:
-        return one(
+        span = one(
             con,
             "SELECT CAST(min(read_at) AS DATE) AS first_day, CAST(max(read_at) AS DATE) AS last_day "
             "FROM v_odometer_readings",
         )
+        try:
+            span["trip_logs"] = bool(
+                con.execute("SELECT count(*) FROM obd_trips").fetchone()[0]
+            )
+        except duckdb.Error:  # a database made before M74 has no trip logs
+            span["trip_logs"] = False
+        return span
     except duckdb.Error:
         return {}
     finally:
@@ -167,13 +175,29 @@ def _fuel_and_cost(ov: m.Overview) -> dict:
     return out
 
 
+# The car's trip logs on its "All cars" card (M75); the phone's engine/garage.ts runs the same text.
+GARAGE_TRIPS_SQL = """
+SELECT count(*) AS trips, round(sum(s.km), 1) AS trips_km,
+       CASE WHEN count(s.litres) = count(*) THEN round(sum(s.litres), 2) END AS trips_litres,
+       strftime(max(t.started_local), '%Y-%m-%d %H:%M') AS last_trip_local, min(t.vin) AS vin
+FROM v_obd_trip_summary s JOIN v_obd_trips t USING (trip_id)
+"""
+
+
+def _garage_trips(con: duckdb.DuckDBPyConnection) -> dict:
+    row = one(con, GARAGE_TRIPS_SQL)
+    return row if row.get("trips") else {}
+
+
 @app.get("/api/garage", response_model=m.Garage)
 def garage(con: duckdb.DuckDBPyConnection = Con):
     """One car's headline figures for the "All cars" page, built from the overview, the oil countdown and
-    the car's own warnings. The distance is for the 30 days up to the newest day with data."""
+    the car's own warnings. The distance is for the 30 days up to the newest day with data. The trip logs'
+    figures (M75) come apart, and are the whole card of a car known only from its logs."""
     span = data_span(con)
+    trips = _garage_trips(con)
     if span.last_day is None:
-        return m.Garage(has_data=False)
+        return m.Garage(has_data=False, **trips)
     first = max(span.first_day, span.last_day - timedelta(days=29))
     ov = overview(DateRange(first, span.last_day), con)
     oil = maintenance_oil(con)
@@ -198,6 +222,7 @@ def garage(con: duckdb.DuckDBPyConnection = Con):
         alerts_new=ov.alerts_new,
         active_faults=ov.active_faults,
         car_warnings_on=[f.label for f in flags.flags if f.is_on],
+        **{k: v for k, v in trips.items() if k != "vin"},
     )
 
 

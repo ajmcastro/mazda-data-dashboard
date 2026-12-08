@@ -50,6 +50,52 @@ COMMON = [
     (13, "trI1", "Seconds Idling", "sec"),
 ]
 GEAR = [(1, "A4.1", "TransmissionActualGearStatus", "")]
+# a car that sends no fuel rate (M76): the mass air flow and the commanded equivalence ratio instead of 5E
+AIR = [
+    (1, "10", "MassAirFlowRate", "g/s"),
+    (1, "44", "CommandEquivalenceRatio", ""),
+]
+# g/s of air per l/h of petrol at 14.7:1 and 745 g/l (the view's inverse)
+AIR_PER_FUEL = 14.7 * 745 / 3600
+# M78: what every sample car also sends (the pedal, the intake air, the outside pressure, since codes were cleared),
+# and what its kind of engine adds: a petrol engine (fuel system status, short-term trim, timing, catalyst,
+# manifold pressure), a mild hybrid (torque values, the battery's current), a diesel (the particulate filter,
+# EGR, boost). Values from the drive and the clock only.
+MORE = [
+    (1, "49", "AcceleratorPedalPositionD", "%"),
+    (1, "0F", "IntakeAirTemperature", "°C"),
+    (1, "33", "BarometricPressure", "kPa"),
+    (1, "31", "DistanceSinceCodesCleared", "km"),
+    (1, "30", "NumWarmUpsSinceCodesCleared", ""),
+]
+PETROL = [
+    (1, "03", "FuelSystem1Status", ""),
+    (1, "06", "ShortTermFuelTrimBank1", "%"),
+    (1, "0E", "TimingAdvance", "deg"),
+    (1, "3C", "CatalystTemperatureBank1Sensor1", "°C"),
+    (1, "0B", "IntakeManifoldPressure", "kPa"),
+]
+MILD = [
+    (1, "62", "ActualEnginePercentTorque", "%"),
+    (1, "8E", "EngineFrictionPercentTorque", "%"),
+    (1, "63", "EngineReferenceTorque", "N•m"),
+    (1, "9A.4", "HybridEVBatterySystemCurrent", "A"),
+]
+DIESEL = [
+    (1, "8B.6", "NormalizedTriggerForDPFRegen", "%"),
+    (1, "8B.2", "DPFRegenStatus", ""),
+    (1, "7A.1", "DieselParticulateFilterBank1DeltaPressure", "kPa"),
+    (1, "87.1", "IntakeManifoldAbsolutePressureA", "kPa"),
+    (1, "69.1", "CommandedEGRADutyCyclePosition", "%"),
+    (1, "69.2", "ActualEGRADutyCyclePosition", "%"),
+]
+# km/h per 1000 rpm of each gear of a manual gearbox, by the speed it is used up to (M78, the MX-5 sample)
+MANUAL = ((15, 7.5), (30, 12.4), (45, 18.5), (65, 24.0), (85, 30.0), (999, 38.0))
+ENGINES = {
+    "petrol": PETROL,
+    "petrol-hybrid": PETROL + MILD,
+    "diesel-hybrid": DIESEL + MILD,
+}
 HYBRID = [(1, "5B", "HybridBatteryRemaining", "%")]
 
 
@@ -80,14 +126,25 @@ def _speed(t: float, duration: float, peak: float) -> float:
     return round(peak * min(1.0, 1 - math.cos(2 * math.pi * (t - 60) / 240)), 1)
 
 
-def drive_rows(d: Drive, zone: str, gear: bool, hybrid: bool) -> dict[str, list[tuple]]:
+def drive_rows(
+    d: Drive,
+    zone: str,
+    gear: bool,
+    hybrid: bool,
+    fuel_rate: bool = True,
+    engine: str | None = None,
+) -> dict[str, list[tuple]]:
     """Every row of one drive's file, table by table."""
     duration = int((d.end - d.start).total_seconds())
     duration -= duration % FRAME_S
     moving = max(duration - 90, FRAME_S)
     peak = d.km / (moving / 3600) / SHAPE_MEAN
     start = _ticks(d.start, zone)
-    pids = COMMON + (GEAR if gear else []) + (HYBRID if hybrid else [])
+    common = COMMON if fuel_rate else [p for p in COMMON if p[1] != "5E"] + AIR
+    pids = common + (GEAR if gear else []) + (HYBRID if hybrid else [])
+    if engine:
+        pids = pids + MORE + ENGINES[engine]
+    ref_torque = 509.0 if engine == "diesel-hybrid" else 300.0
     cold = (
         12 + d.start.hour % 6 * 3
     )  # a cooler start early in the day; from the clock only
@@ -101,6 +158,10 @@ def drive_rows(d: Drive, zone: str, gear: bool, hybrid: bool) -> dict[str, list[
         previous = v
         off = t > duration - 30  # the engine stopped by stop-start before the log ends
         rpm = 0.0 if off else (780.0 if v == 0 else round(1100 + v * 18, 0))
+        if engine == "petrol" and not gear and v > 0 and not off:
+            # a manual gearbox that does not report its gear (the MX-5): the engine speed follows a gear's ratio
+            ratio = next(r for top, r in MANUAL if v < top)
+            rpm = float(round(v * 1000 / ratio))
         rate = 0.0 if off else (0.6 if v == 0 else round(d.l100 * v / 100, 3))
         litres += rate * FRAME_S / 3600 if frame else 0.0
         idle += FRAME_S if (v == 0 and not off and frame) else 0
@@ -114,6 +175,47 @@ def drive_rows(d: Drive, zone: str, gear: bool, hybrid: bool) -> dict[str, list[
             "65": 16.0,
             "adV1": 12.4 if frame == 0 else (10.6 if frame == 1 else 14.1),
         }
+        if not fuel_rate:
+            del values["5E"]
+            values |= {"10": round(rate * AIR_PER_FUEL, 3), "44": 1.0}
+        if engine:
+            ahead = _speed(t + FRAME_S, duration, peak)
+            load = 0.0 if off else round(18 + v / 3, 1)
+            slowing, speeding = 0 < ahead < v or (v > 0 and ahead == 0), ahead > v
+            values |= {
+                "49": 15.3
+                if off or slowing
+                else round(16 + v / 4 + (12 if speeding else 0), 1),
+                "0F": float(min(cold + 12, cold + t // 120)),
+                "33": 102.0,
+                "31": float(1500 + int(d.odo_before)),
+                "30": 50.0,
+            }
+            if engine.startswith("petrol"):
+                values |= {
+                    "03": 4.0 if slowing else 2.0,
+                    "06": round(3 * math.sin(t / 37), 1),
+                    "0E": round(10 + v / 5, 1),
+                    "3C": float(min(640, 20 + t * 2)),
+                    "0B": round(30 + load * 0.7, 1),
+                }
+            if engine.endswith("hybrid"):
+                values |= {
+                    "62": round(min(80, load * 0.9), 1),
+                    "8E": 10.0,
+                    "63": ref_torque,
+                    "9A.4": 40.0 if slowing else (-60.0 if speeding else 0.0),
+                }
+            if engine == "diesel-hybrid":
+                egr = 0.0 if off else (30.0 if v < 60 else 10.0)
+                values |= {
+                    "8B.6": round(60 + int(d.odo_before) % 30 + t / 3600, 2),
+                    "8B.2": 0.0,
+                    "7A.1": round(0.5 + v / 20, 2),
+                    "87.1": round(100 + load * 1.2, 1),
+                    "69.1": egr,
+                    "69.2": max(0.0, egr - 2),
+                }
         if gear:
             values["A4.1"] = 0.0 if v == 0 else float(min(6, 1 + int(v // 22)))
         if hybrid:
@@ -206,14 +308,23 @@ def file_name(d: Drive, zone: str) -> str:
 
 
 def write_trips(
-    out: Path, drives: list[Drive], vin: str, zone: str, gear: bool, hybrid: bool
+    out: Path,
+    drives: list[Drive],
+    vin: str,
+    zone: str,
+    gear: bool,
+    hybrid: bool,
+    fuel_rate: bool = True,
+    engine: str | None = None,
 ) -> list[Path]:
     """The chosen drives as trip logs in ``out``; a log no drive needs any more is removed."""
     folder = out
     paths = []
     for d in drives:
         path = folder / file_name(d, zone)
-        write_dlg(path, _with_vin(drive_rows(d, zone, gear, hybrid), vin))
+        write_dlg(
+            path, _with_vin(drive_rows(d, zone, gear, hybrid, fuel_rate, engine), vin)
+        )
         paths.append(path)
     if folder.is_dir():
         for stale in folder.glob("*.dlg"):

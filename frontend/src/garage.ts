@@ -3,6 +3,7 @@
 import { msg, tr, trn } from './i18n'
 import type { Garage } from './api/types'
 import { fmtAgo, fmtNum } from './lib'
+import { localText } from './obd'
 import { consumptionLabel, distanceText, fmtConsumption, per100Label, toPer100 } from './units'
 
 /** A car whose newest reading is older than this is flagged: its figures may be out of date. */
@@ -49,9 +50,24 @@ export function costBlock(g: Fuel): Block | null {
   return { value: `${fmtNum(g.fuel_cost_30d)} ${g.currency}`, sub: tr('{cost} {currency} per {per} (estimated)', { cost: fmtNum(toPer100(g.cost_per_100km_30d), 2), currency: g.currency, per: per100Label() }) }
 }
 
+type Trips = Pick<Garage, 'trips' | 'trips_km' | 'trips_litres' | 'last_trip_local'>
+
+/** The car's trip logs (M75): how many drives, the distance and the litres the logs measured, kept apart from
+ * Mazda's figures (null without a log). The litres only when every drive has them. */
+export function tripsBlock(g: Trips): Block | null {
+  const n = g.trips ?? 0
+  if (!n) return null
+  const parts = [distanceText(g.trips_km, 1)]
+  if (g.trips_litres != null) parts.push(`${fmtNum(g.trips_litres, 1)} L`)
+  return { value: trn('{n} drive', '{n} drives', n), sub: tr('{figures} recorded; newest {when}', { figures: parts.join(', '), when: localText(g.last_trip_local) }) }
+}
+
+/** The card of a car known only from its trip logs: what it lacks, said once. */
+export const LOGS_ONLY_CARD = msg("Only trip logs so far: Mazda's figures appear once an export of this car is loaded.")
+
 /** The caution under the page title: the totals are estimates, and averages between two cars need care. */
 export const FUEL_CAUTION =
-  msg("Fuel and cost are estimates: the distance times the average consumption, and times the fuel price you entered, not what you paid. Averages between two cars need care (a plug-in hybrid's fuel consumption hides the electric part).")
+  msg("Fuel and cost are estimates: the distance times the average consumption, and times the fuel price you entered, not what you paid. Averages between two cars need care: a diesel and a petrol car burn different fuels at different prices.")
 
 /** The text of a model selector entry: the name, with the new alerts when there are some. */
 export function optionLabel(name: string, newAlerts: number | undefined, hasData = true): string {

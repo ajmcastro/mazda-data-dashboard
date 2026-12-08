@@ -115,9 +115,12 @@ audit:
 # ---- offline phone app (mobile/), see PLAN.md M12-M16 ----
 
 # Data pack of YOUR database (db/<model>.cx5pack) to copy to the phone (AirDrop / Files). Contains your VIN.
-# MESH=1 adds your own 3D model (models3d/<id>/car.glb, M73): such a pack is for your own phone only
+# MESH=1 adds your own 3D model (models3d/<id>/car.glb, M73): such a pack is for your own phone only; a model without
+# one is packed without it (M78)
 mobile-pack:
-	cd backend && for m in $(LOADED); do uv run python -m mazda_dash.pack --model $$m $(if $(MESH),--with-mesh,) || exit 1; done
+	cd backend && for m in $(LOADED); do \
+	  if [ -n "$(MESH)" ] && [ ! -f ../models3d/$$m/car.glb ]; then echo "$$m: no models3d/$$m/car.glb, packed without a 3D model"; mesh=; else mesh=$(if $(MESH),--with-mesh,); fi; \
+	  uv run python -m mazda_dash.pack --model $$m $$mesh || exit 1; done
 
 # The demo's data with your own 3D model, for your own phone only: db/demo-<id>-3d.cx5pack for each model that has
 # models3d/<id>/car.glb. Never in mobile/public (that is what gets published) and never to be given away (M73).

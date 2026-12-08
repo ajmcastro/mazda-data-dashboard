@@ -176,7 +176,29 @@ await shoot60('comeback-cx60.png', '/faults?model=cx60', async (p) => {
   await scrollToHeading(p, 'Comes back?')
 })
 await shoot60('voltage-cx60.png', '/faults?model=cx60', (p) => scrollToHeading(p, 'Battery voltage in the freeze frames'))
+// more from a trip log (M78): the second demo car is a diesel mild hybrid, so its drive has the particulate filter,
+// boost and the hybrid battery's current
+await shoot60('trip-cx60.png', '/trips?model=cx60', async (p) => {
+  await p.waitForSelector('.trip-figures', { timeout: 15000 }).catch(() => null)
+  await sleep(800)
+  await scrollToHeading(p, 'More from this drive')
+})
 await mac60.close()
+
+// the third demo model, a two-door roadster (M76, M77); its data ends on 30 September
+const mx5 = await newPage(1280, 860, 1.5, 'dark', [2026, 9])
+await mx5.goto('http://localhost:5173/status?model=mx5', { waitUntil: 'networkidle0' })
+await car3d(mx5, 'car-3d-mx5.png')
+await mx5.screenshot({ path: path.join(out, 'car-3d-mx5.png') })
+console.log('wrote car-3d-mx5.png')
+await mx5.goto('http://localhost:5173/trips?model=mx5', { waitUntil: 'networkidle0' })
+await mx5.waitForSelector('.trip-figures', { timeout: 15000 }).catch(() => null)
+await sleep(1200)
+await scrollToHeading(mx5, 'By speed')
+await sleep(800)
+await mx5.screenshot({ path: path.join(out, 'trip-mx5.png') })
+console.log('wrote trip-mx5.png')
+await mx5.close()
 
 // the same dashboard in Portuguese (the language is a choice per device, kept in the browser)
 const pt = await newPage(1280, 860, 1.5)
@@ -187,8 +209,10 @@ await pt.screenshot({ path: path.join(out, 'overview-pt.png') })
 console.log('wrote overview-pt.png')
 await pt.close()
 
-// all the cars at a glance (clock on 1 August 2026: the CX-5's data is then a month old and says so)
-const garage = await newPage(1280, 860, 1.5, 'dark', [2026, 7])
+// all the cars at a glance (clock on 1 October 2026: the CX-5's and CX-60's data are then months old and say so)
+const garage = await newPage(1280, 860, 1.5, 'dark', [2026, 9])
+// the Portuguese shot above left its choice in the browser's storage: this one is in English again
+await garage.evaluateOnNewDocument(() => localStorage.setItem('cx5.lang', 'en'))
 await garage.goto('http://localhost:5173/garage', { waitUntil: 'networkidle0' })
 await sleep(1500)
 await garage.screenshot({ path: path.join(out, 'all-cars.png') })

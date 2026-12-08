@@ -7,10 +7,36 @@ import type { Con } from './db'
 import type { Handler } from './context'
 import type { DateRange } from './dates'
 import { HttpError, pick } from './http'
-import { OBD_GEAR, OBD_PID, OBD_PID_STATS, OBD_TRIP } from './shapes'
+import { OBD_BAND, OBD_GEAR, OBD_GEAR_GROUP, OBD_MAP_CELL, OBD_PEDAL_BIN, OBD_PID, OBD_PID_STATS, OBD_TRIP, OBD_TRIP_MORE } from './shapes'
 
-/** The PIDs drawn as charts, in this order (CHART_PIDS in api/obd.py). */
-const CHART_PIDS = ['01.0D', '01.0C', '01.05', '01.5E', '01.42', 'adapter_voltage', '01.5B']
+/** The series drawn as charts, in this order (CHART_PIDS in api/obd.py; M78: grouped on the page). */
+const CHART_PIDS = [
+  '01.0D', '01.0C', '01.49',
+  '01.05', '01.04', 'power_kw', 'boost_kpa', '01.0F', '01.0E',
+  '01.5E', 'fuel_lh', '01.06', '01.07',
+  '01.5B', '01.9A.4', '01.42', 'adapter_voltage',
+  '01.3C', '01.8B.6', '01.7A.1', '01.69.1', '01.69.2',
+]
+const DERIVED = ['power_kw', 'boost_kpa', 'fuel_lh']
+const READ_PIDS = CHART_PIDS.filter((p) => !DERIVED.includes(p)).map((p) => `'${p}'`).join(', ')
+
+/** Every point of one drive's charts, the trip id bound four times: the text of SERIES_SQL in api/obd.py. */
+const SERIES_SQL = `
+WITH pts AS (
+    SELECT r.pid, r.t_s, r.frame, r.value FROM obd_readings r WHERE r.trip_id = ? AND r.pid IN (${READ_PIDS})
+    UNION ALL
+    SELECT 'power_kw', t_s, frame, round(power_kw, 2) FROM v_obd_frame_values WHERE trip_id = ? AND power_kw IS NOT NULL
+    UNION ALL
+    SELECT 'boost_kpa', t_s, frame, round(boost_kpa, 1) FROM v_obd_frame_values WHERE trip_id = ? AND boost_kpa IS NOT NULL
+    UNION ALL
+    SELECT 'fuel_lh', t_s, frame, round(fuel_lh, 3) FROM v_obd_frame_values
+    WHERE trip_id = ? AND fuel_lh IS NOT NULL AND NOT has_rate
+), moving AS (
+    SELECT pid FROM pts GROUP BY pid HAVING min(value) < max(value) AND (pid <> 'boost_kpa' OR max(value) > 5)
+)
+SELECT pts.pid, p.name, p.unit, pts.t_s, pts.value FROM pts LEFT JOIN obd_pids p ON p.pid = pts.pid
+WHERE pts.pid IN (SELECT pid FROM moving) ORDER BY pts.pid, pts.t_s, pts.frame
+`
 
 const TRIP =
   "SELECT s.*, strftime(t.started_local, '%Y-%m-%d %H:%M') AS local, " +
@@ -28,13 +54,7 @@ export const obdTrip: Handler = async ({ con, q }) => {
   const tripId = q.required('trip_id')
   const found = await con.rows(TRIP + 'WHERE s.trip_id = ?', [tripId])
   if (!found.length) throw new HttpError(404, `No trip ${tripId}`)
-  const marks = CHART_PIDS.map(() => '?').join(', ')
-  const points = await con.rows(
-    'SELECT r.pid, p.name, p.unit, r.t_s, r.value FROM obd_readings r ' +
-      'LEFT JOIN obd_pids p ON p.pid = r.pid ' +
-      `WHERE r.trip_id = ? AND r.pid IN (${marks}) ORDER BY r.pid, r.t_s, r.frame`,
-    [tripId, ...CHART_PIDS],
-  )
+  const points = await con.rows(SERIES_SQL, [tripId, tripId, tripId, tripId])
   const series = new Map<string, { pid: string; name: unknown; unit: unknown; points: { t_s: unknown; value: unknown }[] }>()
   for (const p of points) {
     const pid = p.pid as string
@@ -54,11 +74,22 @@ export const obdTrip: Handler = async ({ con, q }) => {
       'GROUP BY r.pid ORDER BY r.pid',
     [tripId],
   )
+  const one = 'WHERE trip_id = ? '
+  const [more] = await con.rows('SELECT * EXCLUDE (trip_id) FROM v_obd_trip_more ' + one, [tripId])
+  const bands = await con.rows('SELECT band, seconds, km, litres, has_fuel FROM v_obd_speed_bands ' + one + 'ORDER BY band', [tripId])
+  const engineMap = await con.rows('SELECT rpm_from, load_from, seconds FROM v_obd_engine_map ' + one + 'ORDER BY rpm_from, load_from', [tripId])
+  const pedal = await con.rows('SELECT pedal_from, seconds FROM v_obd_pedal ' + one + 'ORDER BY pedal_from', [tripId])
+  const estimate = await con.rows('SELECT k, kmh_per_1000rpm, seconds, clear FROM v_obd_gear_estimate ' + one + 'ORDER BY k', [tripId])
   return {
     trip: pick(found[0], OBD_TRIP),
     series: CHART_PIDS.filter((pid) => series.has(pid)).map((pid) => series.get(pid)),
     gears: gears.map((r) => pick(r, OBD_GEAR)),
     pids: pids.map((r) => pick(r, OBD_PID_STATS)),
+    more: pick(more, OBD_TRIP_MORE),
+    bands: bands.map((r) => pick(r, OBD_BAND)),
+    engine_map: engineMap.map((r) => pick(r, OBD_MAP_CELL)),
+    pedal: pedal.map((r) => pick(r, OBD_PEDAL_BIN)),
+    gear_estimate: estimate.map((r) => pick(r, OBD_GEAR_GROUP)),
   }
 }
 

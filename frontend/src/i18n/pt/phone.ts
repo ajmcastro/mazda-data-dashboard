@@ -65,5 +65,6 @@ export const PHONE: Record<string, string> = {
   'and choose that file. Each car model has its own pack: import each one, then switch between them at the top of the screen.': 'e escolha esse ficheiro. Cada modelo de carro tem o seu pacote: importe cada um e depois alterne entre eles no topo do ecrã.',
   'A pack holds your vehicle\'s VIN: keep it private. Or first try the app with synthetic': 'Um pacote contém o VIN do seu veículo: mantenha-o privado. Ou experimente primeiro a aplicação com',
   'demo data': 'dados de demonstração sintéticos',
-  '(two demo cars).': '(dois carros de demonstração).',
+  '(three demo cars).': '(três carros de demonstração).',
+  'trip logs only': 'só registos de viagem',
 }

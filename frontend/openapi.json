@@ -176,7 +176,7 @@
     "/api/garage": {
       "get": {
         "summary": "Garage",
-        "description": "One car's headline figures for the \"All cars\" page, built from the overview, the oil countdown and\nthe car's own warnings. The distance is for the 30 days up to the newest day with data.",
+        "description": "One car's headline figures for the \"All cars\" page, built from the overview, the oil countdown and\nthe car's own warnings. The distance is for the 30 days up to the newest day with data. The trip logs'\nfigures (M75) come apart, and are the whole card of a car known only from its logs.",
         "operationId": "garage_api_garage_get",
         "parameters": [
           {
@@ -6055,6 +6055,17 @@
           "invalid_signals": {
             "type": "integer",
             "title": "Invalid Signals"
+          },
+          "parts_sent": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parts Sent"
           }
         },
         "type": "object",
@@ -7733,6 +7744,44 @@
             "type": "array",
             "title": "Car Warnings On",
             "default": []
+          },
+          "trips": {
+            "type": "integer",
+            "title": "Trips",
+            "default": 0
+          },
+          "trips_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trips Km"
+          },
+          "trips_litres": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trips Litres"
+          },
+          "last_trip_local": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Trip Local"
           }
         },
         "type": "object",
@@ -8278,6 +8327,11 @@
               }
             ],
             "title": "Last Day"
+          },
+          "trip_logs": {
+            "type": "boolean",
+            "title": "Trip Logs",
+            "default": false
           }
         },
         "type": "object",
@@ -8760,6 +8814,45 @@
         "title": "MonthMetrics",
         "description": "One calendar month. Metrics are None when the month has no data for them (a gap, not 0)."
       },
+      "ObdBand": {
+        "properties": {
+          "band": {
+            "type": "integer",
+            "title": "Band"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          },
+          "km": {
+            "type": "number",
+            "title": "Km"
+          },
+          "litres": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Litres"
+          },
+          "has_fuel": {
+            "type": "boolean",
+            "title": "Has Fuel"
+          }
+        },
+        "type": "object",
+        "required": [
+          "band",
+          "seconds",
+          "km",
+          "has_fuel"
+        ],
+        "title": "ObdBand"
+      },
       "ObdGear": {
         "properties": {
           "gear": {
@@ -8777,6 +8870,76 @@
           "seconds"
         ],
         "title": "ObdGear"
+      },
+      "ObdGearGroup": {
+        "properties": {
+          "k": {
+            "type": "integer",
+            "title": "K"
+          },
+          "kmh_per_1000rpm": {
+            "type": "number",
+            "title": "Kmh Per 1000Rpm"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          },
+          "clear": {
+            "type": "boolean",
+            "title": "Clear"
+          }
+        },
+        "type": "object",
+        "required": [
+          "k",
+          "kmh_per_1000rpm",
+          "seconds",
+          "clear"
+        ],
+        "title": "ObdGearGroup",
+        "description": "A gear estimated from the ratio of speed to engine speed (a car that does not report its gear, M78)."
+      },
+      "ObdMapCell": {
+        "properties": {
+          "rpm_from": {
+            "type": "integer",
+            "title": "Rpm From"
+          },
+          "load_from": {
+            "type": "integer",
+            "title": "Load From"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "rpm_from",
+          "load_from",
+          "seconds"
+        ],
+        "title": "ObdMapCell"
+      },
+      "ObdPedalBin": {
+        "properties": {
+          "pedal_from": {
+            "type": "integer",
+            "title": "Pedal From"
+          },
+          "seconds": {
+            "type": "number",
+            "title": "Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "pedal_from",
+          "seconds"
+        ],
+        "title": "ObdPedalBin"
       },
       "ObdPid": {
         "properties": {
@@ -9130,6 +9293,17 @@
             ],
             "title": "Litres"
           },
+          "fuel_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuel From"
+          },
           "l_per_100km": {
             "anyOf": [
               {
@@ -9426,6 +9600,37 @@
             },
             "type": "array",
             "title": "Pids"
+          },
+          "more": {
+            "$ref": "#/components/schemas/ObdTripMore"
+          },
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/ObdBand"
+            },
+            "type": "array",
+            "title": "Bands"
+          },
+          "engine_map": {
+            "items": {
+              "$ref": "#/components/schemas/ObdMapCell"
+            },
+            "type": "array",
+            "title": "Engine Map"
+          },
+          "pedal": {
+            "items": {
+              "$ref": "#/components/schemas/ObdPedalBin"
+            },
+            "type": "array",
+            "title": "Pedal"
+          },
+          "gear_estimate": {
+            "items": {
+              "$ref": "#/components/schemas/ObdGearGroup"
+            },
+            "type": "array",
+            "title": "Gear Estimate"
           }
         },
         "type": "object",
@@ -9433,9 +9638,219 @@
           "trip",
           "series",
           "gears",
-          "pids"
+          "pids",
+          "more",
+          "bands",
+          "engine_map",
+          "pedal",
+          "gear_estimate"
         ],
         "title": "ObdTripDetail"
+      },
+      "ObdTripMore": {
+        "properties": {
+          "litres_standing": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Litres Standing"
+          },
+          "litres_moving": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Litres Moving"
+          },
+          "slowing_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slowing S"
+          },
+          "fuel_cut_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fuel Cut S"
+          },
+          "power_max_kw": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Power Max Kw"
+          },
+          "ah_positive": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ah Positive"
+          },
+          "ah_negative": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ah Negative"
+          },
+          "current_slowing_a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Slowing A"
+          },
+          "current_speeding_up_a": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Current Speeding Up A"
+          },
+          "boost_max_kpa": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Boost Max Kpa"
+          },
+          "dpf_start": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dpf Start"
+          },
+          "dpf_end": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dpf End"
+          },
+          "dpf_regen": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dpf Regen"
+          },
+          "dpf_dp_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dpf Dp Max"
+          },
+          "intake_start_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Intake Start C"
+          },
+          "catalyst_max_c": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Catalyst Max C"
+          },
+          "since_clear_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since Clear Km"
+          },
+          "since_clear_warmups": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since Clear Warmups"
+          }
+        },
+        "type": "object",
+        "title": "ObdTripMore",
+        "description": "One drive's further figures (M78, ``v_obd_trip_more``); each None when the car did not send what it needs."
       },
       "ObdTrips": {
         "properties": {

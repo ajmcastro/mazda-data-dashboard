@@ -40,12 +40,15 @@ export interface Traced {
   cabin: Frac[]
   /** From the base of the rear window down the tail to the bottom of the bumper. */
   tail: Frac[]
-  /** Where the tailgate is hinged on the roof, and which point of `tail` it reaches down to. */
+  /** Where the tailgate is hinged on the roof, and which point of `tail` it reaches down to. With `boot` (M77, a
+   *  car with a boot lid, not a tailgate) the hinge is on the deck behind the cabin and the lid runs back along
+   *  `tail` to that point, its knee the point before. */
   tailgateHinge: Frac
   tailgateFoot: number
-  /** The doors, front edge first. */
+  boot?: boolean
+  /** The doors, front edge first; a two-door car (M77) has no rear door. */
   frontDoor: Frac[]
-  rearDoor: Frac[]
+  rearDoor: Frac[] | null
   /** Pillars between the side windows, each as [foot front, foot rear, top rear, top front] (p). */
   pillars: [number, number, number, number][]
   /** The solid quarter behind the last side window: from its foot (p) up to the roof (p). */
@@ -130,23 +133,26 @@ export function tracedGeometry(body: Body, t: Traced): CarGeometry {
   const doors = [
     door('door_driver', driver, t.frontDoor),
     door('door_passenger', -driver as 1 | -1, t.frontDoor),
-    door('door_rear_left', -1, t.rearDoor),
-    door('door_rear_right', 1, t.rearDoor),
+    ...(t.rearDoor ? [door('door_rear_left', -1, t.rearDoor), door('door_rear_right', 1, t.rearDoor)] : []),
   ]
 
   // ---- hood and tailgate: strips along the outline, a little proud of it ----
   const lift = ([x, y]: Vec2): Vec2 => v2(x, y + 0.012)
   const hoodLine = NOSE.slice(-t.hoodPoints).reverse().map(pt).map(lift)
   const hood = { hinge: hoodLine[0], tip: hoodLine[hoodLine.length - 1], width: round(0.86 * W), line: hoodLine }
-  const trunkLine = [pt(t.tailgateHinge), ...CABIN.slice(-3).map(pt), ...TAIL.slice(1, t.tailgateFoot + 1).map(pt)]
+  const trunkLine = t.boot
+    ? [pt(t.tailgateHinge), ...TAIL.slice(1, t.tailgateFoot + 1).map(pt)].map(lift) // a boot lid along the deck
+    : [pt(t.tailgateHinge), ...CABIN.slice(-3).map(pt), ...TAIL.slice(1, t.tailgateFoot + 1).map(pt)]
   const trunk = {
-    hinge: trunkLine[0], knee: deck, foot: trunkLine[trunkLine.length - 1], width: round(0.84 * W), line: trunkLine,
+    hinge: trunkLine[0], knee: t.boot ? trunkLine[trunkLine.length - 2] : deck, foot: trunkLine[trunkLine.length - 1],
+    width: round(0.84 * W), line: trunkLine,
   }
 
   // ---- where the labels point ----
   const byId = <T extends { id: PartId }>(list: T[], id: PartId) => list.find((p) => p.id === id)!
   const mid = hoodLine[Math.floor(hoodLine.length / 2)]
   const noseTop = hoodLine[hoodLine.length - 1][1]
+  const behind = (side: 1 | -1): Anchor => ({ pos: v3(rearAxle + 0.2, (sill + deck[1]) / 2, side * (W / 2)), normal: [0, 0, side] })
   const anchors: Record<PartId, Anchor> = {
     wheel_fl: wheelAnchor(byId(wheels, 'wheel_fl'), track),
     wheel_fr: wheelAnchor(byId(wheels, 'wheel_fr'), track),
@@ -154,8 +160,9 @@ export function tracedGeometry(body: Body, t: Traced): CarGeometry {
     wheel_rr: wheelAnchor(byId(wheels, 'wheel_rr'), track),
     door_driver: doorAnchor(byId(doors, 'door_driver'), W),
     door_passenger: doorAnchor(byId(doors, 'door_passenger'), W),
-    door_rear_left: doorAnchor(byId(doors, 'door_rear_left'), W),
-    door_rear_right: doorAnchor(byId(doors, 'door_rear_right'), W),
+    // a two-door car: the points are on the body behind the doors (its rear doors are never sent, so never shown)
+    door_rear_left: t.rearDoor ? doorAnchor(byId(doors, 'door_rear_left'), W) : behind(-1),
+    door_rear_right: t.rearDoor ? doorAnchor(byId(doors, 'door_rear_right'), W) : behind(1),
     trunk: { pos: v3(X(t.trunkLabel), (deck[1] + trunk.foot[1]) / 2, 0), normal: [-1, 0, 0] },
     hood: { pos: v3(mid[0], mid[1] + 0.02, 0), normal: null },
     // points inside the car (the engine between the front wheels, the dashboard behind the windshield on the

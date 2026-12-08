@@ -27,7 +27,7 @@ const queryClient = new QueryClient({
 })
 
 // one synthetic pack per demo model (make mobile-demo-pack); the first one is shown
-const DEMO_PACKS = ['./demo-cx5.cx5pack', './demo-cx60.cx5pack']
+const DEMO_PACKS = ['./demo-cx5.cx5pack', './demo-cx60.cx5pack', './demo-mx5.cx5pack']
 
 async function fetchDemo(): Promise<Uint8Array[]> {
   return Promise.all(

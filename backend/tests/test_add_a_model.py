@@ -1,6 +1,7 @@
 """The "How to add a model" guide of the README, followed step by step on a throw-away third model."""
 
 import dataclasses
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -40,13 +41,22 @@ def test_following_the_guide_adds_a_working_model(tmp_path, monkeypatch, capsys)
     listed = (root / "config" / "models.yaml").read_text()
     (root / "config" / "models.yaml").write_text(listed.rstrip() + "\n  - mx30\n")
     assert run(models, monkeypatch, "ids", *root_arg) == 0
-    assert capsys.readouterr().out.split() == ["cx5", "cx60", "mx30"]
+    assert capsys.readouterr().out.split() == ["cx5", "cx60", "mx5", "mx30"]
 
     # step 2: the exports go into data/<id>/ (here: synthetic ones with another platform code and VIN)
     other = dataclasses.replace(
-        CX60, id="mx30", platform="mx30x", vin="SAMPLEVIN00000003", seed=5
+        CX60, id="mx30", platform="mx30x", vin="SAMPLEVIN00000009", seed=5
     )
     generate(root / "data" / "mx30", profile=other)
+    # ... and, as the guide says, car_timezone in the copied settings.yaml set to where the car lives
+    settings = root / "config" / "models" / "mx30" / "settings.yaml"
+    settings.write_text(
+        re.sub(
+            r"(?m)^car_timezone: .*$",
+            f"car_timezone: {other.timezone}",
+            settings.read_text(),
+        )
+    )
 
     # step 3: make ingest MODEL=mx30
     assert run(ingest, monkeypatch, "--model", "mx30", *root_arg) == 0

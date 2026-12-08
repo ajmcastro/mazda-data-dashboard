@@ -50,8 +50,11 @@ class ModelInfo(BaseModel):
     layout: list[ModelUnit] = []
     mesh: bool = False  # the owner's own 3D model (M73): GET /api/car-mesh serves it
     has_data: bool
-    first_day: date | None = None
+    first_day: date | None = (
+        None  # of Mazda's data (the status reports): none for a car known only from its logs
+    )
     last_day: date | None = None
+    trip_logs: bool = False  # the database holds trip logs of an OBD adapter (M74); with no first_day: logs only (M75)
 
 
 class Garage(BaseModel):
@@ -85,6 +88,13 @@ class Garage(BaseModel):
     car_warnings_on: list[
         str
     ] = []  # labels of the car's own warning flags that are on now
+    # the car's trip logs (M75), apart from Mazda's figures and never added to them: every logged drive, the
+    # distance and the litres the logs measured (litres only when every drive has them), the newest drive's
+    # local start; for a car known only from its logs this is the whole card
+    trips: int = 0
+    trips_km: float | None = None
+    trips_litres: float | None = None
+    last_trip_local: str | None = None
 
 
 class LatestStatus(BaseModel):
@@ -215,6 +225,8 @@ class DoorPoint(BaseModel):
     hazard_switch: float | None = None
     light_switch: float | None = None
     invalid_signals: int
+    # the doors, trunk and hood the report carries at all (M76), comma-separated: a part not listed is not sent
+    parts_sent: str | None = None
 
 
 class WarningFrequency(BaseModel):
@@ -1370,7 +1382,10 @@ class ObdTrip(BaseModel):
     odometer_end_km: float | None = None
     km: float | None = None
     km_from: str | None = None  # odometer | speed
-    litres: float | None = None  # from the fuel rate PID
+    litres: float | None = (
+        None  # from the fuel rate PID, else estimated from the air flow (M76)
+    )
+    fuel_from: str | None = None  # fuel_rate | air_flow
     l_per_100km: float | None = None  # from 1 km
     idle_s: float | None = None  # standing, engine running
     engine_off_s: float | None = None  # standing, engine stopped (stop-start)
@@ -1433,8 +1448,74 @@ class ObdPidStats(BaseModel):
     max: float
 
 
+class ObdTripMore(BaseModel):
+    """One drive's further figures (M78, ``v_obd_trip_more``); each None when the car did not send what it needs."""
+
+    litres_standing: float | None = None
+    litres_moving: float | None = None
+    slowing_s: float | None = None  # moving and slower at the next pass
+    fuel_cut_s: float | None = (
+        None  # of that, with no fuel going in (fuel rate 0, or fuel system status 4)
+    )
+    power_max_kw: float | None = None  # from the car's own torque values
+    ah_positive: float | None = (
+        None  # hybrid battery current, ampere-hours either way (the sign as the car sends it)
+    )
+    ah_negative: float | None = None
+    current_slowing_a: float | None = None  # median current while slowing down
+    current_speeding_up_a: float | None = None
+    boost_max_kpa: float | None = (
+        None  # manifold above barometric pressure, when over 5 kPa
+    )
+    dpf_start: float | None = (
+        None  # particulate filter: the car's trigger for a regeneration, % (100 = it starts one)
+    )
+    dpf_end: float | None = None
+    dpf_regen: bool | None = None  # a regeneration status other than 0 was read
+    dpf_dp_max: float | None = None  # pressure across the filter, kPa
+    intake_start_c: float | None = None
+    catalyst_max_c: float | None = None
+    since_clear_km: float | None = (
+        None  # distance and warm-ups since the fault codes were cleared
+    )
+    since_clear_warmups: float | None = None
+
+
+class ObdBand(BaseModel):
+    band: int  # 0 standing, 1 under 30 km/h, 2 30-60, 3 60-90, 4 90 and over
+    seconds: float
+    km: float
+    litres: float | None = None
+    has_fuel: bool
+
+
+class ObdMapCell(BaseModel):
+    rpm_from: int  # 500 rpm steps
+    load_from: int  # 10 % steps (90 = 90-100)
+    seconds: float
+
+
+class ObdPedalBin(BaseModel):
+    pedal_from: int  # 5-point steps of the pedal position as the car reports it
+    seconds: float
+
+
+class ObdGearGroup(BaseModel):
+    """A gear estimated from the ratio of speed to engine speed (a car that does not report its gear, M78)."""
+
+    k: int  # 1 = the lowest ratio
+    kmh_per_1000rpm: float
+    seconds: float
+    clear: bool  # the groups hold most of the steady driving: shown only then
+
+
 class ObdTripDetail(BaseModel):
     trip: ObdTrip
-    series: list[ObdSeries]  # the charted PIDs the log has, in a fixed order
+    series: list[ObdSeries]  # the charted series the log has, in a fixed order
     gears: list[ObdGear]
     pids: list[ObdPidStats]  # every PID of the log
+    more: ObdTripMore
+    bands: list[ObdBand]
+    engine_map: list[ObdMapCell]
+    pedal: list[ObdPedalBin]
+    gear_estimate: list[ObdGearGroup]

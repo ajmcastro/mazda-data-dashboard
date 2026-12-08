@@ -33,8 +33,9 @@ the phone**.
 - **Your units and your language**: tire pressure in kPa, bar or psi, fuel consumption in l/100 km, km/l or
   mpg, distance in km or miles; English or Portuguese (Portugal). Chosen once per device.
 - **Several cars**: one folder of exports, one database and one set of code descriptions per Mazda model
-  (the CX-5, and a CX-60 set up the same way), a model selector, an *All cars* overview and a *Compare* page,
-  on the Mac and on the phone.
+  (the CX-5, a CX-60 and an MX-5 set up the same way), a model selector, an *All cars* overview and a
+  *Compare* page, on the Mac and on the phone. A car you only have trip logs for (no Mazda download yet) shows
+  its drives and nothing made up for the rest.
 - **Stay private**: nothing is uploaded anywhere. The data stays in a file on your machine (and, if you
   want it, on your phone); the phone app makes no network request at all once installed.
 - **Try it first**: no Mazda data needed. `make demo` runs the dashboard on synthetic data, and the phone
@@ -104,6 +105,10 @@ one, the dashboard draws its built-in car:
     <td><img src="docs/screenshots/car-3d.png" alt="The CX-5 in 3D on the Status page, drawn from a 3D model of the car: tire pressures, fuel, oil change and odometer at the parts, the rear left wheel marked"></td>
     <td><img src="docs/screenshots/car-3d-cx60.png" alt="The CX-60 in 3D, drawn from a 3D model of the car: the front left wheel marked"></td>
   </tr>
+  <tr>
+    <td><img src="docs/screenshots/car-3d-mx5.png" alt="The MX-5 in 3D, the built-in roadster: two doors, a boot lid, the rear right wheel marked"></td>
+    <td></td>
+  </tr>
 </table>
 
 - **Turn and zoom.** Drag to turn the car, or use the Front / Side / Rear / Top buttons. Zoom with Ctrl + scroll
@@ -120,7 +125,8 @@ one, the dashboard draws its built-in car:
   are listed under it; a sideways swipe turns the car, an up-and-down swipe scrolls the page.
 - **The shape is a schematic, not the real body.** It is built in code from each model's dimensions. The CX-5
   sold from 2026 and the CX-60 have their own silhouette, traced by hand from the owner's photos of the two
-  cars (a likeness in flat facets, not a measured model); any other model is drawn as a generic SUV.
+  cars (a likeness in flat facets, not a measured model); the MX-5 is a two-door roadster with a boot lid, set
+  from its published dimensions; any other model is drawn as a generic SUV.
 
 With more than one car model loaded, the sidebar has a model selector (here the second demo car, a CX-60), an
 *All cars* page and a *Compare* page (two cars, or two periods of one car):
@@ -208,10 +214,11 @@ make demo    # loads the synthetic sample data, then serves it
 
 Open <http://localhost:5173> in your browser. Stop the demo with Ctrl+C in the terminal.
 
-The demo has its own databases (`db/demo-cx5.duckdb` and `db/demo-cx60.duckdb`, one per demo car) and never
-touches your real ones (`db/<id>.duckdb`). The sidebar has a model selector with the two demo cars. You can tell
-you are looking at the demo by the sidebar footer, which shows a made-up VIN (`…000001` for the CX-5,
-`…000002` for the CX-60), and by data that ends on 30 June 2026 (CX-5) or 31 July 2026 (CX-60).
+The demo has its own databases (`db/demo-cx5.duckdb`, `db/demo-cx60.duckdb` and `db/demo-mx5.duckdb`, one per
+demo car) and never touches your real ones (`db/<id>.duckdb`). The sidebar has a model selector with the three
+demo cars. You can tell you are looking at the demo by the sidebar footer, which shows a made-up VIN (`…000001`
+for the CX-5, `…000002` for the CX-60, `…000003` for the MX-5), and by data that ends on 30 June 2026 (CX-5),
+31 July 2026 (CX-60) or 30 September 2026 (MX-5).
 
 ## What is in the dashboard
 
@@ -407,7 +414,8 @@ Say you have an export for another car (here an MX-30, id `mx30`). Run these fro
    ```
 
    Also accepted: `track_mm`, `wheel_diameter_mm` and `shape` (the outline that is drawn: `generic`, the
-   default, `cx5` for the CX-5 sold from 2026, or `cx60`; a new model uses the generic one). Giving another
+   default, `cx5` for the CX-5 sold from 2026, `cx60`, or `mx5`, a two-door roadster; a new model uses the
+   generic one). Giving another
    model its own silhouette means adding a small file of numbers to the code: see
    [CONTRIBUTING](CONTRIBUTING.md). For the phone the dimensions travel in the data pack,
    so make a new pack (`make mobile-pack`) after changing them.
@@ -427,10 +435,10 @@ Say you have an export for another car (here an MX-30, id `mx30`). Run these fro
 5. **Look at it:** `make dev`; the model appears in the selector. For the phone: `make mobile-pack` writes
    `db/mx30.cx5pack`; import it next to the others.
 
-If `make compat` reports missing signals that matter to you (a plug-in hybrid has battery and charging
-signals no view reads yet), the dashboard needs a new view for them: that is a code change, see
-[CONTRIBUTING](CONTRIBUTING.md). The CX-60 in the repository is set up with *synthetic* data only (a car that
-differs from the CX-5 on purpose); no real CX-60 export has been tried yet.
+If `make compat` reports missing signals that matter to you (a hybrid's battery signals, say, that no view
+reads yet), the dashboard needs a new view for them: that is a code change, see
+[CONTRIBUTING](CONTRIBUTING.md). The CX-60 and the MX-5 in the repository have *synthetic* demo data (cars that
+differ from the CX-5 on purpose); no real Mazda export of either has been tried yet, only their trip logs.
 
 **If you used an earlier version** with the files directly in `data/` and `db/mazda.duckdb`: nothing breaks,
 they are still read as the `cx5` model. `make migrate-models` moves them into `data/cx5/` and `db/cx5.duckdb`
@@ -675,6 +683,13 @@ reads the logs of the **OBDLink** app (tried with an OBDLink MX+ and the iPhone 
    for trip logs), and run `make ingest`, or drop them on the **Import** page.
 3. Open **Trips** (in the menu once the car has a log; on the phone under *More*, after a new `make mobile-pack`).
 
+<table>
+  <tr>
+    <td><img src="docs/screenshots/trip-cx60.png" alt="More from a drive of the diesel demo car: fuel standing and moving, no fuel going in while slowing down, power, boost, the hybrid battery's current and the particulate filter"></td>
+    <td><img src="docs/screenshots/trip-mx5.png" alt="A drive of the roadster demo car by speed band, with the engine speed and load map"></td>
+  </tr>
+</table>
+
 Things to know:
 
 - **Your Mazda figures do not change.** Distance, consumption and cost on every other page keep coming from
@@ -690,6 +705,21 @@ Things to know:
   *Data health* lists the PIDs your logs carry.
 - The times in the file are taken as the car's local time (`car_timezone`); this is still to be checked on a
   log made in summer time.
+- **More from each drive** (M78), each shown only when your car sends what it needs: fuel used standing and
+  moving, time with no fuel going in while slowing down, the highest engine power (from the car's own torque
+  values) and boost, the hybrid battery's current (ampere-hours either way, as the car signs them), the diesel
+  particulate filter (how far towards its next regeneration, as the car counts it: 100 % = it starts one), the
+  catalyst temperature, the intake air at the start and the distance since the diagnostic codes were cleared;
+  charts in groups (Driving, Engine, Fuel, Battery and voltage, Exhaust), the drive by speed band, an engine
+  speed × load map, the accelerator pedal, and for a car that does not report its gear (the MX-5) the gears
+  **estimated** from speed and engine speed. A value that never changes during a drive is not shown.
+- **A car that sends no fuel rate** (the MX-5 does not answer PID `01.5E`): its litres are **estimated from the
+  air flow** (`01.10`, at the commanded equivalence ratio `01.44` when sent, petrol at 14.7:1 and 745 g/l) and
+  marked so on the page. On the owner's MX-5 drive this came within about 1% of the OBDLink app's own figure.
+- **A car you only have trip logs for** (no Mazda download of it yet, like the owner's CX-60 and MX-5): put its
+  logs in `data/<id>/` and run `make ingest MODEL=<id>`. It appears in the model selector and shows **Trips**,
+  **Day**, **Data health** and a card on **All cars** with what its logs recorded; the pages built from Mazda's
+  downloads (Overview, Trends, Warnings, Faults, Status, ...) appear once a download of that car is loaded.
 
 ### Adding newer data later
 
@@ -953,7 +983,8 @@ data/<id>/*.csv, *.txt ──ingest──▶ DuckDB tables ──views + your co
 - **The export is a snapshot.** The data comes in files you request (see above); there is no live feed.
   Gaps between exports stay gaps.
 - **The 3D car is a schematic.** Its shape is drawn in code: a likeness for the CX-5 (2026 generation) and the
-  CX-60, a generic SUV for any other model, and never the real body. It shows what the status reports say
+  CX-60, a roadster from published dimensions for the MX-5, a generic SUV for any other model, and never the
+  real body. It shows what the status reports say
   (tires, doors, trunk, hood, fuel, oil countdown, odometer). Mazda does not publish where the control units
   sit, so the [fault map](#fault-map-optional) shows only the units you place yourself. The dimensions in
   `model.yaml` were looked up, not taken from a manual.

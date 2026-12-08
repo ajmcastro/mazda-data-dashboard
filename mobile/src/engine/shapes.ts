@@ -12,7 +12,7 @@ export const STATUS_POINT = [
 ]
 export const DOOR_POINT = [
   'created_at', 'door_driver', 'door_passenger', 'door_rear_left', 'door_rear_right', 'trunk', 'hood',
-  'lock_driver', 'lock_passenger', 'hazard_switch', 'light_switch', 'invalid_signals',
+  'lock_driver', 'lock_passenger', 'hazard_switch', 'light_switch', 'invalid_signals', 'parts_sent',
 ]
 export const ALARM_EVENT = ['created_at', 'burglar_status', 'alarm_reason']
 export const LATEST_STATUS = [
@@ -103,6 +103,7 @@ export const MONTH_METRICS = [
 export const GARAGE = [
   'has_data', 'vin', 'odometer_km', 'odometer_at', 'last_reading_at', 'from_day', 'to_day', 'km_last_30_days',
   'fuel_l_30d', 'l_per_100km_30d', 'fuel_cost_30d', 'cost_per_100km_30d', 'currency', 'fuel_level_pct', 'range_km', 'oil_remaining_km', 'oil_read_at', 'oil_date_first', 'oil_date_last', 'alerts_new', 'active_faults', 'car_warnings_on',
+  'trips', 'trips_km', 'trips_litres', 'last_trip_local',
 ]
 export const OIL_STEP = ['read_at', 'odometer_km', 'remaining_km', 'serviced']
 export const CAR_WARNING_FLAG = ['flag', 'label', 'is_on', 'value', 'last_read_at', 'readings', 'episodes', 'since']
@@ -121,11 +122,21 @@ export const PATTERN_FAULT = ['ecu', 'dtc_code', 'title', 'episodes', 'pct', 'pc
 /** Trip logs of an OBD adapter (M74): fields of ObdTrip and friends in api/models.py, in order. */
 export const OBD_TRIP = [
   'trip_id', 'source_file', 'start_utc', 'end_utc', 'local', 'local_until', 'duration_s', 'signals', 'readings',
-  'odometer_start_km', 'odometer_end_km', 'km', 'km_from', 'litres', 'l_per_100km', 'idle_s', 'engine_off_s', 'moving_s',
+  'odometer_start_km', 'odometer_end_km', 'km', 'km_from', 'litres', 'fuel_from', 'l_per_100km', 'idle_s', 'engine_off_s', 'moving_s',
   'moving_speed_kmh', 'max_speed_kmh', 'coolant_start_c', 'coolant_end_c', 'warm_after_s', 'start_voltage_min',
   'module_voltage_median', 'hybrid_soc_start', 'hybrid_soc_end', 'ltft_median', 'app_km', 'app_fuel_l', 'app_idle_s',
   'stretch_start', 'stretch_end', 'stretch_km', 'stretch_l_per_100km', 'stretch_fuel_l', 'stretch_trips',
 ]
 export const OBD_GEAR = ['gear', 'seconds']
+/** M78: ObdTripMore and the trip detail's lists, in the order of api/models.py. */
+export const OBD_TRIP_MORE = [
+  'litres_standing', 'litres_moving', 'slowing_s', 'fuel_cut_s', 'power_max_kw', 'ah_positive', 'ah_negative',
+  'current_slowing_a', 'current_speeding_up_a', 'boost_max_kpa', 'dpf_start', 'dpf_end', 'dpf_regen', 'dpf_dp_max',
+  'intake_start_c', 'catalyst_max_c', 'since_clear_km', 'since_clear_warmups',
+]
+export const OBD_BAND = ['band', 'seconds', 'km', 'litres', 'has_fuel']
+export const OBD_MAP_CELL = ['rpm_from', 'load_from', 'seconds']
+export const OBD_PEDAL_BIN = ['pedal_from', 'seconds']
+export const OBD_GEAR_GROUP = ['k', 'kmh_per_1000rpm', 'seconds', 'clear']
 export const OBD_PID_STATS = ['pid', 'name', 'unit', 'readings', 'min', 'median', 'max']
 export const OBD_PID = ['pid', 'name', 'unit', 'trips', 'readings']

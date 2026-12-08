@@ -21,7 +21,7 @@ import Status from '@frontend/pages/Status'
 import Trends from '@frontend/pages/Trends'
 import Trips from '@frontend/pages/Trips'
 import Warnings from '@frontend/pages/Warnings'
-import { isPageHidden } from '@frontend/lib'
+import { homePath, isLogsOnly, isPageHidden, isPageOff } from '@frontend/lib'
 import { useCurrentModel } from '@frontend/model'
 import { useRangeSearch, useRestoreSavedRange } from '@frontend/range'
 import DataScreen from './DataScreen'
@@ -32,8 +32,8 @@ import { applyUpdate, usePwa } from './pwa'
 // Pages about a period get the date-range bar (same list as the Mac app)
 const PERIOD_PAGES = ['/', '/trends', '/warnings', '/faults', '/status', '/health', '/report']
 
-function More({ hidden, canCompare, severalCars, trips }: { hidden: readonly string[] | undefined; canCompare: boolean; severalCars: boolean; trips: boolean }) {
-  const link = (to: string, label: string) => (isPageHidden(to, hidden) ? null : <RangeNavLink to={to}>{label}</RangeNavLink>)
+function More({ hidden, logsOnly, canCompare, severalCars, trips }: { hidden: readonly string[] | undefined; logsOnly: boolean; canCompare: boolean; severalCars: boolean; trips: boolean }) {
+  const link = (to: string, label: string) => (isPageOff(to, hidden, logsOnly) ? null : <RangeNavLink to={to}>{label}</RangeNavLink>)
   return (
     <>
       <div className="page-head"><h1>{t('page.more')}</h1></div>
@@ -41,11 +41,11 @@ function More({ hidden, canCompare, severalCars, trips }: { hidden: readonly str
         {link('/warnings', t('nav.warnings'))}
         {link('/status', t('nav.status'))}
         {severalCars && <RangeNavLink to="/garage">{t('nav.garage')}</RangeNavLink>}
-        {canCompare && <RangeNavLink to="/compare">{t('nav.compare')}</RangeNavLink>}
-        {isPageHidden('/diagnostics', hidden) ? null : <RangeNavLink to="/diagnostics">{t('nav.diagnostics')}</RangeNavLink>}
+        {canCompare && link('/compare', t('nav.compare'))}
+        {link('/diagnostics', t('nav.diagnostics'))}
         <RangeNavLink to="/day">{t('nav.day')}</RangeNavLink>
-        {trips && <RangeNavLink to="/trips">{t('nav.trips')}</RangeNavLink>}
-        <RangeNavLink to="/report">{t('nav.reportLong')}</RangeNavLink>
+        {trips && !logsOnly && <RangeNavLink to="/trips">{t('nav.trips')}</RangeNavLink>}
+        {link('/report', t('nav.reportLong'))}
         <RangeNavLink to="/health">{t('nav.health')}</RangeNavLink>
         <NavLink to="/data">{t('nav.data')}</NavLink>
       </nav>
@@ -61,23 +61,24 @@ function Ready() {
   const { model, models } = useCurrentModel()
   useRestoreSavedRange()
   // Compare works with two cars, or (one car is enough) with two periods of one car; both need the Trends data
-  const canCompare = models.filter((m) => m.has_data && !isPageHidden('/trends', m.hidden_pages)).length >= 1
+  const canCompare = models.filter((m) => m.has_data && !isLogsOnly(m) && !isPageHidden('/trends', m.hidden_pages)).length >= 1
   const o = overview.data
   const hidden = model?.hidden_pages
+  const logsOnly = isLogsOnly(model) // a car known only from its trip logs (M75): Trips takes the first tab
   const tab = (to: string, label: ReactNode) =>
-    isPageHidden(to, hidden) ? null : <RangeNavLink to={to} end={to === '/'}>{label}</RangeNavLink>
-  // a page the model hides sends you to the overview instead of showing nothing
+    isPageOff(to, hidden, logsOnly) ? null : <RangeNavLink to={to} end={to === '/'}>{label}</RangeNavLink>
+  // a page the model hides sends you to the overview (Trips for a car known only from its logs) instead of showing nothing
   const page = (path: string, element: ReactNode) => (
-    <Route path={path} element={isPageHidden(path, hidden) ? <Navigate to={{ pathname: '/', search }} replace /> : element} />
+    <Route path={path} element={isPageOff(path, hidden, logsOnly) ? <Navigate to={{ pathname: homePath(logsOnly), search }} replace /> : element} />
   )
-  const moreActive = ['/more', '/warnings', '/status', '/diagnostics', '/compare', '/garage', '/health', '/day', '/trips', '/report', '/data'].includes(pathname)
+  const moreActive = ['/more', '/warnings', '/status', '/diagnostics', '/compare', '/garage', '/health', '/day', ...(logsOnly ? [] : ['/trips']), '/report', '/data'].includes(pathname)
   const [units] = useUnits() // pages are drawn again when the units change
   const [lang] = useLang() // ... and when the language does
   return (
     <div className="m-shell">
       <main className="main">
         <div className="m-model"><ModelSwitcher /></div>
-        {PERIOD_PAGES.includes(pathname) && <DateRangeBar />}
+        {PERIOD_PAGES.includes(pathname) && !logsOnly && <DateRangeBar />}
         <ModelGate>
           <Routes key={`${unitsKey(units)}|${lang}`}>
             {page('/', <OverviewPage />)}
@@ -87,19 +88,20 @@ function Ready() {
             {page('/warnings', <Warnings />)}
             {page('/status', <Status />)}
             {page('/diagnostics', <Diagnostics />)}
-            <Route path="/compare" element={<SummaryGate><Compare /></SummaryGate>} />
+            {page('/compare', <SummaryGate><Compare /></SummaryGate>)}
             <Route path="/garage" element={<SummaryGate><Garage /></SummaryGate>} />
             <Route path="/day" element={<DayPage />} />
             <Route path="/trips" element={<Trips />} />
-            <Route path="/report" element={<ReportPage />} />
+            {page('/report', <ReportPage />)}
             <Route path="/health" element={<DataHealth />} />
             <Route path="/data" element={<DataScreen />} />
-            <Route path="/more" element={<More hidden={hidden} canCompare={canCompare} severalCars={models.filter((m) => m.has_data).length >= 1} trips={(trips.data?.trips.length ?? 0) > 0} />} />
+            <Route path="/more" element={<More hidden={hidden} logsOnly={logsOnly} canCompare={canCompare} severalCars={models.filter((m) => m.has_data).length >= 1} trips={(trips.data?.trips.length ?? 0) > 0} />} />
             <Route path="*" element={<div className="state">{t('page.notFound')}</div>} />
           </Routes>
         </ModelGate>
       </main>
       <nav className="tabbar" aria-label={t('nav.main')}>
+        {logsOnly && tab('/trips', t('nav.trips'))}
         {tab('/', t('nav.overview'))}
         {tab('/trends', t('nav.trends'))}
         {tab('/alerts', <>{t('nav.alerts')}{o && o.alerts_new > 0 && <span className="count">{o.alerts_new}</span>}</>)}

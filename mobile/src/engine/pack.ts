@@ -46,8 +46,8 @@ export interface Manifest {
   model: PackModel
   created_at: string
   views_sql_sha256: string
-  first_data_day: string
-  last_data_day: string
+  first_data_day: string | null
+  last_data_day: string | null
   signals: string[] | 'all'
   signal_prefixes?: string[]
   tables: Record<string, { rows: number; bytes: number; sha256: string }>

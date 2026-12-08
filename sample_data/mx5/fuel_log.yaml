@@ -1,0 +1,9 @@
+# What the synthetic mx5 car's owner paid for fuel (the demo's fuel log, see settings.yaml).
+- {date: 2026-05-17, paid: 85.97, litres: 45.8}
+- {date: 2026-05-30, paid: 70.30, litres: 37.5}
+- {date: 2026-06-23, paid: 69.56, litres: 37.1}
+- {date: 2026-07-11, paid: 75.24, litres: 40.1}
+- {date: 2026-08-10, paid: 69.28, litres: 37.9}
+- {date: 2026-08-22, paid: 67.46, litres: 37.0}
+- {date: 2026-09-20, paid: 73.27, litres: 40.1}
+- {date: 2026-05-02, paid: 20.00}

@@ -35,7 +35,7 @@ export interface ModelPack {
  * The version of the engine's answers the cached summaries were made from. Raise it whenever
  * `/api/trends/monthly` or `/api/garage` (their fields or their maths) change, so no summary of the old answer is ever shown.
  */
-export const SUMMARY_VERSION = 4 // 2: the "All cars" card (/api/garage) joined the monthly figures; 3: it gained fuel and cost; 4: the oil change dates (M52)
+export const SUMMARY_VERSION = 5 // 5: the trip logs on the card (M75); 2: the "All cars" card (/api/garage) joined the monthly figures; 3: it gained fuel and cost; 4: the oil change dates (M52)
 
 export interface DataState {
   status: Status
@@ -178,6 +178,7 @@ export class DataController {
       has_data: true,
       first_day: p.manifest.first_data_day,
       last_day: p.manifest.last_data_day,
+      trip_logs: (p.manifest.tables.obd_trips?.rows ?? 0) > 0, // a pack made before M74 has no trip logs
     }))
     this.api.setModels(models)
     return models
@@ -297,7 +298,8 @@ export class DataController {
     this.publishSummaries()
     this.publishModels(id)
     this.deps.onDataChanged?.()
-    this.memory.write({ name: stored.name, lastDay: manifest.last_data_day })
+    // a pack of a car known only from its trip logs (M75) has no last day of Mazda's data: the creation day stands in
+    this.memory.write({ name: stored.name, lastDay: manifest.last_data_day ?? manifest.created_at.slice(0, 10) })
     this.set({ status: 'ready', message: '', info: asInfo({ ...stored, manifest }), current: id, packs: this.packs(), error: null, lost: null })
     void this.keepData()
   }

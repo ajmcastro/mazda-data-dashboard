@@ -129,9 +129,15 @@ function wheels(o: Overview | undefined, flags: Map<string, CarWarningFlag>, m?:
   })
 }
 
+/** Does the report carry this door at all (M76)? A two-door car sends no rear door: absent, not unknown. A report
+ * that does not say (a phone pack's view before M76, test data) carries every part. */
+function sends(d: DoorPoint, key: string): boolean {
+  return d.parts_sent == null || d.parts_sent.split(',').includes(key)
+}
+
 function doors(d: DoorPoint | undefined, m?: Meanings): Part[] {
   return DOORS.map((def) => {
-    if (!d) return { id: def.id, name: tr(def.name), group: 'doors', state: 'absent', value: tr('not sent'), notes: [], at: null, old: false }
+    if (!d || !sends(d, def.key)) return { id: def.id, name: tr(def.name), group: 'doors', state: 'absent', value: tr('not sent'), notes: [], at: null, old: false }
     const v = d[def.key]
     const notes: string[] = []
     // the two lock switches count the other way round from each other: only the documented words say which (M72)

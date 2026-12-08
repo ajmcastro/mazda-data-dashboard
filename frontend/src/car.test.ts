@@ -51,6 +51,16 @@ describe('carState', () => {
     expect(carState(undefined, undefined, undefined, undefined).parts.map((p) => p.id)).toEqual(ids)
   })
 
+  it('leaves out the doors a two-door car never sends (M76), whatever their value', () => {
+    const car = carState(overview(), door({ parts_sent: 'door_driver,door_passenger,trunk,hood', door_rear_left: null, door_rear_right: null }), oil(), warnings())
+    expect(['door_rear_left', 'door_rear_right'].map((id) => part(car, id as PartId).state)).toEqual(['absent', 'absent'])
+    expect(part(car, 'door_driver').state).toBe('ok')
+    // a door the report carries but flagged Invalid stays unknown: the car sends it, the value is not usable
+    const invalid = carState(overview(), door({ parts_sent: 'door_driver,door_passenger,door_rear_left,door_rear_right', door_rear_left: null }), oil(), warnings())
+    expect(part(invalid, 'door_rear_left').state).toBe('unknown')
+    expect(part(invalid, 'trunk').state).toBe('absent') // a trunk the car never reports is not listed
+  })
+
   it('has nothing to remark on a healthy car', () => {
     const car = carState(overview(), door(), oil(), warnings(flag('fltyrepresswarn', false)))
     expect(car.parts.every((p) => p.state === 'ok')).toBe(true)

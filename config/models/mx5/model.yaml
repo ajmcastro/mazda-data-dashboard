@@ -1,0 +1,20 @@
+# One car model. The id must match the folder name (lower case letters and digits).
+# Put this car's exports in data/mx5/ and run `make ingest MODEL=mx5`. The owner has no Mazda export of this car,
+# only trip logs of an OBD adapter (data/mx5/obd_exports/): until an export comes, the dashboard shows it as a car
+# known only from its logs (Trips, Day, Data health, All cars).
+id: mx5
+name: Mazda MX-5
+# platform: ...       # optional: the platform code that appears in Mazda's file names (none known for this car)
+# pages: [trends]     # optional: pages this model has no data for (overview cannot be hidden)
+# Optional: the car's outer dimensions (millimetres) and steering side, for the 3D drawing on the Status page.
+# Published figures of the MX-5 roadster (ND, soft top), looked up, not taken from a manual; the wheel diameter is
+# approximate (195/50 R16 or 205/45 R17 tires). Check them against your owner's manual.
+body:
+  length_mm: 3915
+  width_mm: 1735
+  height_mm: 1230
+  wheelbase_mm: 2310
+  track_mm: 1500
+  wheel_diameter_mm: 610
+  steering: left      # left | right: which side the driver's door is drawn on
+  shape: mx5          # generic | cx60 | cx5 | mx5: the outline drawn (mx5 = a two-door roadster with a boot lid)

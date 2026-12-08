@@ -87,6 +87,7 @@ jobs:
         run: |
           test -f mobile/dist/demo-cx5.cx5pack
           test -f mobile/dist/demo-cx60.cx5pack
+          test -f mobile/dist/demo-mx5.cx5pack
           test -z "$(find mobile/dist -name '*.cx5pack' ! -name 'demo-*.cx5pack')"
           test -z "$(find mobile/dist -iname '*.glb' -o -iname '*.gltf' -o -iname '*.fbx' -o -iname '*.obj' -o -iname '*.blend')"
       - name: The 3D view is a chunk of its own and the service worker precaches it (it must work offline)

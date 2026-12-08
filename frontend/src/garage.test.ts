@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { FUEL_CAUTION, STALE_AFTER_DAYS, alertsLabel, costBlock, dataAgeDays, faultsLabel, fuelBlock, oilLine, optionLabel, staleNote } from './garage'
+import { FUEL_CAUTION, LOGS_ONLY_CARD, STALE_AFTER_DAYS, tripsBlock, alertsLabel, costBlock, dataAgeDays, faultsLabel, fuelBlock, oilLine, optionLabel, staleNote } from './garage'
 import { ENGLISH_LEFT, PT_VERDICT, inPortuguese } from './i18n/testing'
 import { tr } from './i18n'
 
@@ -67,7 +67,7 @@ describe('fuel and cost of the 30 days', () => {
   it('says the figures are estimates and that averages between cars need care', () => {
     expect(FUEL_CAUTION).toMatch(/estimates/)
     expect(FUEL_CAUTION).toMatch(/not what you paid/)
-    expect(FUEL_CAUTION).toMatch(/plug-in hybrid/)
+    expect(FUEL_CAUTION).toMatch(/diesel and a petrol/)
     expect(FUEL_CAUTION).not.toMatch(/better|worse/i)
     const portuguese = inPortuguese(() => tr(FUEL_CAUTION))
     expect(portuguese).not.toBe(FUEL_CAUTION)
@@ -77,3 +77,21 @@ describe('fuel and cost of the 30 days', () => {
   })
 })
 
+
+describe('trip logs on the card (M75)', () => {
+  const g = { trips: 2, trips_km: 27.8, trips_litres: 1.49, last_trip_local: '2026-12-08 10:10' }
+  it('counts the drives and gives what the logs recorded, apart', () => {
+    expect(tripsBlock(g)?.value).toBe('2 drives')
+    expect(tripsBlock(g)?.sub).toMatch(/^27\.8 km, 1\.5 L recorded; newest .*2026 10:10$/)
+    expect(tripsBlock({ ...g, trips: 1, trips_litres: null })?.sub).not.toMatch(/ L/) // a drive without litres
+    expect(tripsBlock({ ...g, trips: 1 })?.value).toBe('1 drive')
+    expect(tripsBlock({ trips: 0, trips_km: null, trips_litres: null, last_trip_local: null })).toBeNull()
+  })
+  it('says what a logs-only car lacks, neutrally, in both languages', () => {
+    const portuguese = inPortuguese(() => `${tr(LOGS_ONLY_CARD)} ${tripsBlock(g)?.value} ${tripsBlock(g)?.sub}`)
+    expect(portuguese).toMatch(/registos de viagem/)
+    expect(portuguese).toMatch(/2 viagens/)
+    expect(portuguese).not.toMatch(PT_VERDICT)
+    expect(portuguese).not.toMatch(ENGLISH_LEFT)
+  })
+})

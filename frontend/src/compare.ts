@@ -31,7 +31,7 @@ export const COMPARABILITY: Record<MetricKey, { level: Level; why: string }> = {
   distance_km: { level: 'comparable', why: msg('It describes how the car is used, not how it reports.') },
   l_per_100km: {
     level: 'caution',
-    why: msg('Only like for like: a plug-in hybrid’s figure hides the electric part, and different fuels differ.'),
+    why: msg('Only like for like: diesel and petrol differ, and so do engines; a hybrid’s figure also depends on how much its battery helped.'),
   },
   fuel_l_est: {
     level: 'caution',

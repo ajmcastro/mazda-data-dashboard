@@ -1,13 +1,14 @@
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { t, tr } from '../i18n'
 import { useObdTrip, useObdTrips } from '../api/hooks'
-import type { ObdPidStats, ObdSeries, ObdTrip } from '../api/types'
+import type { ObdMapCell, ObdPidStats, ObdSeries, ObdTrip } from '../api/types'
 import { ChartTip, DataTable, Panel, QueryState, type Column } from '../components/ui'
-import { ANIMATE, fmtNum } from '../lib'
+import { ANIMATE, fmtNum, isLogsOnly } from '../lib'
 import { useCurrentModel } from '../model'
 import { useDayHref } from '../range'
-import { TRIPS_NOTE, chartPoints, figures, fuelText, gearShares, localText, seriesDigits, seriesLabel, seriesUnit, stretchText, tripTitle, warmUp } from '../obd'
+import { GEAR_ESTIMATE_NOTE, LOGS_ONLY_NOTE, TRIPS_NOTE, bandRows, chartPoints, engineGrid, estimatedGears, figures, fuelText, gearShares, localText, moreFigures, pedalShares, seriesDigits, seriesGroups, seriesLabel, seriesUnit, stretchText, tripTitle, warmUp, type ChartGroup, type Figure } from '../obd'
 import { consumptionLabel, distanceText, fmtConsumption } from '../units'
 
 const axis = { stroke: 'var(--muted)', fontSize: 11, fontFamily: 'var(--mono)' }
@@ -16,7 +17,7 @@ const axis = { stroke: 'var(--muted)', fontSize: 11, fontFamily: 'var(--mono)' }
 export default function Trips() {
   const query = useObdTrips()
   const [params, setParams] = useSearchParams()
-  const { id } = useCurrentModel()
+  const { id, model } = useCurrentModel()
   const trips = query.data?.trips ?? []
   const chosen = trips.find((x) => x.trip_id === params.get('trip')) ?? trips[0]
   const choose = (trip: ObdTrip) =>
@@ -42,6 +43,7 @@ export default function Trips() {
           <p>{tr(TRIPS_NOTE)}</p>
         </div>
       </div>
+      {isLogsOnly(model) && <div className="caveat">{tr(LOGS_ONLY_NOTE)}</div>}
       <QueryState query={query}>
         {trips.length === 0 ? (
           <Panel>
@@ -62,9 +64,38 @@ export default function Trips() {
   )
 }
 
+function Figures({ list }: { list: Figure[] }) {
+  return (
+    <dl className="trip-figures">
+      {list.map((f) => (
+        <div key={f.label}>
+          <dt>{f.label}</dt>
+          <dd>{f.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function Bars({ rows }: { rows: { key: string | number; label: string; pct: number; note?: string }[] }) {
+  return (
+    <div className="gear-bars">
+      {rows.map((r) => (
+        <div key={r.key} className="gear-bar wide">
+          <span className="mono">{r.label}</span>
+          <span className="gear-track"><span style={{ width: `${r.pct}%` }} /></span>
+          <span className="mono muted">{fmtNum(r.pct, 1)}%</span>
+          {r.note && <span className="muted gear-note">{r.note}</span>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function TripDetail({ trip }: { trip: ObdTrip }) {
   const query = useObdTrip(trip.trip_id)
   const dayHref = useDayHref()
+  const [group, setGroup] = useState<ChartGroup>('drive')
   const pidColumns: Column<ObdPidStats>[] = [
     { key: 'pid', header: tr('PID'), sort: (p) => p.pid, render: (p) => <span className="mono">{p.pid}</span> },
     { key: 'name', header: tr('Name'), sort: (p) => p.name ?? '', render: (p) => p.name ?? '—' },
@@ -74,44 +105,78 @@ function TripDetail({ trip }: { trip: ObdTrip }) {
     { key: 'median', header: tr('Middle'), num: true, render: (p) => fmtNum(p.median, 2) },
     { key: 'max', header: tr('Highest'), num: true, render: (p) => fmtNum(p.max, 2) },
   ]
+  const d = query.data
+  const groups = d ? seriesGroups(d.series) : []
+  const shown = groups.find((g) => g.id === group) ?? groups[0]
+  const more = d ? moreFigures(d.more) : []
+  const bands = d ? bandRows(d.bands) : []
+  const pedal = d ? pedalShares(d.pedal) : []
+  const estimated = d && d.gears.length === 0 ? estimatedGears(d.gear_estimate) : []
   return (
     <>
       <Panel title={tripTitle(trip)} hint={`${localText(trip.local)} – ${trip.local_until.slice(11, 16)}`} className="mt">
-        <dl className="trip-figures">
-          {figures(trip).map((f) => (
-            <div key={f.label}>
-              <dt>{f.label}</dt>
-              <dd>{f.value}</dd>
-            </div>
-          ))}
-        </dl>
+        <Figures list={figures(trip)} />
         <p className="muted note">
           {stretchText(trip)} <Link to={dayHref(trip.local.slice(0, 10))}>{tr('Show the day')}</Link>
         </p>
       </Panel>
       <QueryState query={query}>
-        {query.data && (
+        {d && (
           <>
-            <div className="trip-charts mt">
-              {query.data.series.map((s) => (
-                <SeriesChart key={s.pid} series={s} />
-              ))}
-            </div>
-            {query.data.gears.length > 0 && (
-              <Panel title={tr('Time in each gear')} hint={tr('while moving')} className="mt">
-                <div className="gear-bars">
-                  {gearShares(query.data.gears).map((g) => (
-                    <div key={g.gear} className="gear-bar">
-                      <span className="mono">{g.gear}</span>
-                      <span className="gear-track"><span style={{ width: `${g.pct}%` }} /></span>
-                      <span className="mono muted">{fmtNum(g.pct, 1)}%</span>
-                    </div>
+            {more.length > 0 && (
+              <Panel title={tr('More from this drive')} hint={tr('what the trip log recorded')} className="mt">
+                <Figures list={more} />
+              </Panel>
+            )}
+            {shown && (
+              <>
+                <div className="theme-toggle trip-groups mt" role="group" aria-label={tr('Which charts')}>
+                  {groups.map((g) => (
+                    <button key={g.id} type="button" aria-pressed={g.id === shown.id} onClick={() => setGroup(g.id)}>{g.label}</button>
                   ))}
                 </div>
+                <div className="trip-charts mt">
+                  {shown.series.map((s) => (
+                    <SeriesChart key={s.pid} series={s} minutes={trip.duration_s / 60} />
+                  ))}
+                </div>
+              </>
+            )}
+            {bands.length > 0 && (
+              <Panel title={tr('By speed')} hint={tr('time, distance and fuel in each speed band')} className="mt">
+                <Bars
+                  rows={bands.map((b) => ({
+                    key: b.band,
+                    label: b.label,
+                    pct: b.pct,
+                    note: [b.time, b.band === 0 ? null : b.distance, b.fuel, b.consumption].filter(Boolean).join(' · '),
+                  }))}
+                />
+              </Panel>
+            )}
+            {d.engine_map.length > 0 && (
+              <Panel title={tr('Engine speed and load')} hint={tr('share of the time with the engine turning')} className="mt">
+                <EngineMap cells={d.engine_map} />
+              </Panel>
+            )}
+            {pedal.length > 0 && (
+              <Panel title={tr('Accelerator pedal')} hint={tr('position as the car reports it, with the engine turning')} className="mt">
+                <Bars rows={pedal.map((p) => ({ key: p.label, label: p.label, pct: p.pct }))} />
+              </Panel>
+            )}
+            {d.gears.length > 0 && (
+              <Panel title={tr('Time in each gear')} hint={tr('while moving')} className="mt">
+                <Bars rows={gearShares(d.gears).map((g) => ({ key: g.gear, label: String(g.gear), pct: g.pct }))} />
+              </Panel>
+            )}
+            {estimated.length > 0 && (
+              <Panel title={tr('Gears, estimated')} hint={tr('steady driving')} className="mt">
+                <Bars rows={estimated.map((g) => ({ key: g.label, label: g.label, pct: g.pct, note: g.ratio }))} />
+                <p className="muted note">{tr(GEAR_ESTIMATE_NOTE)}</p>
               </Panel>
             )}
             <Panel title={tr('Every PID in the log')} hint={tr("the app's names, as read")} className="mt">
-              <DataTable rows={query.data.pids} columns={pidColumns} rowKey={(p) => p.pid} />
+              <DataTable rows={d.pids} columns={pidColumns} rowKey={(p) => p.pid} />
             </Panel>
           </>
         )}
@@ -120,7 +185,43 @@ function TripDetail({ trip }: { trip: ObdTrip }) {
   )
 }
 
-function SeriesChart({ series }: { series: ObdSeries }) {
+/** Time at each engine speed and load, as a grid of cells shaded by their share (neutral tones). */
+function EngineMap({ cells }: { cells: ObdMapCell[] }) {
+  const { rpms, loads, share } = engineGrid(cells)
+  const top = Math.max(...cells.map((c) => share(c.rpm_from, c.load_from)))
+  const cw = 34
+  const ch = 18
+  const left = 44
+  const bottom = 22
+  const width = left + rpms.length * cw
+  const height = loads.length * ch + bottom
+  return (
+    <div className="engine-map">
+      <svg viewBox={`0 0 ${width} ${height}`} style={{ maxWidth: `${Math.round(width * 1.6)}px` }} role="img" aria-label={tr('Engine speed and load')}>
+        {loads.map((l, row) => (
+          <g key={l}>
+            <text x={left - 6} y={row * ch + ch / 2 + 4} textAnchor="end" className="map-axis">{`${l}%`}</text>
+            {rpms.map((r, col) => {
+              const v = share(r, l)
+              return (
+                <rect key={r} x={left + col * cw + 1} y={row * ch + 1} width={cw - 2} height={ch - 2} rx={2}
+                  fill={v > 0 ? 'var(--teal)' : 'var(--grid)'} fillOpacity={v > 0 ? 0.15 + (0.85 * v) / top : 0.5}>
+                  <title>{tr('{rpm} rpm, load {load} %: {pct} % of the time', { rpm: r, load: l, pct: fmtNum(100 * v, 1) })}</title>
+                </rect>
+              )
+            })}
+          </g>
+        ))}
+        {rpms.map((r, col) => (
+          <text key={r} x={left + col * cw + cw / 2} y={height - 6} textAnchor="middle" className="map-axis">{col % 2 === 0 ? String(r) : ''}</text>
+        ))}
+      </svg>
+      <p className="muted note">{tr('Columns: engine speed in steps of 500 rpm. Rows: engine load in steps of 10 %. Darker: more of the time.')}</p>
+    </div>
+  )
+}
+
+function SeriesChart({ series, minutes }: { series: ObdSeries; minutes: number }) {
   const unit = seriesUnit(series)
   const data = chartPoints(series)
   return (
@@ -128,7 +229,7 @@ function SeriesChart({ series }: { series: ObdSeries }) {
       <ResponsiveContainer width="100%" height={160}>
         <LineChart data={data} margin={{ top: 6, right: 18, bottom: 0, left: 0 }}>
           <CartesianGrid vertical={false} />
-          <XAxis dataKey="minute" type="number" domain={['dataMin', 'dataMax']} tickFormatter={(v: number) => tr('{n} min', { n: Math.round(v) })} minTickGap={30} {...axis} />
+          <XAxis dataKey="minute" type="number" domain={[0, Math.ceil(minutes)]} tickFormatter={(v: number) => tr('{n} min', { n: Math.round(v) })} minTickGap={30} {...axis} />
           <YAxis dataKey="value" type="number" domain={['auto', 'auto']} width={48} tickFormatter={(v: number) => fmtNum(v, seriesDigits(series))} {...axis} />
           <Tooltip content={<ChartTip fmtLabel={(v) => tr('{n} min', { n: fmtNum(Number(v), 1) })} />} />
           <Line type="linear" dataKey="value" name={seriesLabel(series)} stroke="var(--teal)" strokeWidth={1.5} dot={false} isAnimationActive={ANIMATE} />

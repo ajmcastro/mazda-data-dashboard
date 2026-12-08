@@ -1,0 +1,26 @@
+# Settings of this car (config/models/cx5/settings.yaml has the full explanation).
+# Edit, then run `make model MODEL=mx5`; `make timezone MODEL=mx5` checks the zone against your data.
+
+# The time zone of the car's local clock (an IANA name). The trip logs of an OBD adapter are written in it too.
+# (The demo data of this model uses its own settings, sample_data/mx5/settings.yaml.)
+car_timezone: Europe/Lisbon
+
+# A tire reading counts as stale when the car still showed a measurement older than this many hours.
+tire_stale_hours: 6
+
+# Optional: an estimated fuel cost (cost per 100 km on Trends, Compare and the Overview). It is an estimate:
+# the litres the car reports for each trip times the price you enter, NOT what you paid. Remove the # to use it.
+fuel_currency: EUR
+fuel_prices:
+   - {from: 2026-06-01, per_l: 1.907}
+   - {from: 2026-07-01, per_l: 1.920}
+   - {from: 2026-08-01, per_l: 1.958}
+   - {from: 2026-09-01, per_l: 2.079}
+   - {from: 2026-10-01, per_l: 2.094}
+   - {from: 2026-11-01, per_l: 1.922}
+   - {from: 2026-11-18, per_l: 1.859}
+   - {from: 2026-11-24, per_l: 1.829}
+   - {from: 2026-12-05, per_l: 1.804}   
+
+# Optional: the size of the fuel tank (see the owner's manual), for fill-ups in litres. The MX-5's is about 45 l.
+tank_litres: 45

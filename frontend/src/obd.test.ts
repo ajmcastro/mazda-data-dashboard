@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import type { ObdSeries, ObdTrip } from './api/types'
+import type { ObdSeries, ObdTrip, ObdTripMore } from './api/types'
 import { describe as describeEntry } from './day'
 import { tr } from './i18n'
 import { ENGLISH_LEFT, PT_VERDICT, inPortuguese } from './i18n/testing'
-import { TRIPS_NOTE, chartPoints, duration, figures, fuelText, gearShares, localText, seriesUnit, stretchText, tripLine, tripTitle, warmUp } from './obd'
+import { GEAR_ESTIMATE_NOTE, TRIPS_NOTE, bandRows, chartPoints, duration, engineGrid, estimatedGears, figures, fuelText, gearShares, localText, moreFigures, pedalShares, seriesGroups, seriesUnit, stretchText, tripLine, tripTitle, warmUp } from './obd'
 import { DEFAULT_UNITS, setUnits } from './units'
 
 afterEach(() => setUnits(DEFAULT_UNITS))
@@ -29,6 +29,9 @@ describe('one drive in words', () => {
     expect(fuelText(trip())).toBe('0.95 l, 13.0 l/100 km')
     expect(fuelText(trip({ l_per_100km: null }))).toBe('0.95 l')
     expect(fuelText(trip({ litres: null }))).toBeNull()
+    // a car that sends no fuel rate (M76): estimated from the air flow, and said so
+    expect(fuelText(trip({ fuel_from: 'air_flow' }))).toBe('0.95 l, 13.0 l/100 km (estimated from the air flow)')
+    expect(fuelText(trip({ fuel_from: 'fuel_rate' }))).toBe('0.95 l, 13.0 l/100 km')
     expect(localText('2026-12-07 15:28')).toMatch(/^07 Dec 2026 15:28$/)
     expect([duration(20), duration(1750), duration(4000)]).toEqual(['under a minute', '29 min', '1 h 7 min'])
   })
@@ -88,12 +91,81 @@ describe('the Day page', () => {
   })
 })
 
+const MORE: ObdTripMore = {
+  litres_standing: 0.09, litres_moving: 1.12, slowing_s: 656, fuel_cut_s: 358, power_max_kw: 77.8, ah_positive: 12.5,
+  ah_negative: 13.2, current_slowing_a: 43.3, current_speeding_up_a: -66.8, boost_max_kpa: 108.8, dpf_start: 91,
+  dpf_end: 92.5, dpf_regen: false, dpf_dp_max: 8.82, intake_start_c: 17, catalyst_max_c: null, since_clear_km: 6157,
+  since_clear_warmups: 145,
+}
+const NONE = Object.fromEntries(Object.keys(MORE).map((k) => [k, null])) as unknown as ObdTripMore
+
+describe('more from the drive (M78)', () => {
+  it('lists only what the car sent, with the filter on the car\'s own scale', () => {
+    expect(moreFigures(NONE)).toEqual([])
+    const plain = (x: string) => x.replace(/\u202f/g, ' ')
+    const by = Object.fromEntries(moreFigures(MORE).map((f) => [f.label, plain(f.value)]))
+    expect(by['No fuel going in while slowing down']).toBe('6 min of 11 min slowing down (55 %)')
+    expect(by['Particulate filter']).toBe('91.0 % to 92.5 % of the way to a regeneration, as the car counts it (100 % = it starts one)')
+    expect(by['Particulate filter regeneration']).toBe('none during this drive')
+    expect(by['Highest boost']).toBe('109 kPa')
+    expect(by['Hybrid battery current, typical']).toBe('+43 A while slowing down, -67 A while speeding up')
+    expect(by['Catalyst temperature']).toBeUndefined()
+    setUnits({ ...DEFAULT_UNITS, pressure: 'bar' })
+    expect(plain(Object.fromEntries(moreFigures(MORE).map((f) => [f.label, f.value]))['Highest boost'])).toBe('1.09 bar')
+  })
+
+  it('cuts the drive into speed bands in the reader\'s units', () => {
+    const rows = bandRows([
+      { band: 0, seconds: 100, km: 0, litres: 0.02, has_fuel: true },
+      { band: 2, seconds: 300, km: 3.75, litres: 0.2, has_fuel: true },
+      { band: 4, seconds: 100, km: 2.8, litres: null, has_fuel: false },
+    ])
+    const plain = (x: string | null) => x?.replace(/\u202f/g, ' ')
+    expect(rows.map((r) => plain(r.label))).toEqual(['standing', '30 km/h to 60 km/h', '90 km/h and over'])
+    expect(rows.map((r) => r.pct)).toEqual([20, 60, 20])
+    expect(plain(rows[1].consumption)).toBe('5.3 l/100 km')
+    expect(rows[2].fuel).toBeNull()
+    setUnits({ ...DEFAULT_UNITS, distance: 'mi' })
+    expect(plain(bandRows([{ band: 1, seconds: 1, km: 0.1, litres: null, has_fuel: false }])[0].label)).toBe('0 mph to 19 mph')
+  })
+
+  it('shares the pedal and the engine map, and groups the charts', () => {
+    expect(pedalShares([{ pedal_from: 15, seconds: 30 }, { pedal_from: 20, seconds: 10 }])).toEqual([
+      { label: '15–20 %', pct: 75 }, { label: '20–25 %', pct: 25 },
+    ])
+    const grid = engineGrid([{ rpm_from: 1500, load_from: 20, seconds: 30 }, { rpm_from: 2000, load_from: 40, seconds: 10 }])
+    expect(grid.rpms).toEqual([1500, 2000])
+    expect(grid.loads).toEqual([40, 30, 20, 10, 0])
+    expect(grid.share(1500, 20)).toBe(0.75)
+    expect(grid.share(1500, 40)).toBe(0)
+    const s = (pid: string): ObdSeries => ({ pid, name: null, unit: null, points: [{ t_s: 0, value: 150 }] })
+    expect(seriesGroups([s('01.0D'), s('01.8B.6'), s('boost_kpa'), s('unknown')]).map((g) => [g.id, g.series.map((x) => x.pid)])).toEqual([
+      ['drive', ['01.0D']], ['engine', ['boost_kpa']], ['exhaust', ['01.8B.6']],
+    ])
+    setUnits({ ...DEFAULT_UNITS, pressure: 'bar' })
+    expect(chartPoints(s('boost_kpa'))[0].value).toBe(1.5)
+    expect(seriesUnit(s('boost_kpa'))).toBe('bar')
+  })
+
+  it('shows estimated gears only when the groups are clear', () => {
+    const g = (k: number, r: number, clear = true) => ({ k, kmh_per_1000rpm: r, seconds: 100, clear })
+    expect(estimatedGears([g(1, 12.4), g(2, 18.5)]).map((x) => [x.label, x.ratio.replace(/\u202f/g, ' '), x.pct])).toEqual([
+      ['gear 1?', '12.4 km/h per 1000 rpm', 50], ['gear 2?', '18.5 km/h per 1000 rpm', 50],
+    ])
+    expect(estimatedGears([g(1, 12.4, false), g(2, 18.5, false)])).toEqual([])
+    expect(estimatedGears([g(1, 30)])).toEqual([])
+  })
+})
+
 describe('the words stay neutral', () => {
   const VERDICT = /\b(good|bad|better|worse|healthy|unhealthy|problem|fault|wrong|should|must|because|caused?|wear|damage|waste|efficient|aggressive)\b/i
   const all = () => [
     tr(TRIPS_NOTE), tripTitle(trip()), stretchText(trip()), stretchText(matched), tripLine(trip()),
     ...figures(trip()).flatMap((f) => [f.label, f.value]), warmUp(trip({ coolant_start_c: 85, warm_after_s: null }))!,
     warmUp(trip({ coolant_start_c: 12, coolant_end_c: 58, warm_after_s: null }))!,
+    ...moreFigures({ ...MORE, dpf_regen: true, catalyst_max_c: 640 }).flatMap((f) => [f.label, f.value]), tr(GEAR_ESTIMATE_NOTE),
+    ...bandRows([{ band: 0, seconds: 1, km: 0, litres: 0.1, has_fuel: true }, { band: 4, seconds: 1, km: 1, litres: 0.1, has_fuel: true }]).map((r) => r.label),
+    ...estimatedGears([{ k: 1, kmh_per_1000rpm: 12, seconds: 1, clear: true }, { k: 2, kmh_per_1000rpm: 18, seconds: 1, clear: true }]).flatMap((x) => [x.label, x.ratio]),
   ]
 
   it('in English', () => {

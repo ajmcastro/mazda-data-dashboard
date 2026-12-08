@@ -5,7 +5,7 @@ export const COMPARE: Record<string, string> = {
   'Each model has its own set of codes: the counts are different vocabularies.': 'Cada modelo tem o seu próprio conjunto de códigos: as contagens são vocabulários diferentes.',
   'It describes how the car is used, not how it reports.': 'Descreve como o carro é usado, não como comunica.',
   'It describes how the car is used.': 'Descreve como o carro é usado.',
-  'Only like for like: a plug-in hybrid’s figure hides the electric part, and different fuels differ.': 'Só igual com igual: o valor de um híbrido plug-in esconde a parte elétrica, e combustíveis diferentes são diferentes.',
+  'Only like for like: diesel and petrol differ, and so do engines; a hybrid’s figure also depends on how much its battery helped.': 'Só igual com igual: gasóleo e gasolina são diferentes, e os motores também; o valor de um híbrido depende ainda de quanto a bateria ajudou.',
   'The recommended tire pressure differs from car to car.': 'A pressão recomendada dos pneus varia de carro para carro.',
   'Trouble codes and what counts as a fault differ between models.': 'Os códigos de avaria e o que conta como avaria variam entre modelos.',
   'Warning codes, and how often a platform logs them, differ between models.': 'Os códigos de aviso, e a frequência com que uma plataforma os regista, variam entre modelos.',

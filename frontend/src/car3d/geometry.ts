@@ -9,11 +9,12 @@ import { saneBody, type Anchor, type Body, type CarGeometry, type ShapeName, typ
 import { cx5Geometry } from './shapes/cx5'
 import { cx60Geometry } from './shapes/cx60'
 import { genericGeometry } from './shapes/generic'
+import { mx5Geometry } from './shapes/mx5'
 
 export { DEFAULT_BODY, SHAPES, bodyOfModel, cabinHalfWidthAt, halfWidthAt, planShiftAt, saneBody } from './shapes/common'
 export type { Anchor, Body, CarGeometry, Detail, Door, ModelBody, Style, ShapeName, Vec2, Vec3, Wheel } from './shapes/common'
 
-const BUILDERS: Record<ShapeName, (body: Body) => CarGeometry> = { generic: genericGeometry, cx60: cx60Geometry, cx5: cx5Geometry }
+const BUILDERS: Record<ShapeName, (body: Body) => CarGeometry> = { generic: genericGeometry, cx60: cx60Geometry, cx5: cx5Geometry, mx5: mx5Geometry }
 
 export function carGeometry(input?: Partial<Body>): CarGeometry {
   const body = saneBody(input)

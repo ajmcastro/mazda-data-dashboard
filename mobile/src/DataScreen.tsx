@@ -120,7 +120,11 @@ export default function DataScreen() {
             <dt>{tr('File')}</dt>
             <dd>{pack.info.name === 'demo' ? tr('demo') : pack.info.name}</dd>
             <dt>{tr('Data')}</dt>
-            <dd>{tr('from {from} to {to}', { from: fmtDay(pack.info.manifest.first_data_day), to: fmtDay(pack.info.manifest.last_data_day) })}</dd>
+            <dd>
+              {pack.info.manifest.first_data_day && pack.info.manifest.last_data_day
+                ? tr('from {from} to {to}', { from: fmtDay(pack.info.manifest.first_data_day), to: fmtDay(pack.info.manifest.last_data_day) })
+                : tr('trip logs only')}
+            </dd>
             <dt>{tr('Pack created')}</dt>
             <dd>{fmtWhen(pack.info.manifest.created_at)}</dd>
             <dt>{tr('Imported')}</dt>
@@ -195,7 +199,7 @@ export default function DataScreen() {
           </ol>
           <p className="muted">
             {tr("A pack holds your vehicle's VIN: keep it private. Or first try the app with synthetic")}{' '}
-            <b>{tr('demo data')}</b> {tr('(two demo cars).')}
+            <b>{tr('demo data')}</b> {tr('(three demo cars).')}
           </p>
         </section>
       )}

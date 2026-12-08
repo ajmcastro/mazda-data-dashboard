@@ -296,15 +296,26 @@ def test_one_drive_with_its_charts_gears_and_pids(sample):
     trip = client.get("/api/obd/trips").json()["trips"][1]
     d = client.get("/api/obd/trip", params={"trip_id": trip["trip_id"]}).json()
     assert d["trip"] == trip
-    assert [s["pid"] for s in d["series"]] == [
-        "01.0D",
-        "01.0C",
-        "01.05",
-        "01.5E",
-        "01.42",
-        "adapter_voltage",
-        "01.5B",
-    ]
+    assert (
+        [s["pid"] for s in d["series"]]
+        == [
+            "01.0D",
+            "01.0C",
+            "01.49",
+            "01.05",
+            "01.04",
+            "power_kw",
+            "01.0F",
+            "01.0E",
+            "01.5E",
+            "01.06",
+            "01.5B",
+            "01.9A.4",
+            "01.42",
+            "adapter_voltage",
+            "01.3C",
+        ]
+    )  # M78: the sample CX-5 is a petrol mild hybrid; its fixed long-term fuel trim is not charted
     assert d["gears"] and all(g["gear"] > 0 and g["seconds"] > 0 for g in d["gears"])
     assert {p["pid"] for p in d["pids"]} >= {"01.0D", "01.A6", "01.07"}
     assert client.get("/api/obd/trip", params={"trip_id": "nope"}).status_code == 404
@@ -387,7 +398,7 @@ def test_the_audit_reads_a_vin_from_a_trip_log_and_refuses_publishing_one(tmp_pa
 
 def test_the_committed_sample_logs_have_no_position():
     logs = sorted((REPO / "sample_data").rglob("*.dlg"))
-    assert len(logs) == 4
+    assert len(logs) == 6  # two per sample car
     for log in logs:
         con = sqlite3.connect(f"{log.resolve().as_uri()}?mode=ro", uri=True)
         assert con.execute(
@@ -403,3 +414,94 @@ def test_a_log_made_a_minute_later_is_another_drive(tmp_path):
     make_dlg(data / "b.dlg", start + timedelta(minutes=1))
     db = db_with(tmp_path, data)
     assert q(db, "SELECT count(*) FROM obd_trips") == [(2,)]
+
+
+def test_a_car_known_only_from_its_trip_logs(tmp_path, monkeypatch):
+    """M75: a model with trip logs and no Mazda export says so on /api/models (no first day, trip_logs), and its
+    "All cars" card holds the logs' figures only; a car with Mazda data keeps its card and gains the logs'."""
+    root = tmp_path / "root"
+    (root / "config" / "models").mkdir(parents=True)
+    (root / "config" / "models.yaml").write_text("models: [cx5, mx5]\n")
+    for i, extra in (("cx5", "default: true\n"), ("mx5", "")):
+        d = root / "config" / "models" / i
+        d.mkdir()
+        (d / "model.yaml").write_text(f"id: {i}\nname: Mazda {i.upper()}\n{extra}")
+        (d / "settings.yaml").write_text("car_timezone: Europe/Lisbon\n")
+    generate(root / "data" / "cx5")
+    make_dlg(root / "data" / "mx5" / "obd" / "a.dlg", datetime(2026, 12, 8, 8, 15))
+    make_dlg(
+        root / "data" / "mx5" / "obd" / "b.dlg",
+        datetime(2026, 12, 8, 18, 0),
+        fuel_rate=1.8,
+    )
+    for m in load_registry(root).models:
+        ingest(m.data_dir, m.db_path, m.codes_dir, m.settings_path)
+    monkeypatch.setenv("MAZDA_ROOT", str(root))
+    monkeypatch.delenv("MAZDA_DB", raising=False)
+    client = TestClient(app)
+    models = {m["id"]: m for m in client.get("/api/models").json()}
+    assert models["mx5"]["has_data"] and models["mx5"]["trip_logs"]
+    assert models["mx5"]["first_day"] is None and models["mx5"]["last_day"] is None
+    assert models["cx5"]["first_day"] and models["cx5"]["trip_logs"]
+    card = client.get("/api/garage", params={"model": "mx5"}).json()
+    assert card["has_data"] is False and card["vin"] == VIN
+    assert card["trips"] == 2 and card["trips_km"] == 20.0
+    assert card["last_trip_local"] == "2026-12-08 18:00"
+    litres = q(
+        load_registry(root).get("mx5").db_path,
+        "SELECT sum(litres) FROM v_obd_trip_summary",
+    )[0][0]
+    assert card["trips_litres"] == round(litres, 2) and card["odometer_km"] is None
+    # the trips route still lists them; the Mazda routes answer empty rather than fail
+    assert (
+        len(client.get("/api/obd/trips", params={"model": "mx5"}).json()["trips"]) == 2
+    )
+    assert client.get("/api/overview", params={"model": "mx5"}).status_code == 200
+    # a car with Mazda data: its card is Mazda's, the logs' figures apart
+    cx5 = client.get("/api/garage").json()
+    assert cx5["has_data"] and cx5["trips"] == 2 and cx5["vin"] == CX5.vin
+    assert cx5["km_last_30_days"] > 0
+
+
+def test_a_logs_only_card_leaves_out_litres_when_a_drive_has_none(
+    tmp_path, monkeypatch
+):
+    data = tmp_path / "data"
+    make_dlg(data / "a.dlg", datetime(2026, 12, 8, 8, 15))
+    db = db_with(tmp_path, data, "car_timezone: Europe/Lisbon\n")
+    con = duckdb.connect(str(db))
+    con.execute("DELETE FROM obd_readings WHERE pid = '01.5E'")
+    con.close()
+    monkeypatch.setenv("MAZDA_DB", str(db))
+    card = TestClient(app).get("/api/garage").json()
+    assert (
+        card["trips"] == 1 and card["trips_litres"] is None and card["trips_km"] == 10.0
+    )
+
+
+def test_litres_from_the_air_flow_when_a_car_sends_no_fuel_rate(tmp_path):
+    """M76: the MX-5 sends no fuel rate (01.5E); its litres come from the mass air flow (01.10) at the commanded
+    equivalence ratio (01.44), at 14.7:1 and 745 g/l, and say how they were found."""
+    data = tmp_path / "data"
+    make_dlg(data / "a.dlg", datetime(2026, 12, 8, 8, 15))
+    db = db_with(tmp_path, data, "car_timezone: Europe/Lisbon\n")
+    by_rate = q(db, "SELECT litres, fuel_from FROM v_obd_trip_summary")[0]
+    assert by_rate[1] == "fuel_rate"
+    con = duckdb.connect(str(db))
+    # the same fuel as air: g/s of air = l/h of fuel x 14.7 x 745 / 3600
+    con.execute(
+        "UPDATE obd_readings SET pid = '01.10', value = value * 14.7 * 745 / 3600 WHERE pid = '01.5E'"
+    )
+    con.close()
+    litres, source = q(db, "SELECT litres, fuel_from FROM v_obd_trip_summary")[0]
+    assert source == "air_flow" and litres == pytest.approx(by_rate[0], abs=0.002)
+    # a richer or leaner mixture: at an equivalence ratio of 2 half the fuel burns for the same air
+    con = duckdb.connect(str(db))
+    con.execute(
+        "INSERT INTO obd_readings SELECT trip_id, '01.44', frame, t_s - 0.5, 2.0 FROM obd_readings "
+        "WHERE pid = '01.10'"
+    )
+    con.close()
+    assert q(db, "SELECT litres FROM v_obd_trip_summary")[0][0] == pytest.approx(
+        by_rate[0] / 2, abs=0.002
+    )

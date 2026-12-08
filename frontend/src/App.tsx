@@ -10,7 +10,7 @@ import { unitsKey, useUnits } from './units'
 import { RangeNavLink as NavLink } from './components/RangeLink'
 import { ModelGate } from './components/ModelGate'
 import { ModelSwitcher } from './components/ModelSwitcher'
-import { isPageHidden, shortModelName } from './lib'
+import { homePath, isLogsOnly, isPageHidden, isPageOff, shortModelName } from './lib'
 import { useCurrentModel, useRestoreSavedModel } from './model'
 import { useRangeSearch, useRestoreSavedRange } from './range'
 import Alerts from './pages/Alerts'
@@ -53,18 +53,19 @@ export default function App() {
   }, [name])
   const o = overview.data
   const hidden = model?.hidden_pages
+  const logsOnly = isLogsOnly(model) // a car known only from its trip logs (M75) shows only the pages that have something
   // Compare: two cars that have data, or (one car is enough) two periods of one car; both need the Trends data
-  const comparable = models.filter((m) => m.has_data && !isPageHidden('/trends', m.hidden_pages)).length
+  const comparable = models.filter((m) => m.has_data && !isLogsOnly(m) && !isPageHidden('/trends', m.hidden_pages)).length
   const withData = models.filter((m) => m.has_data).length
   const nav = (to: string, label: ReactNode) =>
-    isPageHidden(to, hidden) ? null : (
+    isPageOff(to, hidden, logsOnly) ? null : (
       <NavLink to={to} end={to === '/'}>{label}</NavLink>
     )
-  // a page the model hides sends you to the overview instead of showing nothing
+  // a page the model hides sends you to the overview (Trips for a car known only from its logs) instead of showing nothing
   const page = (path: string, element: ReactNode) => (
     <Route
       path={path}
-      element={isPageHidden(path, hidden) ? <Navigate to={{ pathname: '/', search }} replace /> : element}
+      element={isPageOff(path, hidden, logsOnly) ? <Navigate to={{ pathname: homePath(logsOnly), search }} replace /> : element}
     />
   )
   const [units] = useUnits()
@@ -106,7 +107,7 @@ export default function App() {
         </div>
       </aside>
       <main className="main">
-        {PERIOD_PAGES.includes(pathname) && <DateRangeBar />}
+        {PERIOD_PAGES.includes(pathname) && !logsOnly && <DateRangeBar />}
         <ModelGate>
           {/* keyed by the model: everything a page remembers (a chosen fault, a flag) belongs to one model */}
           {/* remounted for another car and for other units, so no page keeps a figure of the old ones */}
@@ -124,7 +125,7 @@ export default function App() {
             <Route path="/trips" element={<Trips />} />
             <Route path="/health" element={<DataHealth />} />
             <Route path="/import" element={<ImportPage />} />
-            <Route path="/report" element={<ReportPage />} />
+            {page('/report', <ReportPage />)}
             <Route path="*" element={<div className="state">{t('page.notFound')}</div>} />
           </Routes>
         </ModelGate>

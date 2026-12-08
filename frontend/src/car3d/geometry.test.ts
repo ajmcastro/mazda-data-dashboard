@@ -271,6 +271,32 @@ describe.each(SHAPES)('every shape: %s', (shape) => {
   })
 })
 
+describe('the MX-5 shape (M77)', () => {
+  const MX5 = { length: 3.915, width: 1.735, height: 1.23, wheelbase: 2.31, track: 1.5, wheelDiameter: 0.61, steering: 'left' as const }
+  const g = carGeometry({ ...MX5, shape: 'mx5' })
+
+  it('has two doors and no rear ones, the driver\'s on the steering side', () => {
+    expect(g.doors.map((d) => d.id).sort()).toEqual(['door_driver', 'door_passenger'])
+    expect(g.doors.find((d) => d.id === 'door_driver')!.side).toBe(-1)
+    // the rear doors keep a point (every part has one) on the body behind the doors
+    const front = g.doors[0]
+    expect(g.anchors.door_rear_left.pos[0]).toBeLessThan(front.x1)
+  })
+
+  it('has a boot lid on the deck behind the soft top, not a tailgate from the roof', () => {
+    const roof = Math.max(...g.cabin.map((p) => p[1]))
+    expect(g.trunk.hinge[1]).toBeLessThan(0.8 * roof) // on the deck, well under the roof
+    expect(g.trunk.hinge[0]).toBeLessThanOrEqual(g.cabin.at(-1)![0]) // behind where the soft top meets the deck
+    expect(g.trunk.foot[0]).toBeLessThan(g.trunk.knee[0])
+  })
+
+  it('is low, with the windshield set back on a long hood', () => {
+    const fl = g.wheels.find((w) => w.id === 'wheel_fl')!
+    expect(g.body.height).toBeCloseTo(1.23, 3)
+    expect(fl.centre[0] - g.hood.hinge[0]).toBeGreaterThan(0.35 * MX5.wheelbase) // the windshield behind the front axle
+  })
+})
+
 describe('the CX-60 shape', () => {
   const generic = carGeometry({ ...CX60, shape: 'generic' })
   const cx60 = carGeometry({ ...CX60, shape: 'cx60' })

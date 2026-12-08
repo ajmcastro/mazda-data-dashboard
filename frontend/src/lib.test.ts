@@ -25,6 +25,10 @@ import {
   signalValue,
   PAGE_PATHS,
   isPageHidden,
+  isPageOff,
+  isLogsOnly,
+  homePath,
+  LOGS_ONLY_PATHS,
   pickModel,
   rangeForModel,
   restoreModel,
@@ -394,6 +398,21 @@ describe('car models', () => {
     expect(isPageHidden('/status', ['trends'])).toBe(false)
     expect(isPageHidden('/', undefined)).toBe(false)
     expect(isPageHidden('/nowhere', ['nowhere'])).toBe(false) // an unknown id hides nothing
+  })
+
+  it('tells a car known only from its trip logs (M75) and keeps only its pages', () => {
+    expect(isLogsOnly({ has_data: true, first_day: null, trip_logs: true })).toBe(true)
+    expect(isLogsOnly({ has_data: true, first_day: '2026-06-12', trip_logs: true })).toBe(false) // Mazda data too
+    expect(isLogsOnly({ has_data: true, first_day: null, trip_logs: false })).toBe(false) // an empty database
+    expect(isLogsOnly({ has_data: true, first_day: null })).toBe(false) // a phone pack made before M75 says nothing
+    expect(isLogsOnly(undefined)).toBe(false)
+    for (const path of ['/', '/trends', '/compare', '/alerts', '/warnings', '/faults', '/status', '/diagnostics', '/report']) {
+      expect(isPageOff(path, undefined, true)).toBe(true)
+    }
+    for (const path of LOGS_ONLY_PATHS) expect(isPageOff(path, ['trends'], true)).toBe(false)
+    expect(isPageOff('/trends', ['trends'], false)).toBe(true) // otherwise the model's own list decides
+    expect(isPageOff('/', ['trends'], false)).toBe(false)
+    expect([homePath(true), homePath(false)]).toEqual(['/trips', '/'])
   })
 
   describe('the period after switching', () => {

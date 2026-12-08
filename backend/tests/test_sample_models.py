@@ -28,7 +28,7 @@ def built(tmp_path_factory):
         model = registry.get(profile.id)
         data, db = root / profile.id, root / f"{profile.id}.duckdb"
         generate(data, profile=profile)
-        results = ingest(data, db, model.codes_dir)
+        results = ingest(data, db, model.codes_dir, data / "settings.yaml")
         evaluate(db, model.alerts_path)
         out[profile.id] = (data, db, results, model)
     return out
@@ -76,9 +76,10 @@ def test_the_platform_code_in_the_file_names_differs_and_ingestion_does_not_care
     assert all("sample60" in n for n in names["cx60"]) and all(
         "sample60" not in n for n in names["cx5"]
     )
+    assert all("samplemx" in n for n in names["mx5"])
     assert (
-        len(names["cx5"]) == 10 and len(names["cx60"]) == 9
-    )  # three reports against two
+        len(names["cx5"]) == 10 and len(names["cx60"]) == 9 and len(names["mx5"]) == 8
+    )  # three reports, two, one
 
 
 def test_the_two_cars_differ(built):
@@ -105,6 +106,40 @@ def test_the_two_cars_differ(built):
         for m in built
     }
     assert faults["cx5"].isdisjoint(faults["cx60"])
+    assert codes["mx5"].isdisjoint(codes["cx5"] | codes["cx60"])
+    assert faults["mx5"].isdisjoint(faults["cx5"] | faults["cx60"])
+
+
+def test_the_mx5_is_a_two_seat_roadster_with_its_own_trip_logs(built):
+    """M76: the third sample car. Two doors (its door reports carry no rear door), one diagnostic report, no
+    oil countdown or seatbelts, a summer of data, and trip logs without a fuel rate (litres from the air flow)."""
+    assert q(built, "mx5", "SELECT count(*) FROM diag_reports") == [(1,)]
+    assert q(built, "mx5", "SELECT DISTINCT parts_sent FROM v_door_status") == [
+        ("door_driver,door_passenger",)
+    ]
+    assert {
+        r[0] for r in q(built, "cx5", "SELECT DISTINCT parts_sent FROM v_door_status")
+    } == {"door_driver,door_passenger,door_rear_left,door_rear_right"}
+    assert q(built, "mx5", "SELECT count(*) FROM v_oil_readings") == [(0,)]
+    assert q(built, "mx5", "SELECT count(driver_belt) FROM v_occupancy") == [
+        (0,)
+    ]  # no belts sent
+    first, last = q(
+        built, "mx5", "SELECT min(read_at), max(read_at) FROM v_odometer_readings"
+    )[0]
+    assert (first.month, last.month) == (5, 9)
+    trips = q(
+        built, "mx5", "SELECT fuel_from, litres, app_fuel_l FROM v_obd_trip_summary"
+    )
+    assert len(trips) == 2 and {t[0] for t in trips} == {"air_flow"}
+    for _, litres, app in trips:  # the air flow gives back the fuel the drive burnt
+        assert litres == pytest.approx(app, rel=0.01)
+    assert q(built, "mx5", "SELECT count(*) FROM obd_readings WHERE pid = '01.5E'") == [
+        (0,)
+    ]
+    assert {
+        t[0] for t in q(built, "cx5", "SELECT fuel_from FROM v_obd_trip_summary")
+    } == {"fuel_rate"}
 
 
 def test_the_diagnostic_tool_clock_is_read_with_its_own_offset(built):
@@ -118,7 +153,11 @@ def test_the_diagnostic_tool_clock_is_read_with_its_own_offset(built):
 
 
 def test_the_car_clock_zone_fits_each_model(built):
-    for model_id, zone in (("cx5", "Europe/Lisbon"), ("cx60", "Europe/Berlin")):
+    for model_id, zone in (
+        ("cx5", "Europe/Lisbon"),
+        ("cx60", "Europe/Berlin"),
+        ("mx5", "Europe/Lisbon"),
+    ):
         r = check(built[model_id][1], zone)
         assert r["fits"], (model_id, r)
     assert not check(built["cx60"][1], "Asia/Tokyo")["fits"]  # another zone does not

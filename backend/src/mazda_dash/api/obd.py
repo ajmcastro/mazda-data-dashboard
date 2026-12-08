@@ -13,8 +13,38 @@ from . import models as m
 from .dates import DateRange
 from .db import rows
 
-# the PIDs drawn as charts, in this order (a log without one simply has no chart for it)
-CHART_PIDS = ("01.0D", "01.0C", "01.05", "01.5E", "01.42", "adapter_voltage", "01.5B")
+# the series drawn as charts, in this order (M78: grouped on the page): PIDs as read, and three worked out in
+# v_obd_frame_values (fuel_lh only for a drive without a fuel rate). A log without one, or whose values never change
+# during the drive (a fixed adapter voltage), simply has no chart for it.
+CHART_PIDS = (
+    "01.0D", "01.0C", "01.49",
+    "01.05", "01.04", "power_kw", "boost_kpa", "01.0F", "01.0E",
+    "01.5E", "fuel_lh", "01.06", "01.07",
+    "01.5B", "01.9A.4", "01.42", "adapter_voltage",
+    "01.3C", "01.8B.6", "01.7A.1", "01.69.1", "01.69.2",
+)  # fmt: skip
+
+# the PIDs read as they are (the three worked-out series come from v_obd_frame_values)
+DERIVED = ("power_kw", "boost_kpa", "fuel_lh")
+READ_PIDS = ", ".join(f"'{p}'" for p in CHART_PIDS if p not in DERIVED)
+
+# every point of one drive's charts, the trip id bound four times; the phone's engine/obd.ts builds the same text
+SERIES_SQL = f"""
+WITH pts AS (
+    SELECT r.pid, r.t_s, r.frame, r.value FROM obd_readings r WHERE r.trip_id = ? AND r.pid IN ({READ_PIDS})
+    UNION ALL
+    SELECT 'power_kw', t_s, frame, round(power_kw, 2) FROM v_obd_frame_values WHERE trip_id = ? AND power_kw IS NOT NULL
+    UNION ALL
+    SELECT 'boost_kpa', t_s, frame, round(boost_kpa, 1) FROM v_obd_frame_values WHERE trip_id = ? AND boost_kpa IS NOT NULL
+    UNION ALL
+    SELECT 'fuel_lh', t_s, frame, round(fuel_lh, 3) FROM v_obd_frame_values
+    WHERE trip_id = ? AND fuel_lh IS NOT NULL AND NOT has_rate
+), moving AS (
+    SELECT pid FROM pts GROUP BY pid HAVING min(value) < max(value) AND (pid <> 'boost_kpa' OR max(value) > 5)
+)
+SELECT pts.pid, p.name, p.unit, pts.t_s, pts.value FROM pts LEFT JOIN obd_pids p ON p.pid = pts.pid
+WHERE pts.pid IN (SELECT pid FROM moving) ORDER BY pts.pid, pts.t_s, pts.frame
+"""
 
 TRIP = (
     "SELECT s.*, strftime(t.started_local, '%Y-%m-%d %H:%M') AS local, "
@@ -33,14 +63,7 @@ def obd_trip(con: duckdb.DuckDBPyConnection, trip_id: str) -> m.ObdTripDetail:
     found = rows(con, TRIP + "WHERE s.trip_id = ?", [trip_id])
     if not found:
         raise HTTPException(404, f"No trip {trip_id}")
-    marks = ", ".join("?" for _ in CHART_PIDS)
-    points = rows(
-        con,
-        "SELECT r.pid, p.name, p.unit, r.t_s, r.value FROM obd_readings r "
-        "LEFT JOIN obd_pids p ON p.pid = r.pid "
-        f"WHERE r.trip_id = ? AND r.pid IN ({marks}) ORDER BY r.pid, r.t_s, r.frame",
-        [trip_id, *CHART_PIDS],
-    )
+    points = rows(con, SERIES_SQL, [trip_id] * 4)
     series: dict[str, dict] = {}
     for p in points:
         entry = series.setdefault(
@@ -63,11 +86,43 @@ def obd_trip(con: duckdb.DuckDBPyConnection, trip_id: str) -> m.ObdTripDetail:
         "GROUP BY r.pid ORDER BY r.pid",
         [trip_id],
     )
+    one = "WHERE trip_id = ? "
     return m.ObdTripDetail(
         trip=found[0],
         series=[series[pid] for pid in CHART_PIDS if pid in series],
         gears=gears,
         pids=pids,
+        more=rows(
+            con, "SELECT * EXCLUDE (trip_id) FROM v_obd_trip_more " + one, [trip_id]
+        )[0],
+        bands=rows(
+            con,
+            "SELECT band, seconds, km, litres, has_fuel FROM v_obd_speed_bands "
+            + one
+            + "ORDER BY band",
+            [trip_id],
+        ),
+        engine_map=rows(
+            con,
+            "SELECT rpm_from, load_from, seconds FROM v_obd_engine_map "
+            + one
+            + "ORDER BY rpm_from, load_from",
+            [trip_id],
+        ),
+        pedal=rows(
+            con,
+            "SELECT pedal_from, seconds FROM v_obd_pedal "
+            + one
+            + "ORDER BY pedal_from",
+            [trip_id],
+        ),
+        gear_estimate=rows(
+            con,
+            "SELECT k, kmh_per_1000rpm, seconds, clear FROM v_obd_gear_estimate "
+            + one
+            + "ORDER BY k",
+            [trip_id],
+        ),
     )
 
 

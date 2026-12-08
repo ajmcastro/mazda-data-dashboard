@@ -92,7 +92,8 @@ export interface paths {
         /**
          * Garage
          * @description One car's headline figures for the "All cars" page, built from the overview, the oil countdown and
-         *     the car's own warnings. The distance is for the 30 days up to the newest day with data.
+         *     the car's own warnings. The distance is for the 30 days up to the newest day with data. The trip logs'
+         *     figures (M75) come apart, and are the whole card of a car known only from its logs.
          */
         get: operations["garage_api_garage_get"];
         put?: never;
@@ -1731,6 +1732,8 @@ export interface components {
             light_switch?: number | null;
             /** Invalid Signals */
             invalid_signals: number;
+            /** Parts Sent */
+            parts_sent?: string | null;
         };
         /** DrivingBand */
         DrivingBand: {
@@ -2206,6 +2209,17 @@ export interface components {
              * @default []
              */
             car_warnings_on: string[];
+            /**
+             * Trips
+             * @default 0
+             */
+            trips: number;
+            /** Trips Km */
+            trips_km?: number | null;
+            /** Trips Litres */
+            trips_litres?: number | null;
+            /** Last Trip Local */
+            last_trip_local?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2379,6 +2393,11 @@ export interface components {
             first_day?: string | null;
             /** Last Day */
             last_day?: string | null;
+            /**
+             * Trip Logs
+             * @default false
+             */
+            trip_logs: boolean;
         };
         /**
          * ModelUnit
@@ -2492,10 +2511,53 @@ export interface components {
             /** Tire Min Kpa */
             tire_min_kpa?: number | null;
         };
+        /** ObdBand */
+        ObdBand: {
+            /** Band */
+            band: number;
+            /** Seconds */
+            seconds: number;
+            /** Km */
+            km: number;
+            /** Litres */
+            litres?: number | null;
+            /** Has Fuel */
+            has_fuel: boolean;
+        };
         /** ObdGear */
         ObdGear: {
             /** Gear */
             gear: number;
+            /** Seconds */
+            seconds: number;
+        };
+        /**
+         * ObdGearGroup
+         * @description A gear estimated from the ratio of speed to engine speed (a car that does not report its gear, M78).
+         */
+        ObdGearGroup: {
+            /** K */
+            k: number;
+            /** Kmh Per 1000Rpm */
+            kmh_per_1000rpm: number;
+            /** Seconds */
+            seconds: number;
+            /** Clear */
+            clear: boolean;
+        };
+        /** ObdMapCell */
+        ObdMapCell: {
+            /** Rpm From */
+            rpm_from: number;
+            /** Load From */
+            load_from: number;
+            /** Seconds */
+            seconds: number;
+        };
+        /** ObdPedalBin */
+        ObdPedalBin: {
+            /** Pedal From */
+            pedal_from: number;
             /** Seconds */
             seconds: number;
         };
@@ -2611,6 +2673,8 @@ export interface components {
             km_from?: string | null;
             /** Litres */
             litres?: number | null;
+            /** Fuel From */
+            fuel_from?: string | null;
             /** L Per 100Km */
             l_per_100km?: number | null;
             /** Idle S */
@@ -2667,6 +2731,57 @@ export interface components {
             gears: components["schemas"]["ObdGear"][];
             /** Pids */
             pids: components["schemas"]["ObdPidStats"][];
+            more: components["schemas"]["ObdTripMore"];
+            /** Bands */
+            bands: components["schemas"]["ObdBand"][];
+            /** Engine Map */
+            engine_map: components["schemas"]["ObdMapCell"][];
+            /** Pedal */
+            pedal: components["schemas"]["ObdPedalBin"][];
+            /** Gear Estimate */
+            gear_estimate: components["schemas"]["ObdGearGroup"][];
+        };
+        /**
+         * ObdTripMore
+         * @description One drive's further figures (M78, ``v_obd_trip_more``); each None when the car did not send what it needs.
+         */
+        ObdTripMore: {
+            /** Litres Standing */
+            litres_standing?: number | null;
+            /** Litres Moving */
+            litres_moving?: number | null;
+            /** Slowing S */
+            slowing_s?: number | null;
+            /** Fuel Cut S */
+            fuel_cut_s?: number | null;
+            /** Power Max Kw */
+            power_max_kw?: number | null;
+            /** Ah Positive */
+            ah_positive?: number | null;
+            /** Ah Negative */
+            ah_negative?: number | null;
+            /** Current Slowing A */
+            current_slowing_a?: number | null;
+            /** Current Speeding Up A */
+            current_speeding_up_a?: number | null;
+            /** Boost Max Kpa */
+            boost_max_kpa?: number | null;
+            /** Dpf Start */
+            dpf_start?: number | null;
+            /** Dpf End */
+            dpf_end?: number | null;
+            /** Dpf Regen */
+            dpf_regen?: boolean | null;
+            /** Dpf Dp Max */
+            dpf_dp_max?: number | null;
+            /** Intake Start C */
+            intake_start_c?: number | null;
+            /** Catalyst Max C */
+            catalyst_max_c?: number | null;
+            /** Since Clear Km */
+            since_clear_km?: number | null;
+            /** Since Clear Warmups */
+            since_clear_warmups?: number | null;
         };
         /** ObdTrips */
         ObdTrips: {

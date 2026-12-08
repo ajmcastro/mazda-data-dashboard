@@ -55,6 +55,8 @@ export interface ModelInfo {
   has_data: boolean
   first_day: string | null
   last_day: string | null
+  /** The pack holds trip logs (M74); with no first_day the car is known only from its logs (M75). */
+  trip_logs?: boolean
 }
 
 /** What the phone keeps of a car that is not loaded: its all-time monthly figures and its "All cars" card. */

@@ -3,7 +3,7 @@ import { useGarageOf } from '../api/hooks'
 import type { Garage as GarageCard, ModelBody } from '../api/types'
 import { CarProfileBox } from '../components/CarProfileBox'
 import { Panel } from '../components/ui'
-import { FUEL_CAUTION, alertsLabel, costBlock, faultsLabel, fuelBlock, oilLine, staleNote } from '../garage'
+import { FUEL_CAUTION, LOGS_ONLY_CARD, alertsLabel, tripsBlock, costBlock, faultsLabel, fuelBlock, oilLine, staleNote } from '../garage'
 import { oilWhen } from '../forecast'
 import { fmtAgo, fmtDate, fmtNum } from '../lib'
 import { distanceLabel, fmtDistance } from '../units'
@@ -29,6 +29,7 @@ function Card({ car, shown }: { car: Car; shown: boolean }) {
   const stale = g?.has_data ? staleNote(g.last_reading_at) : null
   const fuel = g?.has_data ? fuelBlock(g) : null
   const cost = g?.has_data ? costBlock(g) : null
+  const trips = g ? tripsBlock(g) : null
 
   return (
     <article className={`panel garage-card${shown ? ' shown' : ''}`} aria-label={car.name}>
@@ -38,6 +39,18 @@ function Card({ car, shown }: { car: Car; shown: boolean }) {
       </div>
       {query.isPending ? (
         <div className="skeleton" aria-busy="true" />
+      ) : g && !g.has_data && trips ? (
+        // a car known only from its trip logs (M75): its logs, apart, and nothing made up for the rest
+        <>
+          <CarProfileBox body={car.body} name={car.name} />
+          <div className="caveat garage-stale">{tr(LOGS_ONLY_CARD)}</div>
+          <div className="garage-figures">
+            <Figure label={tr('Trip logs')} value={trips.value} sub={trips.sub} />
+          </div>
+          <button type="button" onClick={() => switchTo(car.id, '/trips')}>
+            {tr('Show {car}', { car: car.name })}
+          </button>
+        </>
       ) : !g || !g.has_data ? (
         <div className="state">{query.isError ? (query.error as Error).message : tr('No data for this car yet.')}</div>
       ) : (
@@ -65,6 +78,7 @@ function Card({ car, shown }: { car: Car; shown: boolean }) {
             <Figure label={tr('Fuel level')} value={`${fmtNum(g.fuel_level_pct)} %`} sub={g.range_km != null ? tr('range ≈ {n} {unit}', { n: fmtDistance(g.range_km, 0, false), unit: distanceLabel() }) : undefined} />
             <Figure label={tr('Next oil change')} value={oilLine(g)} sub={oilWhen(g) ?? (g.oil_read_at ? tr('as reported {date}', { date: fmtDate(g.oil_read_at) }) : undefined)} />
             <Figure label={tr('Last reading')} value={fmtAgo(g.last_reading_at)} />
+            {trips && <Figure label={tr('Trip logs')} value={trips.value} sub={trips.sub} />}
           </div>
           <button type="button" onClick={open}>
             {shown ? tr('Open the overview') : tr('Show {car}', { car: car.name })}

@@ -2,8 +2,9 @@
 # Edit, then run `make model MODEL=cx60`; `make timezone MODEL=cx60` checks the zone against your data.
 
 # The time zone of the clock the car uses for "when were the tire pressures measured": its LOCAL time.
-# An IANA name such as Europe/Berlin or America/New_York. The demo data of this model uses Europe/Berlin.
-car_timezone: Europe/Berlin
+# An IANA name such as Europe/Lisbon or America/New_York. (The demo data of this model uses its own settings,
+# sample_data/cx60/settings.yaml, with Europe/Berlin.)
+car_timezone: Europe/Lisbon
 
 # A tire reading counts as stale when the car still showed a measurement older than this many hours.
 tire_stale_hours: 6
@@ -19,6 +20,7 @@ fuel_prices:
    - {from: 2026-09-01, per_l: 2.135}
    - {from: 2026-10-01, per_l: 2.159}
    - {from: 2026-11-01, per_l: 2.135}
+   - {from: 2026-11-28, per_l: 2.034}   
 
 # Optional: fill-ups (the "Fill-ups" panel on Status). The car reports the fuel level in % only, so litres
 # need the size of the fuel tank (see the owner's manual). Remove the # and set YOUR tank's size, then run

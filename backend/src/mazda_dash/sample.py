@@ -96,6 +96,14 @@ class Profile:
     # two short ones, inside the data's span): no random numbers
     obd_gear: bool = True
     obd_hybrid: bool = True
+    # M76: a car that sends no fuel rate (the MX-5): its trip logs carry the mass air flow and the commanded
+    # equivalence ratio instead (no random numbers)
+    obd_fuel_rate: bool = True
+    # M78: the kind of engine the trip logs describe (petrol, petrol-hybrid, diesel-hybrid): which further PIDs
+    # they carry; no random numbers
+    obd_engine: str = "petrol-hybrid"
+    # M76: a two-door car (the MX-5): its door reports carry no rear door
+    rear_doors: bool = True
     seed: int = 7
 
 
@@ -210,11 +218,64 @@ CX60 = Profile(
     fuel_prices=(
         (date(2026, 4, 10), 1.79),
     ),  # one price, written in the single-price form
-    obd_gear=False,  # a plug-in hybrid's logs carry other PIDs: no gear, no mild-hybrid battery
+    obd_gear=False,  # this synthetic car's logs carry other PIDs: no gear, no hybrid battery
     obd_hybrid=False,
+    obd_engine="diesel-hybrid",  # a diesel mild hybrid, as the owner's CX-60
     seed=11,
 )
-PROFILES = {p.id: p for p in (CX5, CX60)}
+# A third car (M76): a two-seat roadster driven over a summer. Two doors (no rear door in its door reports), a
+# smaller tank and a lighter consumption, one diagnostic visit, no oil countdown and no seatbelt signals, and trip
+# logs without a fuel rate (as the owner's real MX-5 sends: the litres come from the air flow).
+MX5 = Profile(
+    id="mx5",
+    platform="samplemx",
+    vin="SAMPLEVIN00000003",
+    start=datetime(2026, 5, 1),
+    end=datetime(2026, 9, 30),
+    ecus=("BCM", "PCM", "ADU", "DCM", "IC", "EPS", "DSC", "SRS"),
+    warning_codes=(
+        ("$1D3", 0.92),
+        ("$2A6", 0.28),
+        ("$3C1", 0.09),
+        ("$0B4", 0.04),
+        ("$4F2", 0.012),
+    ),
+    spike_codes=("$3C1", "$1D3"),
+    new_code="$6A1",
+    spike_day=datetime(2026, 9, 12).date(),
+    heavy_day=datetime(2026, 8, 15).date(),
+    alarms=(
+        (datetime(2026, 6, 7, 23, 5), 1, 0),
+        (datetime(2026, 8, 30, 3, 12), 5, 5),
+        (datetime(2026, 8, 30, 3, 12, 12), 1, 0),
+    ),
+    recurring_fault=("BCM", "B1D20:00"),
+    transient_fault=("DCM", "U3003:16"),
+    new_fault=("DSC", "C0051:54"),
+    visits=(
+        (
+            datetime(2026, 9, 30, 10, 0),
+            {"faults": True, "mv": 299.4, "g": 1.95, "lpk": 6.40},
+        ),
+    ),
+    timezone="Europe/Lisbon",
+    start_odo=30.0,
+    tank_l=45.0,
+    base_l100=6.3,
+    leak_wheel=3,
+    oil=False,
+    fuel_prices=(
+        (date(2026, 5, 1), 1.84),
+        (date(2026, 8, 1), 1.79),
+    ),
+    obd_gear=False,  # the real MX-5's logs carry no gear, no mild-hybrid battery and no fuel rate
+    obd_hybrid=False,
+    obd_fuel_rate=False,
+    obd_engine="petrol",
+    rear_doors=False,
+    seed=13,
+)
+PROFILES = {p.id: p for p in (CX5, CX60, MX5)}
 VIN = CX5.vin  # the CX-5 sample's VIN (tests)
 SAFE_VINS = tuple(p.vin for p in PROFILES.values())
 
@@ -505,6 +566,8 @@ def write_doors(out: Path, rng: random.Random, rows: list[dict], p: Profile) -> 
         "hazardsw",
         "lghtswstate",
     ]
+    if not p.rear_doors:  # a two-door car sends no rear door (M76)
+        signals = [s for s in signals if s not in ("drstatrr", "drstatrl")]
     header = ["vin", "fileid_datetime", "requesttype", "datacreationtime"]
     for s in signals:
         header += [f"{s}_value", f"{s}_validstatus"]
@@ -963,6 +1026,8 @@ def generate(out: Path, seed: int | None = None, profile: Profile = CX5) -> None
         profile.timezone,
         profile.obd_gear,
         profile.obd_hybrid,
+        profile.obd_fuel_rate,
+        profile.obd_engine,
     )
 
 

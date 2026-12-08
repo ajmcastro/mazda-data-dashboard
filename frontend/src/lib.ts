@@ -347,6 +347,24 @@ export function isPageHidden(path: string, hidden: readonly string[] | undefined
   return (hidden ?? []).some((id) => PAGE_PATHS[id] === path)
 }
 
+/** The pages a car known only from its trip logs has something on (M75); the phone's More and Data screens too. */
+export const LOGS_ONLY_PATHS = ['/trips', '/day', '/health', '/garage', '/import', '/more', '/data']
+
+/** A car whose database holds trip logs (M74) and no status report of Mazda's yet (M75). */
+export function isLogsOnly(m: { has_data: boolean; first_day?: string | null; trip_logs?: boolean } | undefined): boolean {
+  return !!m && m.has_data && !m.first_day && !!m.trip_logs
+}
+
+/** Is this page off for this car: hidden by its model.yaml, or one a car known only from its logs has nothing on? */
+export function isPageOff(path: string, hidden: readonly string[] | undefined, logsOnly: boolean): boolean {
+  return logsOnly ? !LOGS_ONLY_PATHS.includes(path) : isPageHidden(path, hidden)
+}
+
+/** Where a page that is off sends you: the overview, or Trips for a car known only from its logs. */
+export function homePath(logsOnly: boolean): string {
+  return logsOnly ? '/trips' : '/'
+}
+
 /** "Mazda CX-5" -> "CX-5": the brand is shown short next to the logo. */
 export function shortModelName(name: string): string {
   return name.replace(/^Mazda\s+/i, '').trim() || name
