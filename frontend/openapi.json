@@ -1144,6 +1144,54 @@
         }
       }
     },
+    "/api/map/fonts/{fontstack}/{glyphs}.pbf": {
+      "get": {
+        "summary": "Map Fonts",
+        "description": "The label fonts of a drive's map (M79): glyph files downloaded once by ``make map-fonts`` into\n``maps/fonts/<font>/<range>.pbf``, so the map never asks a server for them. A stack of several fonts\n(comma-separated) answers with the first one there. Not tied to a car model; on the Mac only.",
+        "operationId": "map_fonts_api_map_fonts__fontstack___glyphs__pbf_get",
+        "parameters": [
+          {
+            "name": "fontstack",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Fontstack"
+            }
+          },
+          {
+            "name": "glyphs",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Glyphs"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/x-protobuf": {}
+            }
+          },
+          "404": {
+            "description": "No label font for the map: run `make map-fonts`"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/trips/pattern": {
       "get": {
         "summary": "Trips Pattern",

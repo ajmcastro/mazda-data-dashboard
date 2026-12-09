@@ -528,7 +528,10 @@ FONT_NAME = re.compile(r"^[A-Za-z0-9 _-]{1,64}$")
 @app.get(
     "/api/map/fonts/{fontstack}/{glyphs}.pbf",
     response_class=FileResponse,
-    responses={200: {"content": {"application/x-protobuf": {}}}, 404: {"description": NO_FONT}},
+    responses={
+        200: {"content": {"application/x-protobuf": {}}},
+        404: {"description": NO_FONT},
+    },
 )
 def map_fonts(fontstack: str, glyphs: str):
     """The label fonts of a drive's map (M79): glyph files downloaded once by ``make map-fonts`` into

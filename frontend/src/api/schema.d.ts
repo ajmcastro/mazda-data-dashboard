@@ -369,6 +369,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/map/fonts/{fontstack}/{glyphs}.pbf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Map Fonts
+         * @description The label fonts of a drive's map (M79): glyph files downloaded once by ``make map-fonts`` into
+         *     ``maps/fonts/<font>/<range>.pbf``, so the map never asks a server for them. A stack of several fonts
+         *     (comma-separated) answers with the first one there. Not tied to a car model; on the Mac only.
+         */
+        get: operations["map_fonts_api_map_fonts__fontstack___glyphs__pbf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/pattern": {
         parameters: {
             query?: never;
@@ -4424,6 +4446,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    map_fonts_api_map_fonts__fontstack___glyphs__pbf_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fontstack: string;
+                glyphs: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-protobuf": unknown;
+                };
+            };
+            /** @description No label font for the map: run `make map-fonts` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
