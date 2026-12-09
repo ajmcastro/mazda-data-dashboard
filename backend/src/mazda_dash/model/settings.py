@@ -22,6 +22,7 @@ REFUEL_MIN_POINTS = 15.0
 # warning episodes (M63): a silence longer than this many minutes between two warnings starts a new episode
 EPISODE_MINUTES = 10
 EPISODE_KEY = "warning_episode_minutes"
+ROUTE_PRIVACY_M = 10  # M79: metres of each drive's start and end left off its map (the owner chose 10)
 # the yearly distance (M52): `mileage: {limit_km_per_year: 15000, start_date: 2026-03-03}` (a lease or
 # warranty year); optional, without it only the yearly pace is shown
 MILEAGE_KEY = "mileage"
@@ -305,6 +306,7 @@ def load_settings(con: duckdb.DuckDBPyConnection, path: Path | None) -> dict[str
         MILEAGE_KEY,
         EPISODE_KEY,
         PLATFORM_KEY,
+        "route_privacy_m",
     }
     unknown = set(data) - known
     if unknown:
@@ -378,6 +380,18 @@ def load_settings(con: duckdb.DuckDBPyConnection, path: Path | None) -> dict[str
         )
     values["warning_episode_minutes"] = (
         f"{int(minutes) if minutes is not None else EPISODE_MINUTES}"
+    )
+    # M79: the start and end of every drive's map left out, in metres (the Mac's map of a trip log)
+    privacy = _number(
+        path,
+        data,
+        "route_privacy_m",
+        0,
+        5000,
+        "the metres of each drive's start and end left off its map",
+    )
+    values["route_privacy_m"] = (
+        f"{privacy if privacy is not None else ROUTE_PRIVACY_M:g}"
     )
     con.execute("CREATE OR REPLACE TABLE ref_settings (key VARCHAR, value VARCHAR)")
     con.executemany("INSERT INTO ref_settings VALUES (?, ?)", list(values.items()))

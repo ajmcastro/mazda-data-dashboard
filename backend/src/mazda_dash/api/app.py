@@ -6,17 +6,20 @@ description lookups) deliberately ignore them."""
 
 import datetime as dt
 import os
+import re
 from datetime import timedelta
 from pathlib import Path
 from typing import Literal
 
 import duckdb
 from fastapi import Body, Depends, FastAPI, HTTPException, Query, Response
+from fastapi.responses import FileResponse
 
 from ..forecast import FORECAST_SQL as PACE_SQL
 from ..importer import ImportBusy, ImportRefused, import_upload, past_imports
 from ..model.settings import add_service_entry, load_service_log
 from ..models import Model
+from ..route import MAX_ACCURACY_M, find_log, read_fixes, without_ends
 from ..tires import FORECAST_SQL, MIN_READINGS, MIN_SPAN_DAYS, WINDOW_DAYS
 from . import models as m
 from .changes import change_points
@@ -449,6 +452,97 @@ def obd_trips_route(con: duckdb.DuckDBPyConnection = Con):
 def obd_trip_route(trip_id: str, con: duckdb.DuckDBPyConnection = Con):
     """One logged drive (M74): its figures, the readings drawn as charts, time in each gear, every PID."""
     return obd_trip(con, trip_id)
+
+
+NO_ROUTE = "No trip log file with positions for this drive in the car's data folder"
+NO_MAP = "No offline map file: put a .pmtiles file in maps/ (see `make map-download`)"
+
+
+@app.get("/api/obd/route", response_model=m.ObdRoute)
+def obd_route(
+    trip_id: str, model: Model = Selected, con: duckdb.DuckDBPyConnection = Con
+):
+    """The route of one logged drive for its map (M79), **on the Mac only**: the phone's GPS rows read from the
+    drive's own ``.dlg`` in the model's data folder now, never stored. The first and last ``route_privacy_m``
+    metres are left out, and fixes less accurate than 50 m. 404 when the file is not there or has no position."""
+    found = one(con, "SELECT source_file FROM obd_trips WHERE trip_id = ?", [trip_id])
+    if not found:
+        raise HTTPException(404, f"No trip {trip_id}")
+    path = find_log(model.data_dir, trip_id, found["source_file"])
+    fixes = read_fixes(path) if path else []
+    if not fixes:
+        raise HTTPException(404, NO_ROUTE)
+    setting = one(con, "SELECT value FROM ref_settings WHERE key = 'route_privacy_m'")
+    privacy = float(setting["value"]) if setting else 10.0
+    kept, total = without_ends(fixes, privacy)
+    return m.ObdRoute(
+        trip_id=trip_id,
+        privacy_m=privacy,
+        route_m=round(total),
+        max_accuracy_m=MAX_ACCURACY_M,
+        points=[
+            m.ObdRoutePoint(
+                t_s=f.t_s,
+                lat=round(f.lat, 6),
+                lon=round(f.lon, 6),
+                accuracy_m=None if f.accuracy_m is None else round(f.accuracy_m, 1),
+            )
+            for f in kept
+        ],
+    )
+
+
+def map_file() -> Path | None:
+    """The offline map (M79): the first ``.pmtiles`` in ``maps/`` of the repository, by name."""
+    folder = registry().root / "maps"
+    found = sorted(folder.glob("*.pmtiles")) if folder.is_dir() else []
+    return found[0] if found else None
+
+
+@app.get(
+    "/api/map/tiles",
+    response_class=FileResponse,
+    responses={
+        200: {"content": {"application/octet-stream": {}}},
+        404: {"description": NO_MAP},
+    },
+)
+def map_tiles():
+    """The offline map file (PMTiles) the map of a drive is drawn on, read in parts with HTTP range requests.
+    Not tied to a car model; on the Mac only."""
+    path = map_file()
+    if path is None:
+        raise HTTPException(404, NO_MAP)
+    return FileResponse(
+        path,
+        media_type="application/octet-stream",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+NO_FONT = "No label font for the map: run `make map-fonts`"
+GLYPHS = re.compile(r"^\d{1,5}-\d{1,5}$")
+FONT_NAME = re.compile(r"^[A-Za-z0-9 _-]{1,64}$")
+
+
+@app.get(
+    "/api/map/fonts/{fontstack}/{glyphs}.pbf",
+    response_class=FileResponse,
+    responses={200: {"content": {"application/x-protobuf": {}}}, 404: {"description": NO_FONT}},
+)
+def map_fonts(fontstack: str, glyphs: str):
+    """The label fonts of a drive's map (M79): glyph files downloaded once by ``make map-fonts`` into
+    ``maps/fonts/<font>/<range>.pbf``, so the map never asks a server for them. A stack of several fonts
+    (comma-separated) answers with the first one there. Not tied to a car model; on the Mac only."""
+    folder = registry().root / "maps" / "fonts"
+    if not GLYPHS.match(glyphs):
+        raise HTTPException(404, NO_FONT)
+    for font in (f.strip() for f in fontstack.split(",")):
+        if FONT_NAME.match(font):
+            path = folder / font / f"{glyphs}.pbf"
+            if path.is_file():
+                return FileResponse(path, media_type="application/x-protobuf")
+    raise HTTPException(404, NO_FONT)
 
 
 @app.get("/api/trips/pattern", response_model=m.DrivingPattern)

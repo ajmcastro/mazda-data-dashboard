@@ -131,4 +131,13 @@ export const OBD: Record<string, string> = {
   'steady driving': 'condução estável',
   '{rpm} rpm, load {load} %: {pct} % of the time': '{rpm} rpm, carga {load} %: {pct} % do tempo',
   'Columns: engine speed in steps of 500 rpm. Rows: engine load in steps of 10 %. Darker: more of the time.': 'Colunas: rotação do motor em passos de 500 rpm. Linhas: carga do motor em passos de 10 %. Mais escuro: mais tempo.',
+  'Map': 'Mapa',
+  'Colour the route by': 'Colorir o percurso por',
+  '● start · ○ end · small dots: the engine stopped while standing': '● início · ○ fim · pontos pequenos: o motor parou com o carro parado',
+  'The route of the drive on a map': 'O percurso da viagem num mapa',
+  'the first and last {m} m of the drive are not drawn': 'os primeiros e os últimos {m} m da viagem não são desenhados',
+  'the whole drive is drawn': 'a viagem é desenhada por inteiro',
+  'Positions from the phone, read from the trip log now and never stored; {ends}; positions less accurate than {acc} m are left out.': 'Posições do telemóvel, lidas agora do registo de viagem e nunca guardadas; {ends}; as posições com uma incerteza acima de {acc} m ficam de fora.',
+  'No offline map file yet, so the route is drawn without streets. To add one, run make map-download (or put any .pmtiles map in the maps folder) and reload.': 'Ainda não há um ficheiro de mapa offline, por isso o percurso é desenhado sem ruas. Para o acrescentar, corra make map-download (ou ponha um mapa .pmtiles na pasta maps) e recarregue.',
+  'No map for this drive: its trip log file is no longer in the car\'s data folder, or the phone recorded no position.': 'Não há mapa para esta viagem: o ficheiro do registo de viagem já não está na pasta de dados do carro, ou o telemóvel não registou posições.',
 }

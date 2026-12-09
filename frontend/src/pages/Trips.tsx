@@ -1,9 +1,10 @@
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { t, tr } from '../i18n'
 import { useObdTrip, useObdTrips } from '../api/hooks'
 import type { ObdMapCell, ObdPidStats, ObdSeries, ObdTrip } from '../api/types'
+import { RouteMapBox } from '../components/RouteMapBox'
 import { ChartTip, DataTable, Panel, QueryState, type Column } from '../components/ui'
 import { ANIMATE, fmtNum, isLogsOnly } from '../lib'
 import { useCurrentModel } from '../model'
@@ -96,6 +97,7 @@ function TripDetail({ trip }: { trip: ObdTrip }) {
   const query = useObdTrip(trip.trip_id)
   const dayHref = useDayHref()
   const [group, setGroup] = useState<ChartGroup>('drive')
+  const [hoverT, setHoverT] = useState<number | null>(null) // the moment the map and the charts point at (M79)
   const pidColumns: Column<ObdPidStats>[] = [
     { key: 'pid', header: tr('PID'), sort: (p) => p.pid, render: (p) => <span className="mono">{p.pid}</span> },
     { key: 'name', header: tr('Name'), sort: (p) => p.name ?? '', render: (p) => p.name ?? '—' },
@@ -128,6 +130,7 @@ function TripDetail({ trip }: { trip: ObdTrip }) {
                 <Figures list={more} />
               </Panel>
             )}
+            <RouteMapBox tripId={trip.trip_id} series={d.series} hoverT={hoverT} onHover={setHoverT} />
             {shown && (
               <>
                 <div className="theme-toggle trip-groups mt" role="group" aria-label={tr('Which charts')}>
@@ -137,7 +140,7 @@ function TripDetail({ trip }: { trip: ObdTrip }) {
                 </div>
                 <div className="trip-charts mt">
                   {shown.series.map((s) => (
-                    <SeriesChart key={s.pid} series={s} minutes={trip.duration_s / 60} />
+                    <SeriesChart key={s.pid} series={s} minutes={trip.duration_s / 60} hoverT={hoverT} onHover={setHoverT} />
                   ))}
                 </div>
               </>
@@ -221,17 +224,26 @@ function EngineMap({ cells }: { cells: ObdMapCell[] }) {
   )
 }
 
-function SeriesChart({ series, minutes }: { series: ObdSeries; minutes: number }) {
+function SeriesChart({ series, minutes, hoverT, onHover }: { series: ObdSeries; minutes: number; hoverT: number | null; onHover: (t: number | null) => void }) {
   const unit = seriesUnit(series)
   const data = chartPoints(series)
   return (
     <Panel title={seriesLabel(series)} hint={unit}>
       <ResponsiveContainer width="100%" height={160}>
-        <LineChart data={data} margin={{ top: 6, right: 18, bottom: 0, left: 0 }}>
+        <LineChart
+          data={data}
+          margin={{ top: 6, right: 18, bottom: 0, left: 0 }}
+          onMouseMove={(state) => {
+            const label = state?.activeLabel
+            if (label !== undefined && label !== null) onHover(Number(label) * 60)
+          }}
+          onMouseLeave={() => onHover(null)}
+        >
           <CartesianGrid vertical={false} />
           <XAxis dataKey="minute" type="number" domain={[0, Math.ceil(minutes)]} tickFormatter={(v: number) => tr('{n} min', { n: Math.round(v) })} minTickGap={30} {...axis} />
           <YAxis dataKey="value" type="number" domain={['auto', 'auto']} width={48} tickFormatter={(v: number) => fmtNum(v, seriesDigits(series))} {...axis} />
           <Tooltip content={<ChartTip fmtLabel={(v) => tr('{n} min', { n: fmtNum(Number(v), 1) })} />} />
+          {hoverT !== null && <ReferenceLine x={Math.round((hoverT / 60) * 100) / 100} stroke="var(--muted)" strokeDasharray="3 3" />}
           <Line type="linear" dataKey="value" name={seriesLabel(series)} stroke="var(--teal)" strokeWidth={1.5} dot={false} isAnimationActive={ANIMATE} />
         </LineChart>
       </ResponsiveContainer>

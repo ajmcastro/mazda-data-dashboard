@@ -301,6 +301,18 @@ export const useObdTrip = (tripId: string | null | undefined) => {
   })
 }
 
+/** A logged drive's route for its map (M79; the Mac only: the phone has no such route). No retry: a drive whose
+ * trip log is gone or has no positions answers 404, which the page shows as a note. */
+export const useObdRoute = (tripId: string | null | undefined) => {
+  const { model } = useRangeQuery()
+  return useQuery({
+    queryKey: ['obd-route', model, tripId ?? null],
+    queryFn: () => unwrap(client.GET('/api/obd/route', { params: { query: { model, trip_id: tripId ?? '' } } })),
+    enabled: !!tripId,
+    retry: false,
+  })
+}
+
 /** The supply voltage of the freeze frames over time, by engine state (M68; a state). */
 export const useFrameVoltage = () => {
   const { model } = useRangeQuery()

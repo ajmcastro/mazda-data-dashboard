@@ -568,6 +568,15 @@ fieldset.presets:disabled .preset { opacity: 0.5; cursor: default; }
 .gear-bar.wide { grid-template-columns: 150px 1fr 52px; }
 .gear-note { grid-column: 2 / -1; font-size: 12px; margin-top: -4px; }
 .trip-groups { display: inline-flex; flex-wrap: wrap; }
+.route-map { width: 100%; height: 420px; border-radius: var(--radius); overflow: hidden; background: var(--panel-2); }
+.route-colour { display: block; margin-bottom: 10px; }
+.route-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; align-items: center; }
+.route-band { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); }
+.route-band::before { content: ''; width: 18px; height: 4px; border-radius: 2px; background: var(--steel); }
+.route-band.b1::before { background: color-mix(in srgb, var(--steel), var(--teal)); }
+.route-band.b2::before { background: var(--teal); }
+.route-band.b3::before { background: color-mix(in srgb, var(--teal), var(--text)); }
+.route-band.b4::before { background: var(--text); }
 .trip-groups button { white-space: nowrap; }
 .engine-map svg { width: 100%; max-width: 760px; height: auto; display: block; }
 .engine-map .map-axis { font-family: var(--mono); font-size: 9px; fill: var(--muted); }
@@ -575,6 +584,7 @@ fieldset.presets:disabled .preset { opacity: 0.5; cursor: default; }
 @media (max-width: 640px) {
   .trip-charts { grid-template-columns: 1fr; }
   .gear-bar.wide { grid-template-columns: 104px 1fr 48px; }
+  .route-map { height: 300px; }
 }
 .day-list { list-style: none; margin: 0; padding: 0; }
 .day-entry { display: grid; grid-template-columns: 52px 92px 1fr; gap: 10px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }

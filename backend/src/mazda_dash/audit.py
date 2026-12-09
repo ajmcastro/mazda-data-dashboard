@@ -137,7 +137,9 @@ def audit(data_dir: Path, repo: Path, extra: list[str] | None = None) -> Report:
         # owner's bought 3D models (M73) are theirs, never published (models3d/ and any 3D model file)
         if (
             re.search(r"\.(duckdb|wal|cx5pack)$|(^|/)\.env$", rel)
-            or rel.startswith(("data/", "models3d/"))
+            or rel.startswith(("data/", "models3d/", "maps/"))
+            # an offline map file (M79) is the owner's download, never published (and large)
+            or rel.lower().endswith(".pmtiles")
             # a trip log (M74) holds a VIN and the route of a drive: only the synthetic ones are published
             or (rel.lower().endswith(".dlg") and not rel.startswith("sample_data/"))
             or re.search(

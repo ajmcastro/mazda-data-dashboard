@@ -326,6 +326,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/obd/route": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Obd Route
+         * @description The route of one logged drive for its map (M79), **on the Mac only**: the phone's GPS rows read from the
+         *     drive's own ``.dlg`` in the model's data folder now, never stored. The first and last ``route_privacy_m``
+         *     metres are left out, and fixes less accurate than 50 m. 404 when the file is not there or has no position.
+         */
+        get: operations["obd_route_api_obd_route_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/map/tiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Map Tiles
+         * @description The offline map file (PMTiles) the map of a drive is drawn on, read in parts with HTTP range requests.
+         *     Not tied to a car model; on the Mac only.
+         */
+        get: operations["map_tiles_api_map_tiles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/pattern": {
         parameters: {
             query?: never;
@@ -2601,6 +2644,34 @@ export interface components {
             /** Value */
             value: number;
         };
+        /**
+         * ObdRoute
+         * @description A drive's route for its map (M79, the Mac only): GPS fixes read from its trip log now, never stored, with
+         *     the first and last ``privacy_m`` metres left out.
+         */
+        ObdRoute: {
+            /** Trip Id */
+            trip_id: string;
+            /** Privacy M */
+            privacy_m: number;
+            /** Route M */
+            route_m: number;
+            /** Max Accuracy M */
+            max_accuracy_m: number;
+            /** Points */
+            points: components["schemas"]["ObdRoutePoint"][];
+        };
+        /** ObdRoutePoint */
+        ObdRoutePoint: {
+            /** T S */
+            t_s: number;
+            /** Lat */
+            lat: number;
+            /** Lon */
+            lon: number;
+            /** Accuracy M */
+            accuracy_m?: number | null;
+        };
         /** ObdSeries */
         ObdSeries: {
             /** Pid */
@@ -4293,6 +4364,66 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    obd_route_api_obd_route_get: {
+        parameters: {
+            query: {
+                trip_id: string;
+                /** @description Model id from /api/models; the default model when omitted */
+                model?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObdRoute"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    map_tiles_api_map_tiles_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description No offline map file: put a .pmtiles file in maps/ (see `make map-download`) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

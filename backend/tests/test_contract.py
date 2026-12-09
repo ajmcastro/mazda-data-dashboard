@@ -48,6 +48,8 @@ def test_every_api_route_has_a_successful_golden_case(golden):
             continue  # the sample cars have no 3D model: its golden is the 404 (test_car_mesh.py tests a file)
         if route.path in ("/api/import", "/api/imports"):
             continue  # loading Mazda's files is the Mac's job (M53): tested in test_import.py
+        if route.path in ("/api/obd/route", "/api/map/tiles", "/api/map/fonts/{fontstack}/{glyphs}.pbf"):
+            continue  # a drive's map is the Mac's only (M79): positions never reach a golden; test_route.py
         if route.path == "/api/service-log" and "POST" in route.methods:
             continue  # edits a file of the project: the Mac only, tested in test_service_log.py
         pattern = re.compile(

@@ -11,7 +11,11 @@ from mazda_dash.models import load_registry
 from mazda_dash.sample import generate
 
 # routes that are about the server, not about one model
-NOT_PER_MODEL = {"/api/models"}
+NOT_PER_MODEL = {
+    "/api/models",
+    "/api/map/tiles",
+    "/api/map/fonts/{fontstack}/{glyphs}.pbf",
+}  # the offline map (M79) is one file for every car
 # GET routes that need nothing but the model, and differ between the two test models
 SAMPLES = [
     "/api/span", "/api/overview", "/api/odometer/daily", "/api/trips/segments",

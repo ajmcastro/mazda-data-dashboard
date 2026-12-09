@@ -44,6 +44,8 @@ jobs:
           test -f mobile/dist/demo-mx5.cx5pack
           test -z "$(find mobile/dist -name '*.cx5pack' ! -name 'demo-*.cx5pack')"
           test -z "$(find mobile/dist -iname '*.glb' -o -iname '*.gltf' -o -iname '*.fbx' -o -iname '*.obj' -o -iname '*.blend')"
+          test -z "$(find mobile/dist -iname '*.pmtiles')"
+          ! grep -rlq maplibre mobile/dist/assets  # a drive's map is the Mac's only (M79)
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

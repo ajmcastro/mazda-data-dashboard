@@ -1068,6 +1068,82 @@
         }
       }
     },
+    "/api/obd/route": {
+      "get": {
+        "summary": "Obd Route",
+        "description": "The route of one logged drive for its map (M79), **on the Mac only**: the phone's GPS rows read from the\ndrive's own ``.dlg`` in the model's data folder now, never stored. The first and last ``route_privacy_m``\nmetres are left out, and fixes less accurate than 50 m. 404 when the file is not there or has no position.",
+        "operationId": "obd_route_api_obd_route_get",
+        "parameters": [
+          {
+            "name": "trip_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Trip Id"
+            }
+          },
+          {
+            "name": "model",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Model id from /api/models; the default model when omitted",
+              "title": "Model"
+            },
+            "description": "Model id from /api/models; the default model when omitted"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObdRoute"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/map/tiles": {
+      "get": {
+        "summary": "Map Tiles",
+        "description": "The offline map file (PMTiles) the map of a drive is drawn on, read in parts with HTTP range requests.\nNot tied to a car model; on the Mac only.",
+        "operationId": "map_tiles_api_map_tiles_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/octet-stream": {}
+            }
+          },
+          "404": {
+            "description": "No offline map file: put a .pmtiles file in maps/ (see `make map-download`)"
+          }
+        }
+      }
+    },
     "/api/trips/pattern": {
       "get": {
         "summary": "Trips Pattern",
@@ -9059,6 +9135,77 @@
           "value"
         ],
         "title": "ObdPoint"
+      },
+      "ObdRoute": {
+        "properties": {
+          "trip_id": {
+            "type": "string",
+            "title": "Trip Id"
+          },
+          "privacy_m": {
+            "type": "number",
+            "title": "Privacy M"
+          },
+          "route_m": {
+            "type": "number",
+            "title": "Route M"
+          },
+          "max_accuracy_m": {
+            "type": "number",
+            "title": "Max Accuracy M"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ObdRoutePoint"
+            },
+            "type": "array",
+            "title": "Points"
+          }
+        },
+        "type": "object",
+        "required": [
+          "trip_id",
+          "privacy_m",
+          "route_m",
+          "max_accuracy_m",
+          "points"
+        ],
+        "title": "ObdRoute",
+        "description": "A drive's route for its map (M79, the Mac only): GPS fixes read from its trip log now, never stored, with\nthe first and last ``privacy_m`` metres left out."
+      },
+      "ObdRoutePoint": {
+        "properties": {
+          "t_s": {
+            "type": "number",
+            "title": "T S"
+          },
+          "lat": {
+            "type": "number",
+            "title": "Lat"
+          },
+          "lon": {
+            "type": "number",
+            "title": "Lon"
+          },
+          "accuracy_m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy M"
+          }
+        },
+        "type": "object",
+        "required": [
+          "t_s",
+          "lat",
+          "lon"
+        ],
+        "title": "ObdRoutePoint"
       },
       "ObdSeries": {
         "properties": {

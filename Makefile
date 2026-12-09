@@ -1,4 +1,4 @@
-.PHONY: models migrate-models codes-export codes-import car-mesh car-mesh-inspect compat setup profile ingest model timezone unmapped screenshots alerts reset-db api web dev types test lint format clean sample-data demo-ingest demo audit mobile-pack mobile-demo-pack mobile-demo-pack-3d mobile-install mobile-dev mobile-build mobile-golden mobile-golden-real mobile-test mobile-typecheck
+.PHONY: map-download map-fonts models migrate-models codes-export codes-import car-mesh car-mesh-inspect compat setup profile ingest model timezone unmapped screenshots alerts reset-db api web dev types test lint format clean sample-data demo-ingest demo audit mobile-pack mobile-demo-pack mobile-demo-pack-3d mobile-install mobile-dev mobile-build mobile-golden mobile-golden-real mobile-test mobile-typecheck
 
 # ---- car models (PLAN.md M21-M28) ----
 # MODEL=cx60 acts on one model (ids are listed in config/models.yaml). Without it, ingest acts on every model and
@@ -111,6 +111,23 @@ demo: demo-ingest
 # Scan the repo and its git history for your VIN / location / other private values (see README)
 audit:
 	cd backend && uv run python -m mazda_dash.audit --data ../data --repo ..
+
+# The offline map a drive's map is drawn on (M79), downloaded ONCE into maps/ (gitignored): Portugal (the mainland,
+# Madeira and the Azores) cut out of the public Protomaps build of the OpenStreetMap data. Needs the pmtiles tool
+# (`brew install pmtiles`). MAP_BUILD picks the build's date (default: two days ago), MAP_REGION another GeoJSON
+# region, MAP_MAXZOOM fewer zoom levels for a smaller file. The dashboard itself never downloads anything.
+MAP_BUILD ?= $(shell date -u -v-2d +%Y%m%d 2>/dev/null || date -u -d '2 days ago' +%Y%m%d)
+MAP_REGION ?= scripts/portugal.geojson
+map-download:
+	@command -v pmtiles >/dev/null || { echo "needs the pmtiles tool: brew install pmtiles (https://github.com/protomaps/go-pmtiles)"; exit 1; }
+	mkdir -p maps
+	pmtiles extract https://build.protomaps.com/$(MAP_BUILD).pmtiles maps/portugal.pmtiles --region=$(MAP_REGION) $(if $(MAP_MAXZOOM),--maxzoom=$(MAP_MAXZOOM),)
+	$(MAKE) map-fonts
+	@echo "maps/portugal.pmtiles written; restart make dev and open a drive on the Trips page"
+
+# The label fonts of the drive's map (M79), downloaded ONCE into maps/fonts/ (a few MB; also run by map-download)
+map-fonts:
+	cd backend && uv run python ../scripts/download_map_fonts.py ../maps/fonts
 
 # ---- offline phone app (mobile/), see PLAN.md M12-M16 ----
 

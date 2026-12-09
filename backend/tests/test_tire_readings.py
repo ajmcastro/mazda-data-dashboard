@@ -163,6 +163,7 @@ def test_settings_are_validated(tmp_path):
         "refuel_min_points": "15",
         "tire_limit_kpa": "200",
         "warning_episode_minutes": "10",
+        "route_privacy_m": "10",
     }
 
 

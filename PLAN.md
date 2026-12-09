@@ -2,7 +2,7 @@
 
 Personal dashboard to analyse the data Mazda exported for my cars (a CX-5, and a CX-60 and an MX-5 set up the same way), with alerts for relevant events. The files in `data/` are described in [docs/data-dictionary.md](docs/data-dictionary.md); how to use the app is in [README.md](README.md); [CLAUDE.md](CLAUDE.md) is the tour of the code. The repo is meant to be open-sourced, so privacy and reproducibility were designed in from the start.
 
-**Status: M1–M78 are done except M28** (adapting to a real CX-60 export: on hold until there is one): the Mac dashboard (M1–M11), the offline iPhone app (M12–M16, live on GitHub Pages and tested on a real iPhone), four features built from the car's own signals (M17 next oil change, M18 the car's own warnings, M19 tire reading time, M20 warning-lamp flags), several car models (M21–M27), comparing cars and periods and the estimated fuel cost (M29–M34), more from the data already loaded (M35 when the car is used, M36 fault context, M37 who rides), the car in 3D (M38–M41 the status view on the Mac and the phone, M42–M44 each car's own shape traced from the owner's photos), eighteen milestones of "more value from the same data" (M45–M62: units, data health, fill-ups, the driving pattern, the day page, a service log, the tire leak and maintenance forecasts, import from the dashboard, a report for the workshop, six follow-ups of the 3D car, code description packs, and Portuguese as a second language), and nine milestones that learn from the data (**M63–M71**: warning episodes, unusual status reports, consumption change points, driving routines, fault comeback, battery voltage in the freeze frames, tire pressure by time of day (checked; no adjustment needed), fill-up matching, and a monthly forecast with ranges; "Learning from the data"). **M74** added trip logs from an OBD adapter ("Trip logs from an OBD adapter"); **M75–M77** a car known only from its logs (the CX-60's first logs), the MX-5 as a third model and the MX-5 in 3D ("Cars known from their trip logs, and the MX-5"). Other ideas are under "Ideas not built". This file keeps the design decisions and the plan each milestone was built from, with an "as built" note where the result differs; it is a design log, so some sections describe the plan in the future tense before the "as built" note that follows them.
+**Status: M1–M79 are done except M28** (adapting to a real CX-60 export: on hold until there is one): the Mac dashboard (M1–M11), the offline iPhone app (M12–M16, live on GitHub Pages and tested on a real iPhone), four features built from the car's own signals (M17 next oil change, M18 the car's own warnings, M19 tire reading time, M20 warning-lamp flags), several car models (M21–M27), comparing cars and periods and the estimated fuel cost (M29–M34), more from the data already loaded (M35 when the car is used, M36 fault context, M37 who rides), the car in 3D (M38–M41 the status view on the Mac and the phone, M42–M44 each car's own shape traced from the owner's photos), eighteen milestones of "more value from the same data" (M45–M62: units, data health, fill-ups, the driving pattern, the day page, a service log, the tire leak and maintenance forecasts, import from the dashboard, a report for the workshop, six follow-ups of the 3D car, code description packs, and Portuguese as a second language), and nine milestones that learn from the data (**M63–M71**: warning episodes, unusual status reports, consumption change points, driving routines, fault comeback, battery voltage in the freeze frames, tire pressure by time of day (checked; no adjustment needed), fill-up matching, and a monthly forecast with ranges; "Learning from the data"). **M74** added trip logs from an OBD adapter ("Trip logs from an OBD adapter"); **M75–M77** a car known only from its logs (the CX-60's first logs), the MX-5 as a third model and the MX-5 in 3D ("Cars known from their trip logs, and the MX-5"). Other ideas are under "Ideas not built". This file keeps the design decisions and the plan each milestone was built from, with an "as built" note where the result differs; it is a design log, so some sections describe the plan in the future tense before the "as built" note that follows them.
 
 > **Correction (8 Dec 2026, M78):** the owner's CX-60 is a **diesel mild hybrid** (e-Skyactiv D, 48 V battery), not a plug-in. Lines in this file written earlier that call it a plug-in hybrid or a PHEV are kept as written (this file is a design log); the app's cautions were reworded in M78.
 
@@ -124,6 +124,7 @@ The README has a one-line description of each: `setup`, `models`, `migrate-model
 | M76 | The MX-5 as a model ✅ | the MX-5 set up like the other two: its own logs on Trips, a synthetic sample for every other page and the demo, two doors, litres estimated from the air flow when a car sends no fuel rate |
 | M77 | The MX-5 in 3D ✅ | a two-door roadster with a boot lid, from the published dimensions |
 | M78 | More from the trip logs ✅ | per drive: consumption by speed, fuel cut while slowing down, an engine map, pedal use, power, the mild-hybrid battery's current, the CX-60's particulate filter and boost, the petrol cars' catalyst and fuel trims, the MX-5's gear estimated; fixes found on the way (a fixed adapter voltage, `MESH=1` and a car without a 3D model, the CX-60 called a plug-in). Details under "More from the trip logs" |
+| M79 | A map of each drive (the Mac only) ✅ | the route of a logged drive on a map, from the GPS in its trip log read on demand on the Mac (never into the database, a phone pack or git), coloured by speed or a charted value, drawn on an offline map file the owner downloads once, with the start and end hidden near home. Details under "A map of each drive" |
 
 M28 (a real CX-60 export) is on hold; it has no row because there is nothing to show yet.
 
@@ -1937,6 +1938,85 @@ The Trips page (M74) charts 7 of the ~90 PIDs the three cars' logs carry (speed,
 - **Sample logs:** `Profile.obd_engine` (`petrol-hybrid` CX-5, `diesel-hybrid` CX-60, `petrol` MX-5) adds the PIDs of each kind of engine from the drive and the clock; the MX-5 sample's engine speed follows a manual gearbox's ratios. Only the six `.dlg` files changed. The MX-5 sample drives steadily only near its top speed, so its gear estimate is one group and stays hidden (the owner's real drive shows five).
 - **Tests:** backend 9 in `test_obd_more.py` (656 in all), frontend 4 more in `obd.test.ts` (532), the phone's contract on the three cars.
 - **Checked in the browser** on the owner's CX-60 and MX-5 drives (figures, the Exhaust charts, speed bands, engine map, pedal, estimated gears). **Not checked by eye:** the phone app and Portuguese (tests pass).
+
+## A map of each drive (M79, built)
+
+### Goal
+On 9 Dec 2026 the owner asked whether the GPS in the trip logs could show each drive on a map, on the Mac only, and
+asked for it to be planned. Until now the GPS is never loaded (M74, confirmed by the owner on 7 Dec 2026: "the
+positions stay only in the owner's `.dlg` files, so a route feature could still read them later"). M79 is that
+feature, built so that the decision still holds for everything but the map itself.
+
+### What the files hold (looked at before planning, 9 Dec 2026; counts only, no coordinate was read)
+- Every one of the owner's five logs has the phone's GPS (`PidType` 10): `Latitude`, `Longitude`, `Altitude`,
+  `Bearing`, `GPS Speed`, `Horz Accuracy`, one fix every 1.8–4.6 s (378 to 2,084 fixes per drive), on the same
+  `Time` clock and `Frame` numbers as the car's PIDs, so a position can be matched to the speed, engine speed or
+  consumption read at the same moment.
+- The sample logs have no GPS row, and `make audit` fails on one (M74).
+
+### Decisions (proposed by Claude on 9 Dec 2026; confirmed by the owner the same day with the changes in "Points confirmed")
+1. **Read on demand, never stored.** The positions are read from the drive's `.dlg` file in `data/<id>/` when a
+   drive's map is opened (`obd_loader` gains a separate reader for kind 10 only; the loader that fills the
+   database keeps skipping it). **No table, view, data pack, golden or sample ever holds a position**, so the
+   rules and checks of M74 stay as they are. A drive whose file is no longer in `data/<id>/` has no map (said so on
+   the page).
+2. **The Mac only.** `GET /api/obd/route?trip_id=` exists only in the Python API (exempt in `test_contract.py`, like
+   the import): points as `{t_s, lat, lon, accuracy_m}` plus, at each point, the values the map can colour by. The
+   phone has no twin; the map component asks for the route and is not shown when the answer is 404, and it is kept
+   out of the phone's build (a stub through the `@frontend` alias), so the phone neither downloads nor precaches
+   the map library.
+3. **An offline map file, no outside request.** The base map is a vector map file in the PMTiles format the owner
+   downloads once for a region (Portugal about 200–400 MB; any bounding box), kept in `maps/` (git-ignored like
+   `models3d/`; `make audit` refuses a tracked `.pmtiles`). The API serves it with HTTP range requests
+   (`GET /api/map/tiles`, Starlette's file response supports ranges), and the page draws it with **MapLibre GL JS**
+   and the `pmtiles` reader, bundled from npm into a lazy chunk (as three.js is), with the map style, its fonts and
+   icons bundled too. **The app still makes no request to another host.** A README section says how to get the file
+   once (`make map-download REGION=...` using the `pmtiles` command line tool to cut a region out of the public
+   Protomaps build, or any `.pmtiles` the owner already has); without a file the route is drawn on a plain
+   background (option C) with a note on how to add one.
+4. **Not chosen:** online tiles (OpenStreetMap's servers): each tile request would tell the tile server which areas
+   were driven, it would break the app's promise of no outside request, and the servers' usage rules do not fit an
+   app. A line without any background as the only view: hard to read without streets (kept as the fallback).
+5. **What the map shows.** The route coloured by speed by default, or by any charted series of the drive (engine
+   speed, load, fuel rate, coolant, boost, the hybrid current), with a legend in the reader's units; the start and
+   end; where the engine stopped while standing (stop-start); and a marker that follows the pointer on the drive's
+   time charts (and the other way round: hovering the route marks the time on the charts). Points with a poor
+   accuracy (over 50 m) are left out of the line. Neutral tones only, no verdict: the map says where and how fast,
+   never a judgement of the driving.
+6. **A privacy zone.** The first and last part of every drive (default 300 m, `route_privacy_m` in the model's
+   `settings.yaml`, 0 to switch it off) is not drawn and not returned by the API, so a map shown or captured on screen
+   does not give away where the car lives or parks. The workshop report never includes a map.
+7. **No demo, no screenshot.** The demo cars have no positions (the sample data must not), so the demo shows the
+   plain note of decision 3; the README describes the map in words, with no picture of a real route.
+8. **Both languages, units, tests.** Wording in `frontend/src/obd.ts` (or a `route.ts`), Portuguese, units through
+   `units.ts`; tests with a `.dlg` made in the test with positions at a made-up place (in a temporary folder, never
+   committed), the privacy zone, the accuracy filter, the 404 without a file, the phone build without the map
+   library, and the audit refusing a tracked map file.
+
+### M79 — A map of each drive ✅ done
+- **Backend:** the kind-10 reader, `GET /api/obd/route` (Mac only), `GET /api/map/tiles` (range requests from
+  `maps/`), `route_privacy_m` in the settings, `make map-download`, the audit rule for map files.
+- **Frontend:** the lazy map component on the trip detail (MapLibre GL JS, PMTiles, the bundled style, fonts and
+  icons), colour by a series, the linked marker, the plain fallback; the stub for the phone build.
+- **Docs:** README ("A map of each drive", with getting the map file), data dictionary (the GPS rows of a `.dlg`
+  and why they are read only for the map), CLAUDE.md, PLAN as built.
+- **Done when:** the owner's five drives show their route on the Mac on the offline map, coloured by speed and linked
+  to the charts, with the start and end hidden; no position is in the database, a pack, the goldens, the demo or
+  git; the phone app and its build are unchanged apart from the stub; and no request leaves the Mac.
+
+### Points confirmed (9 Dec 2026)
+1. The offline map file of decision 3, not online tiles.
+2. **The privacy zone is 10 m**, not 300 m ("I'm not going to share the map with anyone"): the default of
+   `route_privacy_m` is 10.
+3. The first map file covers **all of Portugal**.
+
+**M79 as built (9 Dec 2026).**
+- **Backend:** `backend/src/mazda_dash/route.py` (outside `ingest/`, so it is plain that it loads nothing): `read_fixes` (one fix per `Frame` of the kind-10 rows, by the app's names `Latitude`, `Longitude`, `Horz Accuracy`; 0/0 and accuracy over 50 m left out; times on the readings' clock), `without_ends` (haversine along the route), `find_log` (the file named as when it was loaded, else any `.dlg` under `data/<id>/` with the same trip id). `GET /api/obd/route` (`ObdRoute`) and `GET /api/map/tiles` (Starlette's `FileResponse`, which answers range requests with 206) in `api/app.py`, both exempt from the goldens; the map route is not per model (`NOT_PER_MODEL`). `route_privacy_m` (0–5000, default 10) in `model/settings.py`.
+- **The map:** MapLibre GL JS 6, `pmtiles` 4 and `@protomaps/basemaps` 5 in `frontend/`, only in `map/RouteMap.tsx`, a lazy chunk of its own (about 1.1 MB, 313 kB gzipped, plus MapLibre's worker, which Vite bundles through `?worker&url` because MapLibre's default worker URL does not resolve once bundled). **Changed from the plan:** place names need glyph (font) files that are not on npm. At first the map was drawn without names; the same day the owner asked for them and chose a **one-time download** over a runtime exception to the no-outside-request rule: `make map-fonts` (`scripts/download_map_fonts.py`, also run by `make map-download`) fetches Noto Sans Regular, Medium and Italic for the first 8,192 code points (96 files, 6.2 MB) from Protomaps' published assets into `maps/fonts/`, served by `GET /api/map/fonts/{fontstack}/{glyphs}.pbf`; the map shows names in the app's language when the fonts answer, and none otherwise. The base map follows the dark or light theme. The route is cut into pieces coloured in five bands (steel → teal → the text colour); a gap of over a minute between fixes is not bridged.
+- **Phone:** the `mac-only-stubs` plugin in `mobile/vite.config.ts` replaces `components/RouteMapBox.tsx` with `mobile/src/stubs/RouteMapBox.tsx`; the three libraries are `devDependencies` of `mobile/` for the type check only; the built phone app holds no MapLibre (CI checks it, and no `.pmtiles`).
+- **Map file:** `make map-download` (`pmtiles extract` of the Protomaps build of two days before, `scripts/portugal.geojson` = three boxes: the mainland, Madeira, the Azores; `MAP_BUILD`, `MAP_REGION`, `MAP_MAXZOOM`); the dashboard serves the first `maps/*.pmtiles` by name. `maps/` and `*.pmtiles` git-ignored, and `make audit` refuses either.
+- **On the owner's data:** the MX-5's drive gives 2,039 fixes over 28.9 km (the trip log's speed gives 28.4 km). Checked in the browser on the plain background, then with the owner's map of Portugal (690 MB, made with `make map-download`) and the fonts: streets, coast and place names drawn, every request to the Mac itself.
+- **Tests:** backend 8 in `test_route.py` (positions never stored, the privacy zone from the settings and its default, inaccurate and empty fixes, a moved and a missing log, the distance, the map file in ranges, the audit), plus the settings and per-model tests; frontend 6 in `route.test.ts` (both languages); the phone's build without MapLibre.
 
 ## Open questions
 

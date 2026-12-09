@@ -169,7 +169,7 @@ With more than one car model loaded, the sidebar has a model selector (here the 
   settings (time zone, fuel cost, warning episodes, fill-ups, looking ahead, service log, fault map, your own 3D model, clues for
   unknown codes, sharing code descriptions)
 - [Trip logs from an OBD adapter](#trip-logs-from-an-obd-adapter-optional): what you need, recording a drive,
-  getting the file to the Mac, loading it, and what each drive shows
+  getting the file to the Mac, loading it, what each drive shows, and its map on the Mac
 - [Use it on your iPhone](#use-it-on-your-iphone-offline-with-your-data-on-the-phone)
 - [Alerts](#alerts) · [Commands](#commands) · [How it works](#how-it-works) · [Limitations](#limitations)
 - [Privacy](#privacy) · [Troubleshooting](#troubleshooting) · [Development](#development)
@@ -766,9 +766,10 @@ no Mazda download for at all can be followed with trip logs alone.
    (coolant, odometer, fuel level) about every 40 seconds. Logging everything the car answers is fine; the
    dashboard uses what is there.
 3. Start logging before you drive off and stop it when you park: one log is one drive.
-4. The app also records the phone's location (GPS) and motion sensors in the log if you let it. **The dashboard
-   never reads them**, so no position reaches the database, a phone pack or git; you can also deny the app the
-   location permission.
+4. The app also records the phone's location (GPS) and motion sensors in the log if you let it. The dashboard
+   never loads them into its database, a phone pack or git; on the Mac it reads the GPS only to draw a drive's
+   map when you open it (see [A map of each drive](#a-map-of-each-drive-the-mac-only)). Deny the app the location
+   permission if you want no map.
 
 The app's menus are the app maker's and may change, so they are not reproduced here.
 
@@ -827,6 +828,41 @@ For each drive, every figure only when your car sends what it needs:
   distance and consumption for it, shown next to the log's.
 
 A value that never changes during a drive is not shown (some adapters report a fixed voltage, for example).
+
+### A map of each drive (the Mac only)
+
+The OBDLink app also writes the phone's GPS into each log. On the Mac, the trip detail shows the **route on a map**,
+coloured by speed or by any of the drive's charted values (engine speed, load, fuel rate, coolant, boost, the hybrid
+battery's current; *Colour the route by*), with the start (●), the end (○) and the places where the engine stopped
+while standing (small dots). Moving the pointer along a chart marks that moment on the map, and moving it along the
+route marks the moment on every chart.
+
+- **The positions are read from the `.dlg` file when you open the map, and never stored**: the database, the phone
+  packs, the demo and git never hold one. Keep the logs in `data/<id>/` (a log that was moved or renamed inside that
+  folder is still found); without the file the drive has no map.
+- **The start and end are left out**: the first and last 10 m of every drive are neither drawn nor sent to the page.
+  Change the distance with `route_privacy_m` in the car's `settings.yaml` (0 draws the whole drive; run
+  `make model` after changing it). Positions the phone reported as less accurate than 50 m are left out too.
+- **The phone app has no map**: it never holds a position (the map is not even in its build).
+- **No outside request.** The streets come from an **offline map file** on your Mac, so the app never asks a map
+  server for tiles (which would tell it where you drove). Make it once, for Portugal (the mainland, Madeira and the
+  Azores), cut out of the public [Protomaps](https://protomaps.com) build of the
+  [OpenStreetMap](https://www.openstreetmap.org/copyright) data (© OpenStreetMap contributors):
+
+  ```bash
+  brew install pmtiles
+  ```
+
+  ```bash
+  make map-download
+  ```
+
+  It writes `maps/portugal.pmtiles` (about 700 MB) and the map's label fonts in `maps/fonts/` (about 6 MB, the same
+  `make map-fonts` alone), both git-ignored, both downloaded once. Restart `make dev`. `MAP_BUILD=<YYYYMMDD>`
+  picks another build date if the default (two days ago) is not available, `MAP_MAXZOOM=13` makes a smaller file with
+  less detail, and `MAP_REGION=<file.geojson>` another region; any `.pmtiles` file you put in `maps/` works too.
+  Without a map file the route is drawn on a plain background; without the fonts the map has no place or street
+  names. Names are shown in the app's language where the map has them (Portuguese or English), else the local name.
 
 ### Good to know
 
@@ -985,6 +1021,7 @@ Run them from the project folder. The first group is what you need to use the da
 | `make models`, `make migrate-models` | show the car models and where their files are; move a single-car install into the model folders |
 | `make compat` | per model: which signals the dashboard reads are missing from your data, and which of your signals nothing reads yet |
 | `make codes-export` / `make codes-import` | share the codes you described, or look at a file another owner shared (see [Sharing code descriptions](#sharing-code-descriptions)) |
+| `make map-download` | make the offline map file of Portugal, `maps/portugal.pmtiles`, and its label fonts, for the drives' maps (needs `pmtiles`; see [A map of each drive](#a-map-of-each-drive-the-mac-only)); `make map-fonts` gets the fonts alone |
 | `make car-mesh-inspect` / `make car-mesh` | look at your own 3D model of the car, then make `models3d/<id>/car.glb` from it (needs Blender; see [Use your own 3D model](#use-your-own-3d-model-optional)) |
 | `make mobile-pack` | export each model's database as `db/<model>.cx5pack` for the phone app (`MESH=1` adds your own 3D model: for your own phone only) |
 | `make mobile-demo-pack-3d` | the demo data with your own 3D model, `db/demo-<model>-3d.cx5pack`, for your own phone only |
@@ -1085,7 +1122,9 @@ data/<id>/*.csv, *.txt, *.dlg ──ingest──▶ DuckDB tables ──views + 
 ## Privacy
 
 Vehicle exports contain your VIN, and may contain GPS positions; an OBDLink trip log (`.dlg`) holds the VIN and
-the GPS track of the drive (the track is never loaded). `data/`, `db/` and `*.duckdb` are git-ignored, and nothing you load is sent anywhere: the dashboard talks only to the API on
+the GPS track of the drive (the track is never loaded into the database or a pack; the Mac reads it only to draw the
+drive's map, leaving out the first and last 10 m). The offline map file (`maps/`) is git-ignored, and `make audit`
+refuses one anywhere git would publish it. `data/`, `db/` and `*.duckdb` are git-ignored, and nothing you load is sent anywhere: the dashboard talks only to the API on
 your own machine. The fonts are bundled, so neither the dashboard nor the phone app makes any request
 to an outside host. Data packs (`*.cx5pack`, which hold the VIN) are
 git-ignored too.
@@ -1139,6 +1178,9 @@ data.
 - **A trip log is refused as "another car"**: its VIN is not the one in that model's data. Choose the right car in
   the model selector (Import page) or put the file in that car's folder.
 - **A drive has no litres**: the car sent neither a fuel rate nor an air flow in that log.
+- **A drive's map has no streets**: there is no offline map file yet; run `make map-download` and restart
+  `make dev`. **No place names**: the label fonts are missing; run `make map-fonts`. **A drive has no map at all**: its `.dlg` is no longer under the car's `data/<id>/`, or the phone
+  recorded no position (location permission off).
 - **A car shows only Trips, Day and Data health**: it has trip logs but no Mazda download yet; the other pages
   appear once one is loaded.
 - **Port 8000 or 5173 already in use**: stop the other program using it, then run `make dev`

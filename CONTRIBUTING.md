@@ -131,7 +131,11 @@ The code tour is in [CLAUDE.md](CLAUDE.md); the ones that matter most when chang
     `v_obd_*` views; a new chart needs its PID in `CHART_PIDS` in both `api/obd.py` and `mobile/src/engine/obd.ts`
     (the series SQL is the same text in both) and an entry with its group in `SERIES` in `frontend/src/obd.ts`. A
     figure appears only when the car sends its PIDs, a value that never changes during a drive is not shown, and the
-    words are "the trip log recorded", never a verdict on the engine or the driver.
+    words are "the trip log recorded", never a verdict on the engine or the driver. **A drive's map (M79) is the
+    Mac's only**: the positions are read from the `.dlg` when asked (`route.py`) and never stored, the route and the
+    map file have no phone twin (`mobile/vite.config.ts` swaps `components/RouteMapBox.tsx` for a stub, and CI fails
+    if MapLibre is in the phone's build), the map draws only from the offline file the owner made (no tile server),
+    and a test's positions are made up and written to a temporary folder only.
 
 ## Pull requests
 

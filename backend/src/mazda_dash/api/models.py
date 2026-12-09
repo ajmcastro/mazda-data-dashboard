@@ -1509,6 +1509,24 @@ class ObdGearGroup(BaseModel):
     clear: bool  # the groups hold most of the steady driving: shown only then
 
 
+class ObdRoutePoint(BaseModel):
+    t_s: float  # seconds from the start of the drive (the charts' clock)
+    lat: float
+    lon: float
+    accuracy_m: float | None = None  # the phone's horizontal accuracy
+
+
+class ObdRoute(BaseModel):
+    """A drive's route for its map (M79, the Mac only): GPS fixes read from its trip log now, never stored, with
+    the first and last ``privacy_m`` metres left out."""
+
+    trip_id: str
+    privacy_m: float
+    route_m: float  # the whole route's length, ends included
+    max_accuracy_m: float  # fixes less accurate than this are left out
+    points: list[ObdRoutePoint]
+
+
 class ObdTripDetail(BaseModel):
     trip: ObdTrip
     series: list[ObdSeries]  # the charted series the log has, in a fixed order

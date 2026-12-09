@@ -30,3 +30,7 @@ docs/mazda-pdfs/
 
 # Bought 3D car models (M73): kept on this Mac only, never committed or deployed
 models3d/
+
+# The offline map file a drive's map is drawn on (M79): the owner's download, large, never committed
+maps/
+*.pmtiles

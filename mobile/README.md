@@ -19,6 +19,8 @@ How it works (details and measurements in `../PLAN.md`):
 - **Trips**: the trip logs of an OBD adapter travel in the pack (the `obd_*` tables; GPS never, since it is never
   loaded on the Mac either), so the Trips page, its charts and figures work offline like the rest. A car whose pack
   holds trip logs and no Mazda data (a car known only from its logs) opens on Trips, with Trips as the first tab.
+  A drive's **map** is the Mac's only: the phone has no positions, and its build replaces the map panel with
+  `src/stubs/RouteMapBox.tsx` (the `mac-only-stubs` plugin in `vite.config.ts`), so MapLibre is not in it.
 - The panels that learn from the data (warning patterns, unusual reports, steps in consumption, routines, whether a
   fault comes back, the voltage in the freeze frames, the next 30 days as a range) are computed on the phone from the
   same pack, by the same SQL views or the same code as the Mac: a pack made before them shows them too.

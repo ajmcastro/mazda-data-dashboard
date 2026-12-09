@@ -35,8 +35,23 @@ function serviceWorker(): Plugin {
   }
 }
 
+const routeMapStub = fileURLToPath(new URL('./src/stubs/RouteMapBox.tsx', import.meta.url))
+
+/** The drive's map is the Mac's only (M79): the shared Trips page's map panel is replaced by a stub here, so the
+ * phone's build holds neither MapLibre nor the map style, and never asks for a route. */
+function stubs(): Plugin {
+  return {
+    name: 'mac-only-stubs',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (importer?.includes('/frontend/src/') && /(^|\/)components\/RouteMapBox(\.tsx)?$/.test(source)) return routeMapStub
+      return null
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), serviceWorker()],
+  plugins: [stubs(), react(), serviceWorker()],
   // './' keeps the built app working from any address (GitHub Pages sub-path, a local file server)
   base: './',
   resolve: {
