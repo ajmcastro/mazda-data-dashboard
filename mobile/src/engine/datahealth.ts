@@ -6,7 +6,7 @@
  */
 import type { Handler } from './context'
 import { pick } from './http'
-import { obdPids } from './obd'
+import { obdPids, obdUnlogged } from './obd'
 import { usedSignals } from './pack'
 import { DATA_GAP, DATA_KIND, INVALID_SIGNAL } from './shapes'
 
@@ -114,5 +114,6 @@ export const dataHealth: Handler = async ({ con, range }) => {
     gaps: gaps.map((r) => pick(r, DATA_GAP)),
     invalid: invalid.map((r) => pick(r, INVALID_SIGNAL)),
     obd_pids: await obdPids(con, rng),
+    obd_unlogged_km: await obdUnlogged(con, rng),
   }
 }

@@ -1,3 +1,4 @@
+import { SourceNote } from './components/SourceNote'
 import { useEffect, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useObdTrips, useOverview, useWritable } from './api/hooks'
@@ -108,6 +109,7 @@ export default function App() {
       </aside>
       <main className="main">
         {PERIOD_PAGES.includes(pathname) && !logsOnly && <DateRangeBar />}
+        <SourceNote />
         <ModelGate>
           {/* keyed by the model: everything a page remembers (a chosen fault, a flag) belongs to one model */}
           {/* remounted for another car and for other units, so no page keeps a figure of the old ones */}

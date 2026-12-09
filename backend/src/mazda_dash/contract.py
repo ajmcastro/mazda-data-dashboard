@@ -208,7 +208,8 @@ def record(client: TestClient) -> list[dict]:
         (10, -1),
     ):
         rec.get("/api/warnings/events", limit=limit, offset=offset)
-    rec.get("/api/warnings/events", code=codes[0], limit=5, offset=3, **mid)
+    if codes:  # a car fed by its trip logs (M80) has no warning code
+        rec.get("/api/warnings/events", code=codes[0], limit=5, offset=3, **mid)
 
     faults = rec.get("/api/dtcs/frequency")
     pairs = sorted({(f["ecu"], f["dtc_code"]) for f in faults})
@@ -269,7 +270,7 @@ def record(client: TestClient) -> list[dict]:
     names = [f["flag"] for f in rec.get("/api/status/warning-flags")["flags"]]
     for name in names:
         rec.get("/api/status/warning-flags/hints", flag=name)
-    for hours in (0.25, 0.5, 6, 48, 0, 49, -1, "x"):
+    for hours in (0.25, 0.5, 6, 48, 0, 49, -1, "x") if names else ():
         rec.get("/api/status/warning-flags/hints", flag=names[0], window_hours=hours)
     rec.get(
         "/api/status/warning-flags/hints", flag="vdt_2_warningpt_1_0"
@@ -287,9 +288,10 @@ def record(client: TestClient) -> list[dict]:
     for a in ids:
         for b in ids:
             rec.get("/api/diag/compare", a=a, b=b)
-    rec.get("/api/diag/compare", a=ids[0], b="nope")
-    rec.get("/api/diag/compare", a="nope", b=ids[0])
-    rec.get("/api/diag/compare", a=ids[0])
+    if ids:  # a car fed by its trip logs (M80) has no diagnostic report
+        rec.get("/api/diag/compare", a=ids[0], b="nope")
+        rec.get("/api/diag/compare", a="nope", b=ids[0])
+        rec.get("/api/diag/compare", a=ids[0])
 
     # --- alerts: reads first, then the state changes in a fixed order
     for status in ("new", "acknowledged", "all", "bogus"):

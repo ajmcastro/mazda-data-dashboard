@@ -1,3 +1,4 @@
+import { FROM_TRIP_LOGS, fedByTripLogs } from '../obd'
 import { t, tr } from '../i18n'
 import { useGarageOf } from '../api/hooks'
 import type { Garage as GarageCard, ModelBody } from '../api/types'
@@ -9,7 +10,7 @@ import { fmtAgo, fmtDate, fmtNum } from '../lib'
 import { distanceLabel, fmtDistance } from '../units'
 import { useCurrentModel, useSwitchModel } from '../model'
 
-type Car = { id: string; name: string; platform?: string | null; body?: ModelBody | null }
+type Car = { id: string; name: string; platform?: string | null; body?: ModelBody | null; data_source?: string | null }
 
 function Figure({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
@@ -35,7 +36,9 @@ function Card({ car, shown }: { car: Car; shown: boolean }) {
     <article className={`panel garage-card${shown ? ' shown' : ''}`} aria-label={car.name}>
       <div className="metric-head">
         <h3>{car.name}</h3>
-        <span className="muted mono">{g?.vin ? `VIN …${g.vin.slice(-6)}` : ''}</span>
+        <span className="muted mono">
+          {fedByTripLogs(car) && <span className="badge info">{tr(FROM_TRIP_LOGS)}</span>} {g?.vin ? `VIN …${g.vin.slice(-6)}` : ''}
+        </span>
       </div>
       {query.isPending ? (
         <div className="skeleton" aria-busy="true" />

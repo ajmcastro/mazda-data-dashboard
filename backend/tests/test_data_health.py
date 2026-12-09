@@ -12,7 +12,7 @@ from mazda_dash.api.app import app
 from mazda_dash.api.health import DATA_KINDS, GAP_HOURS, MAX_GAPS
 from mazda_dash.ingest import ingest
 from mazda_dash.pack import GPS_SIGNALS, used_signals
-from mazda_dash.sample import PROFILES, generate
+from mazda_dash.sample import MAZDA_PROFILES, PROFILES, generate
 
 REPO = Path(__file__).parents[2]
 
@@ -48,7 +48,7 @@ def stamps(db: Path, sql: str) -> list[datetime]:
         return [r[0] for r in con.execute(sql).fetchall()]
 
 
-@pytest.mark.parametrize("pid", list(PROFILES))
+@pytest.mark.parametrize("pid", list(MAZDA_PROFILES))
 def test_each_kind_of_file_is_counted_as_the_tables_hold_it(dbs, pid):
     got = get(dbs[pid])
     assert [k["kind"] for k in got["kinds"]] == [k for k, _, _ in DATA_KINDS]
@@ -67,7 +67,7 @@ def test_each_kind_of_file_is_counted_as_the_tables_hold_it(dbs, pid):
     assert rts["days"] == got["days_with_status"]
 
 
-@pytest.mark.parametrize("pid", list(PROFILES))
+@pytest.mark.parametrize("pid", list(MAZDA_PROFILES))
 def test_the_days_looked_at_are_the_span_of_the_data_without_a_period(dbs, pid):
     got = get(dbs[pid])
     firsts = [k["first_at"] for k in got["kinds"] if k["first_at"]]
@@ -98,7 +98,9 @@ def test_gaps_are_the_silences_between_consecutive_status_reports(dbs, pid):
     assert got["median_gap_hours"] < GAP_HOURS
 
 
-@pytest.mark.parametrize("pid", list(PROFILES))
+@pytest.mark.parametrize(
+    "pid", list(MAZDA_PROFILES)
+)  # a car fed by its trip logs has no Mazda signal
 def test_invalid_signals_are_only_those_the_car_flagged_and_only_signals_a_view_reads(
     dbs, pid
 ):

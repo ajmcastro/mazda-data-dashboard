@@ -1,11 +1,12 @@
 # One car model. The id must match the folder name (lower case letters and digits).
-# Put this car's exports in data/mx5/ and run `make ingest MODEL=mx5`. The owner has no Mazda export of this car,
-# only trip logs of an OBD adapter (data/mx5/obd_exports/): until an export comes, the dashboard shows it as a car
-# known only from its logs (Trips, Day, Data health, All cars).
+# Put this car's trip logs in data/mx5/ (for example data/mx5/obd_exports/) and run `make ingest MODEL=mx5`.
 id: mx5
 name: Mazda MX-5
 # platform: ...       # optional: the platform code that appears in Mazda's file names (none known for this car)
-# pages: [trends]     # optional: pages this model has no data for (overview cannot be hidden)
+# The MX-5 (2016) cannot share data with Mazda, so its figures come from its trip logs (M80): every drive is logged
+# with the OBDLink adapter. The pages that need Mazda's export (warning codes, faults, the diagnostic report) are hidden.
+data_source: trip_logs
+pages: [warnings, faults, diagnostics]
 # Optional: the car's outer dimensions (millimetres) and steering side, for the 3D drawing on the Status page.
 # Published figures of the MX-5 roadster (ND, soft top), looked up, not taken from a manual; the wheel diameter is
 # approximate (195/50 R16 or 205/45 R17 tires). Check them against your owner's manual.

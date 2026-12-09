@@ -223,7 +223,8 @@ The demo has its own databases (`db/demo-cx5.duckdb`, `db/demo-cx60.duckdb` and 
 demo car) and never touches your real ones (`db/<id>.duckdb`). The sidebar has a model selector with the three
 demo cars. You can tell you are looking at the demo by the sidebar footer, which shows a made-up VIN (`…000001`
 for the CX-5, `…000002` for the CX-60, `…000003` for the MX-5), and by data that ends on 30 June 2026 (CX-5),
-31 July 2026 (CX-60) or 30 September 2026 (MX-5).
+31 July 2026 (CX-60) or 30 September 2026 (MX-5). The demo MX-5 has no Mazda data at all: every page of it comes
+from 240 synthetic trip logs (see [A car that will never have Mazda's data](#a-car-that-will-never-have-mazdas-data-the-mx-5)).
 
 ## What is in the dashboard
 
@@ -380,7 +381,7 @@ Each model has its own:
 | phone data pack | `db/<id>.cx5pack` (git-ignored, holds the VIN) |
 | synthetic demo data | `sample_data/<id>/` (committed) |
 
-`config/models.yaml` lists the models in display order (`cx5`, `cx60` and `mx5` are set up; the author has Mazda's export of the CX-5 and only trip logs of the other two). **Nothing is shared
+`config/models.yaml` lists the models in display order (`cx5`, `cx60` and `mx5` are set up; the author has Mazda's export of the CX-5 and only trip logs of the other two, and the MX-5 is fed by its trip logs). **Nothing is shared
 between models**, least of all the descriptions of codes: Mazda does not publish them and they can differ
 from one model to the next. A model without `alerts.yaml` or `settings.yaml` uses the built-in defaults (every
 alert rule on, time zone UTC), never another model's files. `make models` shows where everything is.
@@ -878,7 +879,47 @@ route marks the moment on every chart.
   [How to add a model](#how-to-add-a-model), put its logs in `data/<id>/` and run `make ingest MODEL=<id>`. It
   appears in the model selector and opens on **Trips**; it also has **Day**, **Data health**, **Import** and a card
   on **All cars** with its logged drives. The pages built from Mazda's downloads (Overview, Trends, Warnings,
-  Faults, Status, ...) appear once a download of that car is loaded.
+  Faults, Status, ...) appear once a download of that car is loaded, or right away for a car that will never have
+  one: see the next section.
+
+### A car that will never have Mazda's data (the MX-5)
+
+Some Mazdas cannot share data with Mazda at all (the author's 2016 MX-5). If you log **every** drive of such a car,
+its trip logs can feed the pages Mazda's downloads feed for the other cars:
+
+1. In its `config/models/<id>/model.yaml` add `data_source: trip_logs`, and hide the pages no trip log can fill:
+   `pages: [warnings, faults, diagnostics]`.
+2. In its `settings.yaml` note the odometer once, with the date and time you read it (the car's local time), before
+   the first drive you log after it: `odometer: {km: 48314, at: "2026-12-01 11:13"}`. Also set `tank_litres` (for
+   fill-ups in litres) and a fuel price (for the cost).
+3. `make ingest MODEL=<id>` (or `make model MODEL=<id>` when the logs are already loaded).
+
+Then the **Overview**, **Trends**, **Compare**, **All cars**, **Looking ahead**, the **fill-ups**, **How the car is
+driven**, **routines**, **steps in consumption**, **when the car is used**, **Day**, **Report** and **Data health**
+work for that car, from its drives:
+
+- **Distance, fuel and cost** are the logged drives' (litres estimated from the air flow when the car sends no fuel
+  rate). Each drive is one "stretch".
+- **The odometer** starts at your reading and follows PID `01.31` (distance since the diagnostic codes were
+  cleared), which counts every km, logged or not. If that counter falls (codes cleared at a workshop), the odometer
+  carries on with the logged distance and an alert says so. Without the `odometer` setting there is no odometer, only
+  distances.
+- **The fuel level** is read while the car stands before and after each drive (it slops about while driving); a
+  rise between the end of one drive and the start of the next is a **fill-up**, and your `fuel_log.yaml` payments
+  are matched to them as for the other cars.
+- **Data health** says how many km were driven between logged drives without a log (the rise of `01.31` outside
+  them), and the trip detail says it per drive: a forgotten log shows up.
+- Two alerts come from the logs of any car: the **check-engine light** was on during a drive (PID `01.21`), and the
+  **diagnostic codes were cleared** between two drives.
+- Every page of such a car says where its figures come from; **Compare** marks a figure with care when one car is
+  fed by Mazda and the other by trip logs, and **All cars** tags its card *from trip logs*.
+- Not available from a trip log: the warning codes, faults and freeze frames, the diagnostic report, tire
+  pressures, doors and locks, the alarm, seat belts and the oil countdown. (The OBDLink app can share a diagnostics
+  report of its own; reading it is for a later version.)
+
+The CX-5 and the CX-60 are not affected: a car without `data_source: trip_logs` takes every figure from Mazda's
+downloads, and its trip logs are never added to them. The demo's MX-5 is such a car too: a summer of synthetic
+drives, every one logged.
 - Which values a car answers depends on the car, so two cars' trip pages look different. **Data health** lists the
   PIDs each car's logs carry.
 - The times in a file are taken as the car's local time; this is still to be checked on a log made in summer time.
@@ -991,6 +1032,8 @@ each alert is raised once, and an acknowledged alert is never raised again. The 
 | low tire pressure | a tire measurement is below a threshold (check your door-jamb sticker and set it); counted by when the car measured it, so a repeated reading is one alert |
 | unusual report (off by default) | a status or door report is unlike your car's other reports (the "Unusual reports" panel on Status): one alert per reason, a hint and not a diagnosis |
 | tire leak forecast (off by default) | a wheel is losing pressure against the other three and reaches your low-pressure limit within `days` (14) at that rate |
+| check-engine light (trip logs) | a logged drive reported distance driven with the check-engine light on (PID `01.21`), once each time it comes on |
+| codes cleared (trip logs) | the distance since the diagnostic codes were cleared (PID `01.31`) fell between two logged drives |
 | oil change due | the car's own oil-change countdown is at or below 1,000 km (it counts in steps of 1,000 km or more); with `days: 30` also when your recent pace puts the oil change within that many days |
 | car warning flag | one of the car's own warning flags (tire pressure per wheel, tire pressure system, oil level, seat belt, door) is on; once per run, severity settable per flag |
 | new warning-lamp flag | one of the car's 128 warning-lamp bit flags is set for the first time (almost all never change, so a first set is news) |

@@ -145,6 +145,9 @@ class Rules(_Strict):
     data_gap: DataGap = DataGap()
     oil_change_due: OilChangeDue = OilChangeDue()
     car_warning_flag: CarWarningFlag = CarWarningFlag()
+    # M80: from the trip logs of an OBD adapter (any car that has them)
+    check_engine_distance: Rule = Rule()
+    codes_cleared: Rule = Rule(severity="info")
     new_warning_flag: NewWarningFlag = NewWarningFlag()
 
 

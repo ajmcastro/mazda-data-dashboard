@@ -18,7 +18,7 @@ from mazda_dash.model.settings import (
 )
 from mazda_dash.models import load_registry
 from mazda_dash.pack import TABLES
-from mazda_dash.sample import PROFILES, generate
+from mazda_dash.sample import MAZDA_PROFILES, PROFILES, generate
 
 REPO = Path(__file__).parents[2]
 
@@ -299,7 +299,7 @@ def test_writing_is_refused_while_the_database_is_busy(root):
 # ----------------------------------------------------------- the sample cars
 
 
-@pytest.mark.parametrize("pid", list(PROFILES))
+@pytest.mark.parametrize("pid", list(MAZDA_PROFILES))
 def test_the_sample_car_has_a_log_and_suggestions(tmp_path, pid, monkeypatch):
     data = tmp_path / "data"
     generate(data, profile=PROFILES[pid])

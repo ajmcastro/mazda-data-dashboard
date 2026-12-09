@@ -2,7 +2,7 @@
 
 Personal dashboard to analyse the data Mazda exported for my cars (a CX-5, and a CX-60 and an MX-5 set up the same way), with alerts for relevant events. The files in `data/` are described in [docs/data-dictionary.md](docs/data-dictionary.md); how to use the app is in [README.md](README.md); [CLAUDE.md](CLAUDE.md) is the tour of the code. The repo is meant to be open-sourced, so privacy and reproducibility were designed in from the start.
 
-**Status: M1–M79 are done except M28** (adapting to a real CX-60 export: on hold until there is one): the Mac dashboard (M1–M11), the offline iPhone app (M12–M16, live on GitHub Pages and tested on a real iPhone), four features built from the car's own signals (M17 next oil change, M18 the car's own warnings, M19 tire reading time, M20 warning-lamp flags), several car models (M21–M27), comparing cars and periods and the estimated fuel cost (M29–M34), more from the data already loaded (M35 when the car is used, M36 fault context, M37 who rides), the car in 3D (M38–M41 the status view on the Mac and the phone, M42–M44 each car's own shape traced from the owner's photos), eighteen milestones of "more value from the same data" (M45–M62: units, data health, fill-ups, the driving pattern, the day page, a service log, the tire leak and maintenance forecasts, import from the dashboard, a report for the workshop, six follow-ups of the 3D car, code description packs, and Portuguese as a second language), and nine milestones that learn from the data (**M63–M71**: warning episodes, unusual status reports, consumption change points, driving routines, fault comeback, battery voltage in the freeze frames, tire pressure by time of day (checked; no adjustment needed), fill-up matching, and a monthly forecast with ranges; "Learning from the data"). **M74** added trip logs from an OBD adapter ("Trip logs from an OBD adapter"); **M75–M77** a car known only from its logs (the CX-60's first logs), the MX-5 as a third model and the MX-5 in 3D ("Cars known from their trip logs, and the MX-5"). Other ideas are under "Ideas not built". This file keeps the design decisions and the plan each milestone was built from, with an "as built" note where the result differs; it is a design log, so some sections describe the plan in the future tense before the "as built" note that follows them.
+**Status: M1–M80 are done except M28** (adapting to a real CX-60 export: on hold until there is one): the Mac dashboard (M1–M11), the offline iPhone app (M12–M16, live on GitHub Pages and tested on a real iPhone), four features built from the car's own signals (M17 next oil change, M18 the car's own warnings, M19 tire reading time, M20 warning-lamp flags), several car models (M21–M27), comparing cars and periods and the estimated fuel cost (M29–M34), more from the data already loaded (M35 when the car is used, M36 fault context, M37 who rides), the car in 3D (M38–M41 the status view on the Mac and the phone, M42–M44 each car's own shape traced from the owner's photos), eighteen milestones of "more value from the same data" (M45–M62: units, data health, fill-ups, the driving pattern, the day page, a service log, the tire leak and maintenance forecasts, import from the dashboard, a report for the workshop, six follow-ups of the 3D car, code description packs, and Portuguese as a second language), and nine milestones that learn from the data (**M63–M71**: warning episodes, unusual status reports, consumption change points, driving routines, fault comeback, battery voltage in the freeze frames, tire pressure by time of day (checked; no adjustment needed), fill-up matching, and a monthly forecast with ranges; "Learning from the data"). **M74** added trip logs from an OBD adapter ("Trip logs from an OBD adapter"); **M75–M77** a car known only from its logs (the CX-60's first logs), the MX-5 as a third model and the MX-5 in 3D ("Cars known from their trip logs, and the MX-5"). Other ideas are under "Ideas not built". This file keeps the design decisions and the plan each milestone was built from, with an "as built" note where the result differs; it is a design log, so some sections describe the plan in the future tense before the "as built" note that follows them.
 
 > **Correction (8 Dec 2026, M78):** the owner's CX-60 is a **diesel mild hybrid** (e-Skyactiv D, 48 V battery), not a plug-in. Lines in this file written earlier that call it a plug-in hybrid or a PHEV are kept as written (this file is a design log); the app's cautions were reworded in M78.
 
@@ -125,6 +125,7 @@ The README has a one-line description of each: `setup`, `models`, `migrate-model
 | M77 | The MX-5 in 3D ✅ | a two-door roadster with a boot lid, from the published dimensions |
 | M78 | More from the trip logs ✅ | per drive: consumption by speed, fuel cut while slowing down, an engine map, pedal use, power, the mild-hybrid battery's current, the CX-60's particulate filter and boost, the petrol cars' catalyst and fuel trims, the MX-5's gear estimated; fixes found on the way (a fixed adapter voltage, `MESH=1` and a car without a 3D model, the CX-60 called a plug-in). Details under "More from the trip logs" |
 | M79 | A map of each drive (the Mac only) ✅ | the route of a logged drive on a map, from the GPS in its trip log read on demand on the Mac (never into the database, a phone pack or git), coloured by speed or a charted value, drawn on an offline map file the owner downloads once, with the start and end hidden near home. Details under "A map of each drive" |
+| M80 | The MX-5 fed by its trip logs ✅ | a car that will never have a Mazda export (the 2016 MX-5) gets the Overview, Trends, Compare, All cars, the forecasts, fill-ups, the driving panels and Data health from its trip logs, through the same views and pages; an odometer from PID 01.31 anchored once by the owner; the CX-5 and CX-60 unchanged. Details under "The MX-5 fed by its trip logs" |
 
 M28 (a real CX-60 export) is on hold; it has no row because there is nothing to show yet.
 
@@ -2017,6 +2018,109 @@ feature, built so that the decision still holds for everything but the map itsel
 - **Map file:** `make map-download` (`pmtiles extract` of the Protomaps build of two days before, `scripts/portugal.geojson` = three boxes: the mainland, Madeira, the Azores; `MAP_BUILD`, `MAP_REGION`, `MAP_MAXZOOM`); the dashboard serves the first `maps/*.pmtiles` by name. `maps/` and `*.pmtiles` git-ignored, and `make audit` refuses either.
 - **On the owner's data:** the MX-5's drive gives 2,039 fixes over 28.9 km (the trip log's speed gives 28.4 km). Checked in the browser on the plain background, then with the owner's map of Portugal (690 MB, made with `make map-download`) and the fonts: streets, coast and place names drawn, every request to the Mac itself.
 - **Tests:** backend 8 in `test_route.py` (positions never stored, the privacy zone from the settings and its default, inaccurate and empty fixes, a moved and a missing log, the distance, the map file in ranges, the audit), plus the settings and per-model tests; frontend 6 in `route.test.ts` (both languages); the phone's build without MapLibre.
+
+## The MX-5 fed by its trip logs (M80, built)
+
+### Goal
+On 9 Dec 2026 the owner said the MX-5 (2016) cannot share data with Mazda's servers, now or later, so it will never
+have a Mazda export; **every MX-5 drive will be logged with the OBDLink adapter** (the owner's word). The owner asked
+for the trip logs to feed the other features "as if downloaded from the Mazda data platform", knowing the logs
+cannot give everything, **without changing how the CX-5 and the CX-60 are loaded**. Whether the OBDLink app can
+export a fault-code scan is for the owner to check; the Faults page waits for that answer.
+
+### What the logs can and cannot give (looked at before planning, 9 Dec 2026, on the owner's logs)
+- **Can:** distance per drive (exact for logged drives); litres from the air flow (M76, about 1 % from the app's own
+  figure), so consumption and, with a price, cost; drive times (when the car is used, routines, the driving
+  pattern by length, consumption steps); `01.31` "distance since codes cleared", a counter that runs across drives
+  (on the CX-5 it rose 1,889 → 1,903 km over two drives that logged 13.3 km), which gives an **odometer** once
+  anchored and shows driving that was not logged; `01.30` warm-ups since codes cleared; `01.21` distance with the
+  check-engine light on (0 so far); the fuel level `01.2F` (noisy while driving: usable only standing); the engine
+  module voltage `01.42`; coolant and intake air.
+- **Cannot** (no such data in a `.dlg`): the `$` warning codes, fault codes and freeze frames (not in a trip log),
+  the diagnostic-tool report, tire pressures, doors and locks, the alarm, seat belts and sensors, the oil
+  countdown. Those pages stay hidden for the MX-5.
+
+### Decisions (proposed by Claude on 9 Dec 2026, after the owner agreed to the approach)
+1. **An explicit switch, the MX-5 only.** `data_source: trip_logs` in `config/models/mx5/model.yaml` (validated in
+   `models.py`, written into `ref_settings` by `build_model` so the views and the phone see it). A model without it
+   behaves exactly as today: the CX-5 and the CX-60 keep Mazda as the only source of every total (M74 decision 7),
+   and their trip logs are never added. A test pins that their answers do not change.
+2. **Inside the existing views, not beside them.** The views the pages read for distance, fuel and time
+   (`v_odometer_readings`, `v_odometer_daily`, `v_trip_segments`, `v_fuel_monthly`, `v_vehicle_status` for the fuel
+   level and odometer, `v_refuels`, `v_activity_events`) get a second branch, `UNION ALL ... ` from the `v_obd_*`
+   views, **active only for a model with the switch** (and the Mazda branch is empty for that car anyway). The
+   routes, the TypeScript engine and the pages stay as they are, so the Overview, Trends, Compare, All cars, Looking
+   ahead, the monthly forecast, fill-ups, the driving pattern, routines, steps in consumption, when the car is used
+   and Data health work on both apps with no new route. One logged drive is one "stretch" (`gap_hours` 0).
+3. **The odometer.** `odometer: {km: <reading>, on: <date>}` in the MX-5's `settings.yaml` (the owner reads the
+   dashboard once): the odometer of a drive = that reading + the rise of `01.31` since the drive nearest that date.
+   A fall of `01.31` (codes cleared at a workshop) is bridged with the logged distance and raises an alert (decision
+   7). Without the setting there is no odometer, only distances.
+4. **The fuel level and fill-ups.** The level of a drive's start is the median of `01.2F` while standing before
+   moving off, of its end the median while standing after the last stop (none when the drive has no such time); a
+   fill-up is a rise of 5 points or more between the end of one drive and the start of the next. Payments in
+   `fuel_log.yaml` match as today (M70), and `tank_litres: 45` gives litres.
+5. **What leaves the menu.** The MX-5's `model.yaml` hides Warnings, Faults and Diagnostics (`pages:`, M21); the
+   car is no longer "known only from its logs" (M75: it has the Overview again). Status shows what the logs have: the
+   3D car's fuel, engine (coolant, voltage) and odometer; no tires or doors (`absent`, M38); the charts it can fill
+   (fuel level); and the trip-log panels. Alerts stays, for decision 7.
+6. **Every figure says where it comes from.** A line on the pages for this car: "From your trip logs: logged drives
+   only; litres estimated from the air flow; the fuel level read standing before and after drives". Compare marks
+   a figure between a Mazda-fed and a trip-log car "compare with care" (`COMPARABILITY` gains the source), and
+   All cars says which source each card is from.
+7. **Alerts from the logs:** the existing `high_consumption` (a drive far above the average) and `low_fuel` (the end
+   of the last drive) work through the views; two new rules, `check_engine_distance` (`01.21` above 0 in a drive:
+   the check-engine light was on) and `codes_cleared` (`01.31` fell between two drives); `data_gap` becomes "no drive
+   logged for N days" for this car. Neutral words, as every alert.
+8. **Data health** gains, for this car, the distance driven without a log (the rise of `01.31` between two drives
+   minus the distance between them that was logged): since every drive is to be logged, it says when one was
+   missed.
+9. **The demo MX-5 becomes a trip-log car** (decision to confirm): its sample stops writing Mazda's CSVs and
+   writes a summer of drives as `.dlg` files instead (no GPS, no random numbers), thinned to the PIDs these figures
+   need and one pass every 10 s to keep `sample_data/mx5/` to a few MB; the CX-5 and CX-60 samples do not change.
+10. **The phone pack.** A year of drives is about 300 logs of 10k–30k readings each, too much for the pack as it is.
+    Measured on the sample before deciding: if needed, the pack keeps every drive's summary and only a chosen set
+    of PIDs (or the last months) of the readings; the figures of decision 2 then come from the summaries.
+
+### M80 — The MX-5 fed by its trip logs ✅ done
+- Backend: the switch, the odometer setting, the second branch of each view, the two alert rules, Data health's
+  unlogged distance; tests on a temporary model fed only by logs (every view's answer, the odometer across a reset,
+  fill-ups from standing levels) and a test that the CX-5's and CX-60's answers are unchanged.
+- Frontend: the source line, Compare's caution, the pages hidden for the MX-5, wording in both languages.
+- Phone: nothing new to mirror (the views are shared); the pack measured with a year of drives.
+- Sample, README ("A car without Mazda's data: the MX-5"), data dictionary, CLAUDE.md.
+- **Done when:** the owner's MX-5, with only trip logs, shows the Overview, Trends (distance, consumption, cost),
+  Compare with the CX-5 (with care), All cars, Looking ahead, fill-ups and the driving panels from its drives, each
+  saying it comes from the trip logs; the CX-5 and the CX-60 answer exactly as before.
+
+### Points confirmed (9 Dec 2026)
+1. **The demo MX-5 becomes a trip-log car** (decision 9).
+2. **The odometer read 48,314 km on 1 Dec 2026 at 11:13, Lisbon time**, before the first (and so far only) logged
+   drive: `odometer: {km: 48314, at: 2026-12-01 11:13}`; it anchors the first drive logged after it (driving
+   between the reading and that drive, if any, is not known and the page says so).
+3. The OBDLink app has an option to share a diagnostics report; the owner will export one when connected to the car,
+   and the Faults page for the MX-5 waits for that file (a follow-up milestone).
+
+**M80 as built (9 Dec 2026).**
+- **How:** as decision 2, but through ONE view: `v_vehicle_status` became the union of Mazda's snapshots
+  (`v_mazda_status`) and `v_obd_status`, two status reports per logged drive for a car with the switch. Every view
+  built on it (`v_odometer_readings`, `v_odometer_daily`, `v_trip_log`, `v_trip_segments`, `v_fuel_monthly`,
+  `v_refuels`, `v_activity_events`, the forecasts, routines, steps) needed no change, nor did any route, the phone's
+  engine or a page. The trip-log views moved above it in `views.sql`. The switch lives in `model.yaml` and is copied
+  into `ref_settings` (so the phone's views see it from the pack); the reading in `settings.yaml` as
+  `odometer: {km, at}`.
+- **Pitfalls met:** a drive's start counters are taken from the previous drive's end values exactly (summing
+  floats again left 1e-15 km "stretches" between drives); the sample's whole-km counter can read 1 km lower at the
+  next start, so `codes_cleared` needs a fall of more than 1 km (a real reset falls to about 0).
+- **On the owner's MX-5:** one drive, odometer 48,314 → 48,342 km (01.31 rose by 28), fuel level 91 % before and
+  90.6 % after, 28.4 km on 1.61 l; the Overview, Status (the roadster with fuel and odometer), All cars (tagged)
+  and Trips checked in the browser.
+- **Demo:** the MX-5 sample writes every one of its 240 drives as a compact trip log and no Mazda file; its demo
+  shows an odometer of 6,498 km after 6,469 km simulated, 6.4 l/100 km, 10 fill-ups, the four length bands and four
+  routines; only `data_gap` fires.
+- **Not done:** the Faults page from the OBDLink app's diagnostics report (waiting for the owner's file).
+- **Tests:** backend 6 in `test_trip_log_source.py` and the MX-5 sample's own; Mazda-only sample tests run on
+  `MAZDA_PROFILES`; frontend wording; the phone's contract on all three cars.
 
 ## Open questions
 

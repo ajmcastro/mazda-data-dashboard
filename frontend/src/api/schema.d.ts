@@ -1522,6 +1522,8 @@ export interface components {
              * @default []
              */
             obd_pids: components["schemas"]["ObdPid"][];
+            /** Obd Unlogged Km */
+            obd_unlogged_km?: number | null;
         };
         /**
          * DataKind
@@ -2463,6 +2465,11 @@ export interface components {
              * @default false
              */
             trip_logs: boolean;
+            /**
+             * Data Source
+             * @default mazda
+             */
+            data_source: string;
         };
         /**
          * ModelUnit
@@ -2875,6 +2882,8 @@ export interface components {
             since_clear_km?: number | null;
             /** Since Clear Warmups */
             since_clear_warmups?: number | null;
+            /** Unlogged Km Before */
+            unlogged_km_before?: number | null;
         };
         /** ObdTrips */
         ObdTrips: {

@@ -5035,6 +5035,17 @@
             "type": "array",
             "title": "Obd Pids",
             "default": []
+          },
+          "obd_unlogged_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Obd Unlogged Km"
           }
         },
         "type": "object",
@@ -8456,6 +8467,11 @@
             "type": "boolean",
             "title": "Trip Logs",
             "default": false
+          },
+          "data_source": {
+            "type": "string",
+            "title": "Data Source",
+            "default": "mazda"
           }
         },
         "type": "object",
@@ -10041,6 +10057,17 @@
               }
             ],
             "title": "Since Clear Warmups"
+          },
+          "unlogged_km_before": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unlogged Km Before"
           }
         },
         "type": "object",

@@ -14,7 +14,7 @@ from mazda_dash.contract import CLOCK_SIGNALS
 from mazda_dash.ingest import ingest
 from mazda_dash.ingest.schema import init_schema
 from mazda_dash.model import build_model
-from mazda_dash.sample import PROFILES, generate
+from mazda_dash.sample import MAZDA_PROFILES, PROFILES, generate
 from mazda_dash.tires import MIN_READINGS
 
 REPO = Path(__file__).parents[2]
@@ -245,7 +245,7 @@ def test_the_alert_is_off_by_default_and_raised_once_per_wheel(tmp_path):
     con2.close()
 
 
-@pytest.mark.parametrize("pid", list(PROFILES))
+@pytest.mark.parametrize("pid", list(MAZDA_PROFILES))
 def test_the_sample_cars_leaking_wheel_is_found(tmp_path, pid):
     data = tmp_path / "data"
     generate(data, profile=PROFILES[pid])

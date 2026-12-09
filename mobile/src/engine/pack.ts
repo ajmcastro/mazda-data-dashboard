@@ -18,6 +18,8 @@ export interface PackModel {
   layout?: PackUnit[]
   /** the pack holds the owner's own 3D model as `car.glb` (M73); absent in a pack made before */
   mesh?: boolean
+  /** M80: "trip_logs" when the car's figures come from its trip logs; absent in a pack made before */
+  data_source?: string
 }
 
 /** A control unit the owner placed (`layout.yaml`): a zone, or fractions of the car. */

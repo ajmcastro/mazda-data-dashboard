@@ -8,6 +8,7 @@ from fastapi.routing import APIRoute
 
 from mazda_dash.api.app import app
 from mazda_dash.contract import generate, generate_all, sample_models
+from mazda_dash.sample import PROFILES
 
 
 @pytest.fixture(scope="module", params=sample_models())
@@ -29,8 +30,23 @@ def test_every_model_with_sample_data_gets_goldens(tmp_path):
     assert not (tmp_path / "golden.json").exists()
 
 
-def test_every_api_route_has_a_successful_golden_case(golden):
+# routes that need a warning-lamp flag or a diagnostic report of Mazda: a car fed by its trip logs (M80) has neither
+NEEDS_MAZDA = {
+    "/api/status/warning-flags/hints",
+    "/api/diag/reports/{report_id}",
+    "/api/diag/reports/{report_id}/frames",
+    "/api/diag/compare",
+    "/api/dtcs/frames",
+    "/api/dtcs/context",
+    "/api/dtcs/frame-summary",
+    "/api/warnings/events",
+}
+
+
+def test_every_api_route_has_a_successful_golden_case(golden, request):
     _, cases = golden
+    model_id = request.node.callspec.params["golden"]
+    trip_log_car = PROFILES[model_id].trip_log_car if model_id in PROFILES else False
     routes = [
         r for r in app.routes if isinstance(r, APIRoute) and r.path.startswith("/api/")
     ]
@@ -43,6 +59,8 @@ def test_every_api_route_has_a_successful_golden_case(golden):
                 "/api/models",  # the server's models; the phone lists its stored packs (M26)
             )
         ):
+            continue
+        if trip_log_car and route.path in NEEDS_MAZDA:
             continue
         if route.path == "/api/car-mesh":
             continue  # the sample cars have no 3D model: its golden is the 404 (test_car_mesh.py tests a file)

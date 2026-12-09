@@ -19,7 +19,7 @@ from mazda_dash.routines import (
     median,
     silhouette,
 )
-from mazda_dash.sample import PROFILES, generate
+from mazda_dash.sample import MAZDA_PROFILES, PROFILES, generate
 
 REPO = Path(__file__).parents[2]
 
@@ -193,7 +193,7 @@ def samples(tmp_path_factory):
     return out
 
 
-@pytest.mark.parametrize("pid", sorted(PROFILES))
+@pytest.mark.parametrize("pid", sorted(MAZDA_PROFILES))
 def test_both_sample_cars_have_their_three_planned_routines(samples, pid):
     mp = pytest.MonkeyPatch()
     mp.setenv("MAZDA_DB", str(samples[pid]))

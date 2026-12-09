@@ -109,6 +109,7 @@ def list_models():
                 body=m.ModelBody(**model.body.as_dict()) if model.body else None,
                 layout=[m.ModelUnit(**u.as_dict()) for u in model.layout],
                 mesh=mesh_of(model) is not None,
+                data_source=model.data_source,
                 has_data=path.exists(),
                 **_span(path),
             )

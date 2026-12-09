@@ -24,3 +24,7 @@ fuel_prices:
 
 # Optional: the size of the fuel tank (see the owner's manual), for fill-ups in litres. The MX-5's is about 45 l.
 tank_litres: 45
+
+# A reading of the odometer, for a car fed by its trip logs (data_source: trip_logs in model.yaml): the first drive
+# logged after it starts there, and PID 01.31 carries it forward. The date and time are the car's local time.
+odometer: {km: 48314, at: "2026-12-01 11:13"}

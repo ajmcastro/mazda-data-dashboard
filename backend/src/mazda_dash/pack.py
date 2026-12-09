@@ -243,6 +243,8 @@ def model_info(model: Model | None, mesh: bool = False) -> dict:
         "layout": [u.as_dict() for u in model.layout],
         # optional too (M73): the owner's own 3D model is in the pack as car.glb
         "mesh": mesh,
+        # optional too (M80): where the shared views' figures come from (a pack without it: Mazda's exports)
+        "data_source": model.data_source,
     }
 
 

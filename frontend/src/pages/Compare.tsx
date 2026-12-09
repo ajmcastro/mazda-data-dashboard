@@ -1,3 +1,4 @@
+import { MIXED_SOURCES, fedByTripLogs } from '../obd'
 import { t, tr, trn } from '../i18n'
 import { useState, type ReactElement } from 'react'
 import { useSearchParams } from 'react-router-dom'
@@ -196,6 +197,7 @@ function CarsCompare() {
       <p className="muted cmp-intro">
         {tr('Two cars side by side, month by month. A different car is not a better or a worse one, so this only says higher and lower, and marks every figure that is not fair to compare.')}
       </p>
+      {a && b && fedByTripLogs(a) !== fedByTripLogs(b) && <p className="caveat">{tr(MIXED_SOURCES)}</p>}
       {choices.length >= 2 && a && b && (
           <div className="controls">
             {(['a', 'b'] as const).map((side) => (

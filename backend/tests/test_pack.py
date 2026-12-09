@@ -296,6 +296,7 @@ def test_the_manifest_names_the_car_model(tmp_path):
         "body": registry.get("cx60").body.as_dict(),
         "layout": [u.as_dict() for u in registry.get("cx60").layout],
         "mesh": False,
+        "data_source": "mazda",
     }
     assert manifest["model"]["body"]["steering"] in ("left", "right")
     assert plain_body(tmp_path) is None

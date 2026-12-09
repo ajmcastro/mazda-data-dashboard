@@ -14,7 +14,7 @@ from ..pack import GPS_SIGNALS, TRIMMED_SOURCE, used_signals
 from . import models as m
 from .dates import DateRange
 from .db import one, rows
-from .obd import obd_pids
+from .obd import obd_pids, obd_unlogged
 
 # A silence between two status reports at least this long is listed as a gap.
 GAP_HOURS = 48
@@ -124,6 +124,7 @@ def data_health(con: duckdb.DuckDBPyConnection, rng: DateRange) -> m.DataHealth:
         gaps=gaps,
         invalid=invalid,
         obd_pids=obd_pids(con, rng),
+        obd_unlogged_km=obd_unlogged(con, rng),
         **status,
         **gap_stats,
         **totals,

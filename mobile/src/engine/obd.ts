@@ -93,6 +93,13 @@ export const obdTrip: Handler = async ({ con, q }) => {
   }
 }
 
+/** M80: the km driven between the period's logged drives that no log saw (Data health); null without PID 01.31. */
+export async function obdUnlogged(con: Con, rng: DateRange): Promise<number | null> {
+  const { sql: where, params } = rng.clause('start_utc', 'AND')
+  const [row] = await con.rows(`SELECT round(sum(unlogged_km), 1) AS km FROM v_obd_gaps WHERE true ${where}`, params)
+  return (row?.km as number | null) ?? null
+}
+
 /** The PIDs the period's trip logs carry (Data health). */
 export async function obdPids(con: Con, rng: DateRange): Promise<Record<string, unknown>[]> {
   const { sql: where, params } = rng.clause('t.start_utc', 'AND')

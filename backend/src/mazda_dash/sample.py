@@ -99,6 +99,9 @@ class Profile:
     # M76: a car that sends no fuel rate (the MX-5): its trip logs carry the mass air flow and the commanded
     # equivalence ratio instead (no random numbers)
     obd_fuel_rate: bool = True
+    # M80: a car fed by its trip logs (data_source: trip_logs, the MX-5): its sample is a trip log of EVERY drive
+    # and no Mazda export at all, with an odometer reading in its settings
+    trip_log_car: bool = False
     # M78: the kind of engine the trip logs describe (petrol, petrol-hybrid, diesel-hybrid): which further PIDs
     # they carry; no random numbers
     obd_engine: str = "petrol-hybrid"
@@ -272,10 +275,13 @@ MX5 = Profile(
     obd_hybrid=False,
     obd_fuel_rate=False,
     obd_engine="petrol",
+    trip_log_car=True,
     rear_doors=False,
     seed=13,
 )
 PROFILES = {p.id: p for p in (CX5, CX60, MX5)}
+# the sample cars fed by Mazda's exports (M80: the MX-5 sample is fed by its trip logs only)
+MAZDA_PROFILES = {k: p for k, p in PROFILES.items() if not p.trip_log_car}
 VIN = CX5.vin  # the CX-5 sample's VIN (tests)
 SAFE_VINS = tuple(p.vin for p in PROFILES.values())
 
@@ -323,7 +329,11 @@ class Car:
         seconds = km / self.rng.uniform(38, 68) * 3600
         end = start + timedelta(seconds=seconds)
         fuel = km * l100 / 100
-        self.drives.append(Drive(start, end, km, l100, self.odo))
+        after = self.fuel_pct - fuel / self.p.tank_l * 100
+        clamp = lambda pct: round(min(100.0, max(0.0, pct)), 1)  # the gauge reads 0-100
+        self.drives.append(
+            Drive(start, end, km, l100, self.odo, clamp(self.fuel_pct), clamp(after))
+        )
         self.odo += km
         self.trip_km += km
         self.trip_fuel += fuel
@@ -949,6 +959,9 @@ def settings_text(p: Profile) -> str:
         f"fuel_currency: {p.fuel_currency}",
         f"tank_litres: {p.tank_l:g}",
     ]
+    if p.trip_log_car:  # M80: the odometer as read before the first drive, which the trip logs carry forward
+        start = p.start.replace(tzinfo=UTC).astimezone(ZoneInfo(p.timezone))
+        lines.append(f'odometer: {{km: {p.start_odo:g}, at: "{start:%Y-%m-%d %H:%M}"}}')
     if p.signal_platform:  # the documented signal values (M72), for the demo only
         lines.append(f"platform: {p.signal_platform}")
     if p.mileage_limit_km:  # a year that starts with the data, so the demo shows a projection against a limit
@@ -1013,6 +1026,26 @@ def generate(out: Path, seed: int | None = None, profile: Profile = CX5) -> None
     car, status = build_drives(rng, profile)
     (out / "fuel_log.yaml").write_text(fuel_log_text(profile, car.refuels))
     (out / "service_log.yaml").write_text(service_log_text(profile))
+    if profile.trip_log_car:
+        # M80: no Mazda export (a file of an earlier sample is removed), and a trip log of every drive: the
+        # distance-since-codes-cleared counter starts at 1,200 km and each drive is a warm-up
+        for stale in [*out.glob("*.csv"), *out.glob("*.txt")]:
+            stale.unlink()
+        write_trips(
+            out,
+            car.drives,
+            profile.vin,
+            profile.timezone,
+            profile.obd_gear,
+            profile.obd_hybrid,
+            profile.obd_fuel_rate,
+            profile.obd_engine,
+            counters=[
+                (1200 + d.odo_before - profile.start_odo, 40 + i)
+                for i, d in enumerate(car.drives)
+            ],
+        )
+        return
     write_status(out, status, profile)
     write_doors(out, rng, status, profile)
     write_alarms(out, profile)

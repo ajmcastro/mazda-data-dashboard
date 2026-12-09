@@ -35,6 +35,12 @@ const SAMPLES: Record<string, [string, string][]> = {
       'The freeze frame of fault BCM U0198 recorded 11.4 V (Battery_Voltage), below your 12 V limit. Worth a look at the battery; a hint, not a diagnosis.',
     ],
   ],
+  check_engine_distance: [
+    ['Check-engine light on during a logged drive', "In the drive of 2026-12-08 08:15 (car's local time) the car reported 3 km driven with the check-engine light on (PID 01.21)."],
+  ],
+  codes_cleared: [
+    ['Diagnostic codes cleared between two logged drives', "The distance since the codes were cleared (PID 01.31) went from 1550 km to 0 km before the drive of 2026-12-09 18:02 (car's local time)."],
+  ],
   unusual_report: [
     [
       'Unusual report: the fuel level fell 6 points while parked',

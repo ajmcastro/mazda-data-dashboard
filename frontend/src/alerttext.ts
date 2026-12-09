@@ -50,6 +50,8 @@ const TITLES: Rule[] = [
     (m) => tr("Low voltage in a fault's freeze frame ({fault}): {value}", { fault: m[1], value: m[2] }),
   ],
   [/^No new data for (\S+) days$/, (m) => tr('No new data for {days} days', { days: m[1] })],
+  [/^Check-engine light on during a logged drive$/, () => tr('Check-engine light on during a logged drive')],
+  [/^Diagnostic codes cleared between two logged drives$/, () => tr('Diagnostic codes cleared between two logged drives')],
   [/^Oil change in about (\S+) days at your recent pace$/, (m) => tr('Oil change in about {days} days at your recent pace', { days: m[1] })],
   [/^Oil change due soon: about (.+) left$/, (m) => tr('Oil change due soon: about {distance} left', { distance: m[1] })],
   [/^The car reports a warning: (.+)$/, (m) => tr('The car reports a warning: {label}', { label: tr(m[1]) })],
@@ -63,6 +65,14 @@ const TITLES: Rule[] = [
 ]
 
 const DETAILS: Rule[] = [
+  [
+    /^In the drive of (.+) \(car's local time\) the car reported (\S+ \S+) driven with the check-engine light on \(PID 01\.21\)\.$/,
+    (m) => tr("In the drive of {when} (car's local time) the car reported {distance} driven with the check-engine light on (PID 01.21).", { when: m[1], distance: m[2] }),
+  ],
+  [
+    /^The distance since the codes were cleared \(PID 01\.31\) went from (\S+ \S+) to (\S+ \S+) before the drive of (.+) \(car's local time\)\.$/,
+    (m) => tr("The distance since the codes were cleared (PID 01.31) went from {before} to {after} before the drive of {when} (car's local time).", { before: m[1], after: m[2], when: m[3] }),
+  ],
   [
     /^(.+)\. First reported (.+?) at (.+?)\.( No description yet: .+)?$/,
     (m) =>
@@ -208,6 +218,7 @@ export const RULE_NAMES: Record<string, string> = {
   low_fuel: msg('low fuel'), low_tire_pressure: msg('low tire pressure'), tire_leak_forecast: msg('tire leak forecast'),
   low_battery_frame: msg('low voltage in a freeze frame'), data_gap: msg('no new data'), oil_change_due: msg('oil change due'),
   car_warning_flag: msg('car warning flag'), new_warning_flag: msg('new warning-lamp flag'), unusual_report: msg('unusual report'),
+  check_engine_distance: msg('check-engine light'), codes_cleared: msg('codes cleared'),
 }
 /** A rule nobody named yet is shown by its own name, as before. */
 export const ruleName = (rule: string): string => (rule in RULE_NAMES ? tr(RULE_NAMES[rule]) : rule.replaceAll('_', ' '))

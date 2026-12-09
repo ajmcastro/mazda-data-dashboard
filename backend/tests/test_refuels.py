@@ -317,8 +317,11 @@ def test_the_sample_car_refuels_and_its_log_is_read(demo, pid):
     assert len(got["unmatched"]) == 1 and got["unmatched"][0]["paid"] == 20.0
     for r in got["refuels"]:
         if r["payments"]:
-            # the receipt's litres are what really went in: more than the rise the two snapshots saw
-            assert r["paid_litres"] >= r["litres"]
+            # the receipt's litres are what really went in: more than the rise the two snapshots saw (a car fed by
+            # its trip logs reads the level standing just before and after, so the two agree to the gauge's step)
+            assert r["paid_litres"] >= r["litres"] - (
+                0.5 if profile.trip_log_car else 0
+            )
     chained = [r for r in got["refuels"] if r["l_per_100km_since_previous"] is not None]
     assert chained and all(3 < r["l_per_100km_since_previous"] < 15 for r in chained)
 

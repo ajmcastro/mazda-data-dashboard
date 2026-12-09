@@ -179,6 +179,7 @@ export class DataController {
       first_day: p.manifest.first_data_day,
       last_day: p.manifest.last_data_day,
       trip_logs: (p.manifest.tables.obd_trips?.rows ?? 0) > 0, // a pack made before M74 has no trip logs
+      data_source: p.manifest.model.data_source ?? 'mazda', // M80; a pack made before: Mazda's exports
     }))
     this.api.setModels(models)
     return models

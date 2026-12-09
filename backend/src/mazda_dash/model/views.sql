@@ -192,9 +192,317 @@ SELECT s.transaction_id, s.ecu, s.dtc_code, s.failure_type, s.record_number,
 FROM dtc_snapshots s
 JOIN dtc_snapshot_values v USING (transaction_id, ecu, raw_dtc, record_number);
 
+-- ------------------------------------------------------------ OBD trip logs (M74)
+-- Drives logged with an OBD adapter (obd_trips / obd_readings, loaded from the OBDLink app's .dlg files). The
+-- file's times are the car's LOCAL time: one timezone() call turns them into UTC (as v_tire_snapshots). A
+-- reading's time is the drive's UTC start plus its seconds from the start. PIDs are named '01.<pid>'
+-- (the column is `pid`, never `signal`, so they are never taken for Mazda's signals).
+CREATE OR REPLACE VIEW v_obd_trips AS
+WITH c AS (SELECT coalesce(max(value) FILTER (WHERE key = 'car_timezone'), 'UTC') AS zone FROM ref_settings)
+SELECT t.trip_id, t.vin, t.source_file, t.started_local, t.ended_local,
+       make_timestamp(epoch_us(timezone(c.zone, t.started_local))) AS start_utc,
+       make_timestamp(epoch_us(timezone(c.zone, t.ended_local))) AS end_utc,
+       round((epoch_us(t.ended_local) - epoch_us(t.started_local)) / 1000000.0, 1) AS duration_s,
+       t.app_km, t.app_fuel_l, t.app_idle_s, t.signals
+FROM obd_trips t CROSS JOIN c;
+
+-- M80: the distance driven between two logged drives that no log saw: the rise of PID 01.31 (distance since the
+-- diagnostic codes were cleared, which counts every km) from the end of one drive to the start of the next. NULL
+-- for the first drive, a drive without 01.31, or across a fall of the counter (codes cleared).
+CREATE OR REPLACE VIEW v_obd_gaps AS
+WITH c AS (
+    SELECT t.trip_id, t.start_utc,
+           arg_min(r.value, r.t_s) FILTER (WHERE r.pid = '01.31') AS c_start,
+           arg_max(r.value, r.t_s) FILTER (WHERE r.pid = '01.31') AS c_end
+    FROM v_obd_trips t LEFT JOIN obd_readings r ON r.trip_id = t.trip_id AND r.pid = '01.31'
+    GROUP BY t.trip_id, t.start_utc
+), g AS (SELECT *, lag(c_end) OVER (ORDER BY start_utc, trip_id) AS before FROM c)
+SELECT trip_id, start_utc, CASE WHEN c_start >= before THEN c_start - before END AS unlogged_km
+FROM g;
+
+-- One row per pass of the adapter over its PIDs (`frame`), with the speed, engine speed, fuel rate and gear of
+-- that pass; a value missing from a pass is the last one read before it in the drive. `dt` = seconds to the
+-- next pass, NULL across a silence of more than 30 s (the log paused) or after the last pass.
+CREATE OR REPLACE VIEW v_obd_frames AS
+WITH f AS (
+    SELECT trip_id, frame, min(t_s) AS t_s,
+           max(value) FILTER (WHERE pid = '01.0D') AS speed,
+           max(value) FILTER (WHERE pid = '01.0C') AS rpm,
+           max(value) FILTER (WHERE pid = '01.A4.1') AS gear
+    FROM obd_readings GROUP BY trip_id, frame
+), g AS (
+    SELECT trip_id, frame, t_s,
+           last_value(speed IGNORE NULLS) OVER w AS speed_kmh,
+           last_value(rpm IGNORE NULLS) OVER w AS rpm,
+           last_value(gear IGNORE NULLS) OVER w AS gear,
+           lead(t_s) OVER (PARTITION BY trip_id ORDER BY t_s, frame) - t_s AS gap
+    FROM f
+    WINDOW w AS (PARTITION BY trip_id ORDER BY t_s, frame ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+)
+SELECT trip_id, frame, t_s, speed_kmh, rpm, gear, CASE WHEN gap <= 30 THEN gap END AS dt
+FROM g;
+
+-- What one drive's log says: distance (the odometer PID, else the speed over time), litres from the fuel rate
+-- PID (trapezoids between readings, not across a silence of more than 30 s), time standing with the engine
+-- running and with it stopped, coolant at start and end and when it first reached 80 C (NULL when it started
+-- at 80 or more, or never got there), the lowest adapter voltage in the first minute (the start), the median
+-- voltage of the engine's control module, the mild-hybrid battery's charge at start and end and the median
+-- long-term fuel trim. A figure whose PIDs the car does not send is NULL.
+CREATE OR REPLACE VIEW v_obd_trip_summary AS
+WITH r AS (SELECT trip_id, pid, t_s, value FROM obd_readings),
+fuel AS (
+    SELECT trip_id, sum((value + prev) / 2 * (t_s - prev_t) / 3600) AS litres
+    FROM (SELECT trip_id, t_s, value, lag(value) OVER w AS prev, lag(t_s) OVER w AS prev_t
+          FROM r WHERE pid = '01.5E' WINDOW w AS (PARTITION BY trip_id ORDER BY t_s))
+    WHERE prev IS NOT NULL AND t_s - prev_t <= 30
+    GROUP BY trip_id
+),
+-- M76: a car that sends no fuel rate (the MX-5) has its litres estimated from the mass air flow (g/s): petrol
+-- burnt at the commanded equivalence ratio (01.44, the last one read; 1 when not sent) of a stoichiometric
+-- 14.7:1, at 745 g per litre. Same trapezoids and gaps as the fuel rate.
+air AS (
+    SELECT trip_id, sum((value + prev) / 2 * (t_s - prev_t) / 3600) AS litres
+    FROM (SELECT trip_id, t_s, value, lag(value) OVER w AS prev, lag(t_s) OVER w AS prev_t
+          FROM (SELECT trip_id, t_s,
+                       maf * 3600 / (14.7 * CASE WHEN ratio > 0 THEN ratio ELSE 1 END * 745) AS value
+                FROM (SELECT trip_id, pid, t_s, value AS maf,
+                             last_value(CASE WHEN pid = '01.44' THEN value END IGNORE NULLS) OVER (
+                                 PARTITION BY trip_id ORDER BY t_s, pid
+                                 ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ratio
+                      FROM r WHERE pid IN ('01.10', '01.44'))
+                WHERE pid = '01.10')
+          WINDOW w AS (PARTITION BY trip_id ORDER BY t_s))
+    WHERE prev IS NOT NULL AND t_s - prev_t <= 30
+    GROUP BY trip_id
+),
+frames AS (
+    SELECT trip_id,
+           sum(speed_kmh * dt) / 3600 AS speed_km,
+           sum(dt) FILTER (WHERE speed_kmh = 0 AND rpm > 0) AS idle_s,
+           sum(dt) FILTER (WHERE speed_kmh = 0 AND rpm = 0) AS engine_off_s,
+           sum(dt) FILTER (WHERE speed_kmh > 0) AS moving_s
+    FROM v_obd_frames GROUP BY trip_id
+),
+p AS (
+    SELECT trip_id,
+           count(*) AS readings,
+           arg_min(value, t_s) FILTER (WHERE pid = '01.A6') AS odo_start,
+           arg_max(value, t_s) FILTER (WHERE pid = '01.A6') AS odo_end,
+           max(value) FILTER (WHERE pid = '01.0D') AS max_speed_kmh,
+           arg_min(value, t_s) FILTER (WHERE pid = '01.05') AS coolant_start_c,
+           arg_max(value, t_s) FILTER (WHERE pid = '01.05') AS coolant_end_c,
+           min(t_s) FILTER (WHERE pid = '01.05' AND value >= 80) AS warm_at_s,
+           -- M78: only when the adapter's voltage moves during the drive (some logs hold one fixed value)
+           CASE WHEN min(value) FILTER (WHERE pid = 'adapter_voltage')
+                     < max(value) FILTER (WHERE pid = 'adapter_voltage')
+                THEN min(value) FILTER (WHERE pid = 'adapter_voltage' AND t_s <= 60) END AS start_voltage_min,
+           median(value) FILTER (WHERE pid = '01.42') AS module_voltage_median,
+           arg_min(value, t_s) FILTER (WHERE pid = '01.5B') AS hybrid_soc_start,
+           arg_max(value, t_s) FILTER (WHERE pid = '01.5B') AS hybrid_soc_end,
+           median(value) FILTER (WHERE pid = '01.07') AS ltft_median,
+           count(*) FILTER (WHERE pid = '01.5E') AS fuel_rate_readings,
+           count(*) FILTER (WHERE pid = '01.10') AS air_flow_readings
+    FROM r GROUP BY trip_id
+),
+s AS (
+    SELECT t.*, p.readings, p.odo_start, p.odo_end, p.max_speed_kmh, p.coolant_start_c, p.coolant_end_c,
+           p.warm_at_s, p.start_voltage_min, p.module_voltage_median, p.hybrid_soc_start, p.hybrid_soc_end,
+           p.ltft_median, f.speed_km, f.idle_s, f.engine_off_s, f.moving_s,
+           CASE WHEN p.fuel_rate_readings > 1 THEN coalesce(fu.litres, 0)
+                WHEN p.air_flow_readings > 1 THEN coalesce(ai.litres, 0) END AS litres,
+           CASE WHEN p.fuel_rate_readings > 1 THEN 'fuel_rate'
+                WHEN p.air_flow_readings > 1 THEN 'air_flow' END AS fuel_from,
+           CASE WHEN p.odo_end >= p.odo_start AND p.odo_end - p.odo_start > 0 THEN p.odo_end - p.odo_start
+                ELSE f.speed_km END AS km_raw,
+           CASE WHEN p.odo_end >= p.odo_start AND p.odo_end - p.odo_start > 0 THEN 'odometer'
+                WHEN f.speed_km IS NOT NULL THEN 'speed' END AS km_from
+    FROM v_obd_trips t
+    LEFT JOIN p ON p.trip_id = t.trip_id
+    LEFT JOIN frames f ON f.trip_id = t.trip_id
+    LEFT JOIN fuel fu ON fu.trip_id = t.trip_id
+    LEFT JOIN air ai ON ai.trip_id = t.trip_id
+)
+SELECT trip_id, vin, source_file, start_utc, end_utc, duration_s, signals, coalesce(readings, 0) AS readings,
+       round(odo_start, 1) AS odometer_start_km, round(odo_end, 1) AS odometer_end_km,
+       round(km_raw, 2) AS km, km_from,
+       round(litres, 3) AS litres, fuel_from,
+       CASE WHEN km_raw >= 1 AND litres IS NOT NULL THEN round(100 * litres / km_raw, 1) END AS l_per_100km,
+       round(idle_s) AS idle_s, round(engine_off_s) AS engine_off_s, round(moving_s) AS moving_s,
+       CASE WHEN moving_s > 0 THEN round(km_raw / (moving_s / 3600), 1) END AS moving_speed_kmh,
+       round(max_speed_kmh) AS max_speed_kmh,
+       round(coolant_start_c) AS coolant_start_c, round(coolant_end_c) AS coolant_end_c,
+       CASE WHEN coolant_start_c < 80 THEN round(warm_at_s) END AS warm_after_s,
+       round(start_voltage_min, 2) AS start_voltage_min, round(module_voltage_median, 2) AS module_voltage_median,
+       round(hybrid_soc_start, 1) AS hybrid_soc_start, round(hybrid_soc_end, 1) AS hybrid_soc_end,
+       round(ltft_median, 2) AS ltft_median,
+       round(app_km, 2) AS app_km, round(app_fuel_l, 3) AS app_fuel_l, round(app_idle_s) AS app_idle_s
+FROM s;
+
+-- ---- M78: more from the trip logs. One row per pass of the adapter with the values a figure needs, the last
+-- one read carried forward (as v_obd_frames does for speed, RPM and gear), and three values worked out from them:
+--   fuel_lh   l/h: the fuel rate PID when the drive has one, else from the mass air flow (as v_obd_trip_summary)
+--   power_kw  (actual - friction torque %) x the car's reference torque x RPM: the car's own torque values
+--   boost_kpa the manifold pressure above the barometric one (01.87.1, else 01.0B)
+CREATE OR REPLACE VIEW v_obd_frame_values AS
+WITH f AS (
+    SELECT trip_id, frame,
+           max(value) FILTER (WHERE pid = '01.5E') AS fuel_rate,
+           max(value) FILTER (WHERE pid = '01.10') AS maf,
+           max(value) FILTER (WHERE pid = '01.44') AS ratio,
+           max(value) FILTER (WHERE pid = '01.04') AS load,
+           max(value) FILTER (WHERE pid = '01.49') AS pedal,
+           max(value) FILTER (WHERE pid = '01.03') AS fuel_status,
+           max(value) FILTER (WHERE pid = '01.62') AS torque,
+           max(value) FILTER (WHERE pid = '01.8E') AS friction,
+           max(value) FILTER (WHERE pid = '01.63') AS ref_torque,
+           max(value) FILTER (WHERE pid = '01.9A.4') AS current,
+           max(value) FILTER (WHERE pid = '01.87.1') AS map_a,
+           max(value) FILTER (WHERE pid = '01.0B') AS map_b,
+           max(value) FILTER (WHERE pid = '01.33') AS baro
+    FROM obd_readings GROUP BY trip_id, frame
+), c AS (
+    SELECT v.trip_id, v.frame, v.t_s, v.speed_kmh, v.rpm, v.dt,
+           lead(v.speed_kmh) OVER o AS next_speed,
+           count(f.fuel_rate) OVER (PARTITION BY v.trip_id) > 0 AS has_rate,
+           last_value(f.fuel_rate IGNORE NULLS) OVER w AS fuel_rate,
+           last_value(f.maf IGNORE NULLS) OVER w AS maf,
+           last_value(f.ratio IGNORE NULLS) OVER w AS ratio,
+           last_value(f.load IGNORE NULLS) OVER w AS load,
+           last_value(f.pedal IGNORE NULLS) OVER w AS pedal,
+           last_value(f.fuel_status IGNORE NULLS) OVER w AS fuel_status,
+           last_value(f.torque IGNORE NULLS) OVER w AS torque,
+           last_value(f.friction IGNORE NULLS) OVER w AS friction,
+           last_value(f.ref_torque IGNORE NULLS) OVER w AS ref_torque,
+           last_value(f.current IGNORE NULLS) OVER w AS current_a,
+           last_value(coalesce(f.map_a, f.map_b) IGNORE NULLS) OVER w AS map_kpa,
+           last_value(f.baro IGNORE NULLS) OVER w AS baro_kpa
+    FROM v_obd_frames v JOIN f ON f.trip_id = v.trip_id AND f.frame = v.frame
+    WINDOW w AS (PARTITION BY v.trip_id ORDER BY v.t_s, v.frame ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),
+           o AS (PARTITION BY v.trip_id ORDER BY v.t_s, v.frame)
+)
+SELECT trip_id, frame, t_s, speed_kmh, rpm, dt, next_speed, load, pedal, fuel_status, current_a,
+       CASE WHEN has_rate THEN fuel_rate
+            WHEN maf IS NOT NULL THEN maf * 3600 / (14.7 * CASE WHEN ratio > 0 THEN ratio ELSE 1 END * 745) END
+           AS fuel_lh,
+       has_rate,
+       CASE WHEN torque IS NOT NULL AND ref_torque > 0 AND rpm IS NOT NULL
+            THEN greatest(0, (torque - coalesce(friction, 0)) / 100 * ref_torque * rpm * 2 * pi() / 60 / 1000) END
+           AS power_kw,
+       CASE WHEN map_kpa IS NOT NULL AND baro_kpa IS NOT NULL THEN map_kpa - baro_kpa END AS boost_kpa
+FROM c;
+
+-- The drive by speed band: time, distance and litres (from the passes, so a band's litres may differ from the
+-- drive's total by a few hundredths). Band 0 = standing.
+CREATE OR REPLACE VIEW v_obd_speed_bands AS
+SELECT trip_id,
+       CASE WHEN speed_kmh = 0 THEN 0 WHEN speed_kmh < 30 THEN 1 WHEN speed_kmh < 60 THEN 2
+            WHEN speed_kmh < 90 THEN 3 ELSE 4 END AS band,
+       round(sum(dt)) AS seconds,
+       round(sum(speed_kmh * dt) / 3600, 2) AS km,
+       round(sum(fuel_lh * dt) / 3600, 3) AS litres,
+       count(fuel_lh) > 0 AS has_fuel
+FROM v_obd_frame_values
+WHERE dt IS NOT NULL AND speed_kmh IS NOT NULL
+GROUP BY ALL;
+
+-- Time with the engine turning at each engine speed (500 rpm steps) and load (10 % steps).
+CREATE OR REPLACE VIEW v_obd_engine_map AS
+SELECT trip_id, CAST(floor(rpm / 500) * 500 AS INTEGER) AS rpm_from,
+       CAST(least(90, floor(load / 10) * 10) AS INTEGER) AS load_from, round(sum(dt)) AS seconds
+FROM v_obd_frame_values
+WHERE dt IS NOT NULL AND rpm > 0 AND load IS NOT NULL
+GROUP BY ALL;
+
+-- Time at each accelerator pedal position as the car reports it (5-point steps; the sensor never reads 0).
+CREATE OR REPLACE VIEW v_obd_pedal AS
+SELECT trip_id, CAST(floor(pedal / 5) * 5 AS INTEGER) AS pedal_from, round(sum(dt)) AS seconds
+FROM v_obd_frame_values
+WHERE dt IS NOT NULL AND rpm > 0 AND pedal IS NOT NULL
+GROUP BY ALL;
+
+-- A car that does not report its gear (the MX-5): the ratio of speed to engine speed while driving steadily, in
+-- bins 4 % wide; a bin holding the most of its neighbourhood (two bins either side), with 3 % of the steady
+-- passes and 5 at least, is a group (a gear, estimated), and a weaker group within three bins of a stronger one
+-- is dropped. Each steady pass goes to the group within two bins. `clear` = two groups or more holding 70 % of
+-- the steady time. Never for a car that reports its gear.
+CREATE OR REPLACE VIEW v_obd_gear_estimate AS
+WITH s AS (
+    SELECT f.trip_id, f.dt, round(ln(f.speed_kmh * 1000 / f.rpm) / 0.04) AS bin
+    FROM (SELECT *, lag(speed_kmh) OVER (PARTITION BY trip_id ORDER BY t_s, frame) AS prev FROM v_obd_frame_values) f
+    WHERE f.dt IS NOT NULL AND f.speed_kmh >= 10 AND f.rpm >= 900
+      AND abs(f.next_speed - f.speed_kmh) <= 3 AND abs(f.speed_kmh - f.prev) <= 3
+      AND NOT EXISTS (SELECT 1 FROM obd_readings g WHERE g.trip_id = f.trip_id AND g.pid = '01.A4.1')
+), h AS (
+    SELECT trip_id, bin, count(*) AS n, sum(dt) AS secs,
+           sum(count(*)) OVER (PARTITION BY trip_id) AS total
+    FROM s GROUP BY trip_id, bin
+), raw AS (
+    SELECT trip_id, bin, n FROM (
+        SELECT *, max(n) OVER (PARTITION BY trip_id ORDER BY bin RANGE BETWEEN 2 PRECEDING AND 2 FOLLOWING) AS around
+        FROM h)
+    WHERE n = around AND n >= 5 AND n >= 0.03 * total
+), peaks AS (
+    SELECT a.trip_id, a.bin FROM raw a
+    WHERE NOT EXISTS (SELECT 1 FROM raw b WHERE b.trip_id = a.trip_id AND b.bin <> a.bin AND abs(b.bin - a.bin) <= 3
+                      AND (b.n > a.n OR (b.n = a.n AND b.bin < a.bin)))
+), g AS (
+    SELECT p.trip_id, p.bin, sum(s.dt) AS secs
+    FROM peaks p JOIN s ON s.trip_id = p.trip_id AND abs(s.bin - p.bin) <= 2
+    GROUP BY p.trip_id, p.bin
+), t AS (SELECT trip_id, sum(dt) AS steady FROM s GROUP BY trip_id)
+SELECT g.trip_id, CAST(row_number() OVER (PARTITION BY g.trip_id ORDER BY g.bin) AS INTEGER) AS k,
+       round(exp(g.bin * 0.04), 1) AS kmh_per_1000rpm, round(g.secs) AS seconds,
+       count(*) OVER (PARTITION BY g.trip_id) >= 2
+           AND sum(g.secs) OVER (PARTITION BY g.trip_id) >= 0.7 * t.steady AS clear
+FROM g JOIN t USING (trip_id);
+
+-- One drive's further figures (M78); each NULL when the car did not send what it needs.
+CREATE OR REPLACE VIEW v_obd_trip_more AS
+WITH fv AS (
+    SELECT trip_id,
+           round(sum(fuel_lh * dt) FILTER (WHERE speed_kmh = 0) / 3600, 3) AS litres_standing,
+           round(sum(fuel_lh * dt) FILTER (WHERE speed_kmh > 0) / 3600, 3) AS litres_moving,
+           round(sum(dt) FILTER (WHERE speed_kmh > 0 AND next_speed < speed_kmh)) AS slowing_s,
+           round(sum(dt) FILTER (WHERE speed_kmh > 0 AND next_speed < speed_kmh AND (
+               (has_rate AND fuel_lh = 0) OR (NOT has_rate AND fuel_status = 4)))) AS fuel_cut_s,
+           bool_or(has_rate) OR bool_or(fuel_status IS NOT NULL) AS fuel_cut_known,
+           round(max(power_kw), 1) AS power_max_kw,
+           round(sum(current_a * dt) FILTER (WHERE current_a > 0) / 3600, 2) AS ah_positive,
+           round(-sum(current_a * dt) FILTER (WHERE current_a < 0) / 3600, 2) AS ah_negative,
+           round(median(current_a) FILTER (WHERE speed_kmh > 0 AND next_speed < speed_kmh - 3), 1) AS current_slowing_a,
+           round(median(current_a) FILTER (WHERE next_speed > speed_kmh + 3), 1) AS current_speeding_up_a,
+           round(max(boost_kpa), 1) AS boost_max_kpa
+    FROM v_obd_frame_values GROUP BY trip_id  -- a pass without a duration adds nothing to a sum
+), p AS (
+    SELECT trip_id,
+           arg_min(value, t_s) FILTER (WHERE pid = '01.8B.6') AS dpf_start,
+           arg_max(value, t_s) FILTER (WHERE pid = '01.8B.6') AS dpf_end,
+           max(value) FILTER (WHERE pid = '01.8B.2') AS dpf_regen,
+           max(value) FILTER (WHERE pid = '01.7A.1') AS dpf_dp_max,
+           arg_min(value, t_s) FILTER (WHERE pid = '01.0F') AS intake_start_c,
+           max(value) FILTER (WHERE pid = '01.3C') AS catalyst_max_c,
+           max(value) FILTER (WHERE pid = '01.31') AS since_clear_km,
+           max(value) FILTER (WHERE pid = '01.30') AS since_clear_warmups
+    FROM obd_readings GROUP BY trip_id
+)
+SELECT t.trip_id, fv.litres_standing, fv.litres_moving, fv.slowing_s,
+       CASE WHEN fv.fuel_cut_known THEN coalesce(fv.fuel_cut_s, 0) END AS fuel_cut_s,
+       fv.power_max_kw, fv.ah_positive, fv.ah_negative, fv.current_slowing_a, fv.current_speeding_up_a,
+       CASE WHEN fv.boost_max_kpa > 5 THEN fv.boost_max_kpa END AS boost_max_kpa,
+       round(p.dpf_start, 1) AS dpf_start, round(p.dpf_end, 1) AS dpf_end,
+       CASE WHEN p.dpf_regen IS NOT NULL THEN p.dpf_regen > 0 END AS dpf_regen,
+       round(p.dpf_dp_max, 2) AS dpf_dp_max,
+       round(p.intake_start_c) AS intake_start_c, round(p.catalyst_max_c) AS catalyst_max_c,
+       round(p.since_clear_km) AS since_clear_km, round(p.since_clear_warmups) AS since_clear_warmups,
+       round(g.unlogged_km) AS unlogged_km_before
+FROM v_obd_trips t LEFT JOIN fv ON fv.trip_id = t.trip_id LEFT JOIN p ON p.trip_id = t.trip_id
+LEFT JOIN v_obd_gaps g ON g.trip_id = t.trip_id;
+
+
 -- ---------------------------------------------------------- vehicle status
--- One row per remote-status snapshot (rts). Invalid readings become NULL.
-CREATE OR REPLACE VIEW v_vehicle_status AS
+-- One row per remote-status snapshot (rts). Invalid readings become NULL. Mazda's snapshots only: v_vehicle_status
+-- (below) adds, for a car fed by its trip logs (M80), two reports per logged drive.
+CREATE OR REPLACE VIEW v_mazda_status AS
 SELECT created_at,
        max(value_num) FILTER (WHERE signal = 'ododispvalue' AND valid IS NOT FALSE) AS odometer_km,
        max(value_num) FILTER (WHERE signal = 'fuelsegementdactl' AND valid IS NOT FALSE)
@@ -214,6 +522,88 @@ SELECT created_at,
 FROM signal_readings
 WHERE source = 'rts'
 GROUP BY created_at;
+
+-- M80: a car that will never have a Mazda export (`data_source: trip_logs` in its model.yaml, in ref_settings) gets
+-- TWO STATUS REPORTS PER LOGGED DRIVE, at its start and its end, made from its trip log, so every view built on
+-- v_vehicle_status (the odometer, trips and their consumption, fill-ups, when the car is used, the forecasts) works
+-- for it unchanged. For any other car this view is empty, and its trip logs never reach those views (M74).
+--   odometer      the owner's reading (`odometer` in settings.yaml) for the first drive logged after it, then
+--                 carried forward by PID 01.31 (distance since codes cleared, which counts every km driven, logged
+--                 or not); a drive's own distance where 01.31 is missing; a fall of 01.31 (codes cleared) adds 0.
+--   fuel level    the median of 01.2F while standing before the drive moves off, and after its last stop (the
+--                 level slops about while driving); none when the drive has no such time.
+--   trip counter  the logged drives' km, litres (fuel rate, else air flow) and moving time added up, as a trip
+--                 counter that is never reset, so a "stretch" between the two reports of a drive is that drive.
+CREATE OR REPLACE VIEW v_obd_status AS
+WITH cfg AS (
+    SELECT coalesce(max(value) FILTER (WHERE key = 'data_source'), 'mazda') AS source,
+           try_cast(max(value) FILTER (WHERE key = 'odometer_anchor_km') AS DOUBLE) AS anchor_km,
+           try_cast(max(value) FILTER (WHERE key = 'odometer_anchor_at') AS TIMESTAMP) AS anchor_at
+    FROM ref_settings
+), moves AS (
+    SELECT trip_id, min(t_s) FILTER (WHERE speed_kmh > 0) AS first_move, max(t_s) FILTER (WHERE speed_kmh > 0) AS last_move
+    FROM v_obd_frames GROUP BY trip_id
+), r AS (
+    SELECT o.trip_id,
+           arg_min(o.value, o.t_s) FILTER (WHERE o.pid = '01.31') AS c_start,
+           arg_max(o.value, o.t_s) FILTER (WHERE o.pid = '01.31') AS c_end,
+           median(o.value) FILTER (WHERE o.pid = '01.2F' AND o.t_s < m.first_move) AS level_start,
+           median(o.value) FILTER (WHERE o.pid = '01.2F' AND o.t_s > m.last_move) AS level_end
+    FROM obd_readings o LEFT JOIN moves m ON m.trip_id = o.trip_id
+    GROUP BY o.trip_id
+), d AS (
+    SELECT t.trip_id, t.started_local, t.start_utc, t.end_utc,
+           coalesce(s.km, 0) AS km, coalesce(s.litres, 0) AS litres, coalesce(s.moving_s, 0) AS moving_s,
+           r.level_start, r.level_end,
+           CASE WHEN r.c_end >= r.c_start THEN r.c_end - r.c_start ELSE coalesce(s.km, 0) END AS inc_drive,
+           r.c_start - lag(r.c_end) OVER w AS gap_raw
+    FROM v_obd_trips t JOIN v_obd_trip_summary s ON s.trip_id = t.trip_id LEFT JOIN r ON r.trip_id = t.trip_id
+    WINDOW w AS (ORDER BY t.start_utc, t.trip_id)
+), c AS (
+    SELECT d.*, cfg.anchor_km,
+           cfg.anchor_at IS NOT NULL AND d.started_local >= cfg.anchor_at AS anchored,
+           sum(d.km) OVER w AS cum_km, sum(d.litres) OVER w AS cum_l, sum(d.moving_s) OVER w AS cum_s
+    FROM d CROSS JOIN cfg WHERE cfg.source = 'trip_logs'
+    WINDOW w AS (ORDER BY d.start_utc, d.trip_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+), o AS (
+    SELECT c.*,
+           -- driving between this drive and the previous logged one (the counter's rise; none before the first
+           -- drive after the reading, and none across a reset), then the drive itself
+           CASE WHEN row_number() OVER a = 1 THEN 0 ELSE greatest(coalesce(gap_raw, 0), 0) END AS inc_before
+    FROM c WINDOW a AS (PARTITION BY anchored ORDER BY start_utc, trip_id)
+), odo AS (
+    SELECT o.*,
+           CASE WHEN anchored THEN anchor_km + sum(inc_before + inc_drive) OVER a - inc_drive END AS odo_start
+    FROM o WINDOW a AS (PARTITION BY anchored ORDER BY start_utc, trip_id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
+)
+-- a drive's start carries the counters of the drive before it, the very same values (no rounding apart), so the
+-- time between two drives is never a stretch of its own
+, b AS (
+    SELECT *, coalesce(lag(cum_km) OVER w, 0) AS km0, coalesce(lag(cum_l) OVER w, 0) AS l0,
+           coalesce(lag(cum_s) OVER w, 0) AS s0
+    FROM odo WINDOW w AS (ORDER BY start_utc, trip_id)
+)
+SELECT start_utc AS created_at, round(odo_start, 1) AS odometer_km, level_start AS fuel_level_pct,
+       CAST(NULL AS DOUBLE) AS range_km,
+       km0 AS trip_km, s0 AS trip_seconds,
+       CASE WHEN l0 > 0 THEN km0 / l0 END AS trip_km_per_l,
+       CASE WHEN km0 > 0 THEN 100 * l0 / km0 END AS trip_l_per_100km_raw
+FROM b
+UNION ALL
+SELECT end_utc, round(odo_start + inc_drive, 1), level_end, NULL, cum_km, cum_s,
+       CASE WHEN cum_l > 0 THEN cum_km / cum_l END,
+       CASE WHEN cum_km > 0 THEN 100 * cum_l / cum_km END
+FROM b;
+
+-- Every status report the shared views read: Mazda's snapshots, and for a car fed by its trip logs those of
+-- v_obd_status (the columns it cannot fill are NULL: engine state, tires).
+CREATE OR REPLACE VIEW v_vehicle_status AS
+SELECT * FROM v_mazda_status
+UNION ALL
+SELECT created_at, odometer_km, fuel_level_pct, range_km, trip_km, trip_seconds, trip_km_per_l,
+       trip_l_per_100km_raw, CAST(NULL AS DOUBLE) AS engine_state, CAST(NULL AS DOUBLE) AS tire_fl_kpa,
+       CAST(NULL AS DOUBLE) AS tire_fr_kpa, CAST(NULL AS DOUBLE) AS tire_rl_kpa, CAST(NULL AS DOUBLE) AS tire_rr_kpa
+FROM v_obd_status;
 
 -- When the car MEASURED the tire pressures of each status snapshot. The car sends the time as five
 -- numbers (year, month, day, hour, minute) in its own LOCAL time, so ref_settings.car_timezone turns it
@@ -775,297 +1165,6 @@ SELECT ecu, dtc_code, record_number, snapshot_at, signal,
 FROM v_dtc_snapshot_signals
 GROUP BY ecu, dtc_code, record_number, snapshot_at, signal;
 
--- ------------------------------------------------------------ OBD trip logs (M74)
--- Drives logged with an OBD adapter (obd_trips / obd_readings, loaded from the OBDLink app's .dlg files). The
--- file's times are the car's LOCAL time: one timezone() call turns them into UTC (as v_tire_snapshots). A
--- reading's time is the drive's UTC start plus its seconds from the start. PIDs are named '01.<pid>'
--- (the column is `pid`, never `signal`, so they are never taken for Mazda's signals).
-CREATE OR REPLACE VIEW v_obd_trips AS
-WITH c AS (SELECT coalesce(max(value) FILTER (WHERE key = 'car_timezone'), 'UTC') AS zone FROM ref_settings)
-SELECT t.trip_id, t.vin, t.source_file, t.started_local, t.ended_local,
-       make_timestamp(epoch_us(timezone(c.zone, t.started_local))) AS start_utc,
-       make_timestamp(epoch_us(timezone(c.zone, t.ended_local))) AS end_utc,
-       round((epoch_us(t.ended_local) - epoch_us(t.started_local)) / 1000000.0, 1) AS duration_s,
-       t.app_km, t.app_fuel_l, t.app_idle_s, t.signals
-FROM obd_trips t CROSS JOIN c;
-
--- One row per pass of the adapter over its PIDs (`frame`), with the speed, engine speed, fuel rate and gear of
--- that pass; a value missing from a pass is the last one read before it in the drive. `dt` = seconds to the
--- next pass, NULL across a silence of more than 30 s (the log paused) or after the last pass.
-CREATE OR REPLACE VIEW v_obd_frames AS
-WITH f AS (
-    SELECT trip_id, frame, min(t_s) AS t_s,
-           max(value) FILTER (WHERE pid = '01.0D') AS speed,
-           max(value) FILTER (WHERE pid = '01.0C') AS rpm,
-           max(value) FILTER (WHERE pid = '01.A4.1') AS gear
-    FROM obd_readings GROUP BY trip_id, frame
-), g AS (
-    SELECT trip_id, frame, t_s,
-           last_value(speed IGNORE NULLS) OVER w AS speed_kmh,
-           last_value(rpm IGNORE NULLS) OVER w AS rpm,
-           last_value(gear IGNORE NULLS) OVER w AS gear,
-           lead(t_s) OVER (PARTITION BY trip_id ORDER BY t_s, frame) - t_s AS gap
-    FROM f
-    WINDOW w AS (PARTITION BY trip_id ORDER BY t_s, frame ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)
-)
-SELECT trip_id, frame, t_s, speed_kmh, rpm, gear, CASE WHEN gap <= 30 THEN gap END AS dt
-FROM g;
-
--- What one drive's log says: distance (the odometer PID, else the speed over time), litres from the fuel rate
--- PID (trapezoids between readings, not across a silence of more than 30 s), time standing with the engine
--- running and with it stopped, coolant at start and end and when it first reached 80 C (NULL when it started
--- at 80 or more, or never got there), the lowest adapter voltage in the first minute (the start), the median
--- voltage of the engine's control module, the mild-hybrid battery's charge at start and end and the median
--- long-term fuel trim. A figure whose PIDs the car does not send is NULL.
-CREATE OR REPLACE VIEW v_obd_trip_summary AS
-WITH r AS (SELECT trip_id, pid, t_s, value FROM obd_readings),
-fuel AS (
-    SELECT trip_id, sum((value + prev) / 2 * (t_s - prev_t) / 3600) AS litres
-    FROM (SELECT trip_id, t_s, value, lag(value) OVER w AS prev, lag(t_s) OVER w AS prev_t
-          FROM r WHERE pid = '01.5E' WINDOW w AS (PARTITION BY trip_id ORDER BY t_s))
-    WHERE prev IS NOT NULL AND t_s - prev_t <= 30
-    GROUP BY trip_id
-),
--- M76: a car that sends no fuel rate (the MX-5) has its litres estimated from the mass air flow (g/s): petrol
--- burnt at the commanded equivalence ratio (01.44, the last one read; 1 when not sent) of a stoichiometric
--- 14.7:1, at 745 g per litre. Same trapezoids and gaps as the fuel rate.
-air AS (
-    SELECT trip_id, sum((value + prev) / 2 * (t_s - prev_t) / 3600) AS litres
-    FROM (SELECT trip_id, t_s, value, lag(value) OVER w AS prev, lag(t_s) OVER w AS prev_t
-          FROM (SELECT trip_id, t_s,
-                       maf * 3600 / (14.7 * CASE WHEN ratio > 0 THEN ratio ELSE 1 END * 745) AS value
-                FROM (SELECT trip_id, pid, t_s, value AS maf,
-                             last_value(CASE WHEN pid = '01.44' THEN value END IGNORE NULLS) OVER (
-                                 PARTITION BY trip_id ORDER BY t_s, pid
-                                 ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS ratio
-                      FROM r WHERE pid IN ('01.10', '01.44'))
-                WHERE pid = '01.10')
-          WINDOW w AS (PARTITION BY trip_id ORDER BY t_s))
-    WHERE prev IS NOT NULL AND t_s - prev_t <= 30
-    GROUP BY trip_id
-),
-frames AS (
-    SELECT trip_id,
-           sum(speed_kmh * dt) / 3600 AS speed_km,
-           sum(dt) FILTER (WHERE speed_kmh = 0 AND rpm > 0) AS idle_s,
-           sum(dt) FILTER (WHERE speed_kmh = 0 AND rpm = 0) AS engine_off_s,
-           sum(dt) FILTER (WHERE speed_kmh > 0) AS moving_s
-    FROM v_obd_frames GROUP BY trip_id
-),
-p AS (
-    SELECT trip_id,
-           count(*) AS readings,
-           arg_min(value, t_s) FILTER (WHERE pid = '01.A6') AS odo_start,
-           arg_max(value, t_s) FILTER (WHERE pid = '01.A6') AS odo_end,
-           max(value) FILTER (WHERE pid = '01.0D') AS max_speed_kmh,
-           arg_min(value, t_s) FILTER (WHERE pid = '01.05') AS coolant_start_c,
-           arg_max(value, t_s) FILTER (WHERE pid = '01.05') AS coolant_end_c,
-           min(t_s) FILTER (WHERE pid = '01.05' AND value >= 80) AS warm_at_s,
-           -- M78: only when the adapter's voltage moves during the drive (some logs hold one fixed value)
-           CASE WHEN min(value) FILTER (WHERE pid = 'adapter_voltage')
-                     < max(value) FILTER (WHERE pid = 'adapter_voltage')
-                THEN min(value) FILTER (WHERE pid = 'adapter_voltage' AND t_s <= 60) END AS start_voltage_min,
-           median(value) FILTER (WHERE pid = '01.42') AS module_voltage_median,
-           arg_min(value, t_s) FILTER (WHERE pid = '01.5B') AS hybrid_soc_start,
-           arg_max(value, t_s) FILTER (WHERE pid = '01.5B') AS hybrid_soc_end,
-           median(value) FILTER (WHERE pid = '01.07') AS ltft_median,
-           count(*) FILTER (WHERE pid = '01.5E') AS fuel_rate_readings,
-           count(*) FILTER (WHERE pid = '01.10') AS air_flow_readings
-    FROM r GROUP BY trip_id
-),
-s AS (
-    SELECT t.*, p.readings, p.odo_start, p.odo_end, p.max_speed_kmh, p.coolant_start_c, p.coolant_end_c,
-           p.warm_at_s, p.start_voltage_min, p.module_voltage_median, p.hybrid_soc_start, p.hybrid_soc_end,
-           p.ltft_median, f.speed_km, f.idle_s, f.engine_off_s, f.moving_s,
-           CASE WHEN p.fuel_rate_readings > 1 THEN coalesce(fu.litres, 0)
-                WHEN p.air_flow_readings > 1 THEN coalesce(ai.litres, 0) END AS litres,
-           CASE WHEN p.fuel_rate_readings > 1 THEN 'fuel_rate'
-                WHEN p.air_flow_readings > 1 THEN 'air_flow' END AS fuel_from,
-           CASE WHEN p.odo_end >= p.odo_start AND p.odo_end - p.odo_start > 0 THEN p.odo_end - p.odo_start
-                ELSE f.speed_km END AS km_raw,
-           CASE WHEN p.odo_end >= p.odo_start AND p.odo_end - p.odo_start > 0 THEN 'odometer'
-                WHEN f.speed_km IS NOT NULL THEN 'speed' END AS km_from
-    FROM v_obd_trips t
-    LEFT JOIN p ON p.trip_id = t.trip_id
-    LEFT JOIN frames f ON f.trip_id = t.trip_id
-    LEFT JOIN fuel fu ON fu.trip_id = t.trip_id
-    LEFT JOIN air ai ON ai.trip_id = t.trip_id
-)
-SELECT trip_id, vin, source_file, start_utc, end_utc, duration_s, signals, coalesce(readings, 0) AS readings,
-       round(odo_start, 1) AS odometer_start_km, round(odo_end, 1) AS odometer_end_km,
-       round(km_raw, 2) AS km, km_from,
-       round(litres, 3) AS litres, fuel_from,
-       CASE WHEN km_raw >= 1 AND litres IS NOT NULL THEN round(100 * litres / km_raw, 1) END AS l_per_100km,
-       round(idle_s) AS idle_s, round(engine_off_s) AS engine_off_s, round(moving_s) AS moving_s,
-       CASE WHEN moving_s > 0 THEN round(km_raw / (moving_s / 3600), 1) END AS moving_speed_kmh,
-       round(max_speed_kmh) AS max_speed_kmh,
-       round(coolant_start_c) AS coolant_start_c, round(coolant_end_c) AS coolant_end_c,
-       CASE WHEN coolant_start_c < 80 THEN round(warm_at_s) END AS warm_after_s,
-       round(start_voltage_min, 2) AS start_voltage_min, round(module_voltage_median, 2) AS module_voltage_median,
-       round(hybrid_soc_start, 1) AS hybrid_soc_start, round(hybrid_soc_end, 1) AS hybrid_soc_end,
-       round(ltft_median, 2) AS ltft_median,
-       round(app_km, 2) AS app_km, round(app_fuel_l, 3) AS app_fuel_l, round(app_idle_s) AS app_idle_s
-FROM s;
-
--- ---- M78: more from the trip logs. One row per pass of the adapter with the values a figure needs, the last
--- one read carried forward (as v_obd_frames does for speed, RPM and gear), and three values worked out from them:
---   fuel_lh   l/h: the fuel rate PID when the drive has one, else from the mass air flow (as v_obd_trip_summary)
---   power_kw  (actual - friction torque %) x the car's reference torque x RPM: the car's own torque values
---   boost_kpa the manifold pressure above the barometric one (01.87.1, else 01.0B)
-CREATE OR REPLACE VIEW v_obd_frame_values AS
-WITH f AS (
-    SELECT trip_id, frame,
-           max(value) FILTER (WHERE pid = '01.5E') AS fuel_rate,
-           max(value) FILTER (WHERE pid = '01.10') AS maf,
-           max(value) FILTER (WHERE pid = '01.44') AS ratio,
-           max(value) FILTER (WHERE pid = '01.04') AS load,
-           max(value) FILTER (WHERE pid = '01.49') AS pedal,
-           max(value) FILTER (WHERE pid = '01.03') AS fuel_status,
-           max(value) FILTER (WHERE pid = '01.62') AS torque,
-           max(value) FILTER (WHERE pid = '01.8E') AS friction,
-           max(value) FILTER (WHERE pid = '01.63') AS ref_torque,
-           max(value) FILTER (WHERE pid = '01.9A.4') AS current,
-           max(value) FILTER (WHERE pid = '01.87.1') AS map_a,
-           max(value) FILTER (WHERE pid = '01.0B') AS map_b,
-           max(value) FILTER (WHERE pid = '01.33') AS baro
-    FROM obd_readings GROUP BY trip_id, frame
-), c AS (
-    SELECT v.trip_id, v.frame, v.t_s, v.speed_kmh, v.rpm, v.dt,
-           lead(v.speed_kmh) OVER o AS next_speed,
-           count(f.fuel_rate) OVER (PARTITION BY v.trip_id) > 0 AS has_rate,
-           last_value(f.fuel_rate IGNORE NULLS) OVER w AS fuel_rate,
-           last_value(f.maf IGNORE NULLS) OVER w AS maf,
-           last_value(f.ratio IGNORE NULLS) OVER w AS ratio,
-           last_value(f.load IGNORE NULLS) OVER w AS load,
-           last_value(f.pedal IGNORE NULLS) OVER w AS pedal,
-           last_value(f.fuel_status IGNORE NULLS) OVER w AS fuel_status,
-           last_value(f.torque IGNORE NULLS) OVER w AS torque,
-           last_value(f.friction IGNORE NULLS) OVER w AS friction,
-           last_value(f.ref_torque IGNORE NULLS) OVER w AS ref_torque,
-           last_value(f.current IGNORE NULLS) OVER w AS current_a,
-           last_value(coalesce(f.map_a, f.map_b) IGNORE NULLS) OVER w AS map_kpa,
-           last_value(f.baro IGNORE NULLS) OVER w AS baro_kpa
-    FROM v_obd_frames v JOIN f ON f.trip_id = v.trip_id AND f.frame = v.frame
-    WINDOW w AS (PARTITION BY v.trip_id ORDER BY v.t_s, v.frame ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),
-           o AS (PARTITION BY v.trip_id ORDER BY v.t_s, v.frame)
-)
-SELECT trip_id, frame, t_s, speed_kmh, rpm, dt, next_speed, load, pedal, fuel_status, current_a,
-       CASE WHEN has_rate THEN fuel_rate
-            WHEN maf IS NOT NULL THEN maf * 3600 / (14.7 * CASE WHEN ratio > 0 THEN ratio ELSE 1 END * 745) END
-           AS fuel_lh,
-       has_rate,
-       CASE WHEN torque IS NOT NULL AND ref_torque > 0 AND rpm IS NOT NULL
-            THEN greatest(0, (torque - coalesce(friction, 0)) / 100 * ref_torque * rpm * 2 * pi() / 60 / 1000) END
-           AS power_kw,
-       CASE WHEN map_kpa IS NOT NULL AND baro_kpa IS NOT NULL THEN map_kpa - baro_kpa END AS boost_kpa
-FROM c;
-
--- The drive by speed band: time, distance and litres (from the passes, so a band's litres may differ from the
--- drive's total by a few hundredths). Band 0 = standing.
-CREATE OR REPLACE VIEW v_obd_speed_bands AS
-SELECT trip_id,
-       CASE WHEN speed_kmh = 0 THEN 0 WHEN speed_kmh < 30 THEN 1 WHEN speed_kmh < 60 THEN 2
-            WHEN speed_kmh < 90 THEN 3 ELSE 4 END AS band,
-       round(sum(dt)) AS seconds,
-       round(sum(speed_kmh * dt) / 3600, 2) AS km,
-       round(sum(fuel_lh * dt) / 3600, 3) AS litres,
-       count(fuel_lh) > 0 AS has_fuel
-FROM v_obd_frame_values
-WHERE dt IS NOT NULL AND speed_kmh IS NOT NULL
-GROUP BY ALL;
-
--- Time with the engine turning at each engine speed (500 rpm steps) and load (10 % steps).
-CREATE OR REPLACE VIEW v_obd_engine_map AS
-SELECT trip_id, CAST(floor(rpm / 500) * 500 AS INTEGER) AS rpm_from,
-       CAST(least(90, floor(load / 10) * 10) AS INTEGER) AS load_from, round(sum(dt)) AS seconds
-FROM v_obd_frame_values
-WHERE dt IS NOT NULL AND rpm > 0 AND load IS NOT NULL
-GROUP BY ALL;
-
--- Time at each accelerator pedal position as the car reports it (5-point steps; the sensor never reads 0).
-CREATE OR REPLACE VIEW v_obd_pedal AS
-SELECT trip_id, CAST(floor(pedal / 5) * 5 AS INTEGER) AS pedal_from, round(sum(dt)) AS seconds
-FROM v_obd_frame_values
-WHERE dt IS NOT NULL AND rpm > 0 AND pedal IS NOT NULL
-GROUP BY ALL;
-
--- A car that does not report its gear (the MX-5): the ratio of speed to engine speed while driving steadily, in
--- bins 4 % wide; a bin holding the most of its neighbourhood (two bins either side), with 3 % of the steady
--- passes and 5 at least, is a group (a gear, estimated), and a weaker group within three bins of a stronger one
--- is dropped. Each steady pass goes to the group within two bins. `clear` = two groups or more holding 70 % of
--- the steady time. Never for a car that reports its gear.
-CREATE OR REPLACE VIEW v_obd_gear_estimate AS
-WITH s AS (
-    SELECT f.trip_id, f.dt, round(ln(f.speed_kmh * 1000 / f.rpm) / 0.04) AS bin
-    FROM (SELECT *, lag(speed_kmh) OVER (PARTITION BY trip_id ORDER BY t_s, frame) AS prev FROM v_obd_frame_values) f
-    WHERE f.dt IS NOT NULL AND f.speed_kmh >= 10 AND f.rpm >= 900
-      AND abs(f.next_speed - f.speed_kmh) <= 3 AND abs(f.speed_kmh - f.prev) <= 3
-      AND NOT EXISTS (SELECT 1 FROM obd_readings g WHERE g.trip_id = f.trip_id AND g.pid = '01.A4.1')
-), h AS (
-    SELECT trip_id, bin, count(*) AS n, sum(dt) AS secs,
-           sum(count(*)) OVER (PARTITION BY trip_id) AS total
-    FROM s GROUP BY trip_id, bin
-), raw AS (
-    SELECT trip_id, bin, n FROM (
-        SELECT *, max(n) OVER (PARTITION BY trip_id ORDER BY bin RANGE BETWEEN 2 PRECEDING AND 2 FOLLOWING) AS around
-        FROM h)
-    WHERE n = around AND n >= 5 AND n >= 0.03 * total
-), peaks AS (
-    SELECT a.trip_id, a.bin FROM raw a
-    WHERE NOT EXISTS (SELECT 1 FROM raw b WHERE b.trip_id = a.trip_id AND b.bin <> a.bin AND abs(b.bin - a.bin) <= 3
-                      AND (b.n > a.n OR (b.n = a.n AND b.bin < a.bin)))
-), g AS (
-    SELECT p.trip_id, p.bin, sum(s.dt) AS secs
-    FROM peaks p JOIN s ON s.trip_id = p.trip_id AND abs(s.bin - p.bin) <= 2
-    GROUP BY p.trip_id, p.bin
-), t AS (SELECT trip_id, sum(dt) AS steady FROM s GROUP BY trip_id)
-SELECT g.trip_id, CAST(row_number() OVER (PARTITION BY g.trip_id ORDER BY g.bin) AS INTEGER) AS k,
-       round(exp(g.bin * 0.04), 1) AS kmh_per_1000rpm, round(g.secs) AS seconds,
-       count(*) OVER (PARTITION BY g.trip_id) >= 2
-           AND sum(g.secs) OVER (PARTITION BY g.trip_id) >= 0.7 * t.steady AS clear
-FROM g JOIN t USING (trip_id);
-
--- One drive's further figures (M78); each NULL when the car did not send what it needs.
-CREATE OR REPLACE VIEW v_obd_trip_more AS
-WITH fv AS (
-    SELECT trip_id,
-           round(sum(fuel_lh * dt) FILTER (WHERE speed_kmh = 0) / 3600, 3) AS litres_standing,
-           round(sum(fuel_lh * dt) FILTER (WHERE speed_kmh > 0) / 3600, 3) AS litres_moving,
-           round(sum(dt) FILTER (WHERE speed_kmh > 0 AND next_speed < speed_kmh)) AS slowing_s,
-           round(sum(dt) FILTER (WHERE speed_kmh > 0 AND next_speed < speed_kmh AND (
-               (has_rate AND fuel_lh = 0) OR (NOT has_rate AND fuel_status = 4)))) AS fuel_cut_s,
-           bool_or(has_rate) OR bool_or(fuel_status IS NOT NULL) AS fuel_cut_known,
-           round(max(power_kw), 1) AS power_max_kw,
-           round(sum(current_a * dt) FILTER (WHERE current_a > 0) / 3600, 2) AS ah_positive,
-           round(-sum(current_a * dt) FILTER (WHERE current_a < 0) / 3600, 2) AS ah_negative,
-           round(median(current_a) FILTER (WHERE speed_kmh > 0 AND next_speed < speed_kmh - 3), 1) AS current_slowing_a,
-           round(median(current_a) FILTER (WHERE next_speed > speed_kmh + 3), 1) AS current_speeding_up_a,
-           round(max(boost_kpa), 1) AS boost_max_kpa
-    FROM v_obd_frame_values GROUP BY trip_id  -- a pass without a duration adds nothing to a sum
-), p AS (
-    SELECT trip_id,
-           arg_min(value, t_s) FILTER (WHERE pid = '01.8B.6') AS dpf_start,
-           arg_max(value, t_s) FILTER (WHERE pid = '01.8B.6') AS dpf_end,
-           max(value) FILTER (WHERE pid = '01.8B.2') AS dpf_regen,
-           max(value) FILTER (WHERE pid = '01.7A.1') AS dpf_dp_max,
-           arg_min(value, t_s) FILTER (WHERE pid = '01.0F') AS intake_start_c,
-           max(value) FILTER (WHERE pid = '01.3C') AS catalyst_max_c,
-           max(value) FILTER (WHERE pid = '01.31') AS since_clear_km,
-           max(value) FILTER (WHERE pid = '01.30') AS since_clear_warmups
-    FROM obd_readings GROUP BY trip_id
-)
-SELECT t.trip_id, fv.litres_standing, fv.litres_moving, fv.slowing_s,
-       CASE WHEN fv.fuel_cut_known THEN coalesce(fv.fuel_cut_s, 0) END AS fuel_cut_s,
-       fv.power_max_kw, fv.ah_positive, fv.ah_negative, fv.current_slowing_a, fv.current_speeding_up_a,
-       CASE WHEN fv.boost_max_kpa > 5 THEN fv.boost_max_kpa END AS boost_max_kpa,
-       round(p.dpf_start, 1) AS dpf_start, round(p.dpf_end, 1) AS dpf_end,
-       CASE WHEN p.dpf_regen IS NOT NULL THEN p.dpf_regen > 0 END AS dpf_regen,
-       round(p.dpf_dp_max, 2) AS dpf_dp_max,
-       round(p.intake_start_c) AS intake_start_c, round(p.catalyst_max_c) AS catalyst_max_c,
-       round(p.since_clear_km) AS since_clear_km, round(p.since_clear_warmups) AS since_clear_warmups
-FROM v_obd_trips t LEFT JOIN fv ON fv.trip_id = t.trip_id LEFT JOIN p ON p.trip_id = t.trip_id;
-
-
 -- The stretch between two of Mazda's status reports (v_trip_segments) that encloses each drive, allowing
 -- 15 minutes either side (the car's report may come a little before the log stops); the shortest one wins.
 -- Mazda's figures for it are its own estimate: never added to the log's.
@@ -1076,6 +1175,8 @@ WITH m AS (
     FROM v_obd_trips t JOIN v_trip_segments s
       ON s.start_at <= t.start_utc + INTERVAL 15 MINUTE AND s.end_at >= t.end_utc - INTERVAL 15 MINUTE
      AND s.start_at < t.end_utc AND s.end_at > t.start_utc
+    -- a car fed by its trip logs (M80): its stretches are its drives, so there is no stretch of Mazda's to show
+    WHERE NOT EXISTS (SELECT 1 FROM ref_settings WHERE key = 'data_source' AND value = 'trip_logs')
 )
 SELECT m.trip_id, m.start_at AS stretch_start, m.end_at AS stretch_end,
        round(m.km, 1) AS stretch_km, round(m.l_per_100km, 1) AS stretch_l_per_100km,

@@ -57,6 +57,8 @@ export interface ModelInfo {
   last_day: string | null
   /** The pack holds trip logs (M74); with no first_day the car is known only from its logs (M75). */
   trip_logs?: boolean
+  /** M80: "trip_logs" when the shared views' figures come from the trip logs (a pack made before: Mazda's). */
+  data_source?: string
 }
 
 /** What the phone keeps of a car that is not loaded: its all-time monthly figures and its "All cars" card. */

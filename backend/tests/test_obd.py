@@ -398,7 +398,9 @@ def test_the_audit_reads_a_vin_from_a_trip_log_and_refuses_publishing_one(tmp_pa
 
 def test_the_committed_sample_logs_have_no_position():
     logs = sorted((REPO / "sample_data").rglob("*.dlg"))
-    assert len(logs) == 6  # two per sample car
+    assert (
+        len(logs) == 4 + 240
+    )  # two per Mazda-fed sample car, every drive of the MX-5 (M80)
     for log in logs:
         con = sqlite3.connect(f"{log.resolve().as_uri()}?mode=ro", uri=True)
         assert con.execute(

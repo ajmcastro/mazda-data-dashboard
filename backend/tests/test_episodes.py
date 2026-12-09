@@ -12,7 +12,7 @@ from mazda_dash.ingest import ingest
 from mazda_dash.ingest.schema import init_schema
 from mazda_dash.model import build_model
 from mazda_dash.model.settings import load_settings
-from mazda_dash.sample import PROFILES, generate
+from mazda_dash.sample import MAZDA_PROFILES, PROFILES, generate
 
 REPO = Path(__file__).parents[2]
 CODES = REPO / "config" / "models" / "cx5" / "codes"
@@ -285,7 +285,7 @@ def samples(tmp_path_factory):
     return out
 
 
-@pytest.mark.parametrize("pid", sorted(PROFILES))
+@pytest.mark.parametrize("pid", sorted(MAZDA_PROFILES))
 def test_both_sample_cars_have_recurring_patterns(samples, pid):
     got = get(samples[pid])
     assert got["recurring_patterns"] >= 2 and len(got["common"]) == 1

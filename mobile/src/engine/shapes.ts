@@ -132,7 +132,7 @@ export const OBD_GEAR = ['gear', 'seconds']
 export const OBD_TRIP_MORE = [
   'litres_standing', 'litres_moving', 'slowing_s', 'fuel_cut_s', 'power_max_kw', 'ah_positive', 'ah_negative',
   'current_slowing_a', 'current_speeding_up_a', 'boost_max_kpa', 'dpf_start', 'dpf_end', 'dpf_regen', 'dpf_dp_max',
-  'intake_start_c', 'catalyst_max_c', 'since_clear_km', 'since_clear_warmups',
+  'intake_start_c', 'catalyst_max_c', 'since_clear_km', 'since_clear_warmups', 'unlogged_km_before',
 ]
 export const OBD_BAND = ['band', 'seconds', 'km', 'litres', 'has_fuel']
 export const OBD_MAP_CELL = ['rpm_from', 'load_from', 'seconds']

@@ -11,7 +11,7 @@ from mazda_dash.api.app import app
 from mazda_dash.ingest import ingest
 from mazda_dash.ingest.schema import init_schema
 from mazda_dash.model import build_model
-from mazda_dash.sample import PROFILES, generate
+from mazda_dash.sample import MAZDA_PROFILES, PROFILES, generate
 
 REPO = Path(__file__).parents[2]
 CODES = REPO / "config" / "models" / "cx5" / "codes"
@@ -165,7 +165,7 @@ def demo(tmp_path_factory):
     return out
 
 
-@pytest.mark.parametrize("pid", list(PROFILES))
+@pytest.mark.parametrize("pid", list(MAZDA_PROFILES))
 def test_the_sample_cars(demo, pid):
     db = demo[pid]
     newest = get(db)

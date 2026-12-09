@@ -1,3 +1,4 @@
+import { fedByTripLogs } from '../obd'
 import { t, tr, trn } from '../i18n'
 import { useState } from 'react'
 import {
@@ -46,6 +47,7 @@ export default function OverviewPage() {
   const carWarning = carWarningHeadline(useCarWarnings().data?.flags)
   const o = overview.data
   const tireNote = tireMeasuredNote(o?.status)
+  const fromLogs = fedByTripLogs(useCurrentModel().model) // M80: no fault read-out or warning code to speak of
 
   return (
     <>
@@ -53,9 +55,11 @@ export default function OverviewPage() {
         <div>
           <h1>{t('page.overview')}</h1>
           <p>
-            {o
-              ? tr('Data from {from} to {to} · last reading {ago} · {n} warning events in this period', { from: fmtDate(o.data_from), to: fmtDate(o.data_to), ago: fmtAgo(o.data_to), n: fmtNum(o.warnings_in_range) })
-              : tr('Loading…')}
+            {!o
+              ? tr('Loading…')
+              : fromLogs // a car fed by its trip logs has no warning codes to count (M80)
+                ? tr('Data from {from} to {to} · last drive logged {ago}', { from: fmtDate(o.data_from), to: fmtDate(o.data_to), ago: fmtAgo(o.data_to) })
+                : tr('Data from {from} to {to} · last reading {ago} · {n} warning events in this period', { from: fmtDate(o.data_from), to: fmtDate(o.data_to), ago: fmtAgo(o.data_to), n: fmtNum(o.warnings_in_range) })}
           </p>
         </div>
       </div>
@@ -82,7 +86,7 @@ export default function OverviewPage() {
                   <b>{trn('{n} fault still listed in the latest read-out', '{n} faults still listed in the latest read-out', o.active_faults)}</b>
                   <span className="muted">{tr('Open the fault explorer')}</span>
                 </RangeLink>
-              ) : (
+              ) : fromLogs ? null : (
                 <div className="alert-row ok"><b>{tr('No active faults in the latest read-out')}</b></div>
               )}
               {carWarning && (

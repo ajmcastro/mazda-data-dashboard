@@ -57,6 +57,26 @@ AIR = [
 ]
 # g/s of air per l/h of petrol at 14.7:1 and 745 g/l (the view's inverse)
 AIR_PER_FUEL = 14.7 * 745 / 3600
+TRIP_LOG_FRAME_S = 30  # M80: a pass every 30 s in the logs of a car fed by its trip logs (a summer of drives)
+TRIP_LOG_PIDS = {
+    "0D",
+    "0C",
+    "04",
+    "10",
+    "44",
+    "05",
+    "0F",
+    "2F",
+    "31",
+    "30",
+    "21",
+    "42",
+    "03",
+    "3C",
+    "trD1",
+    "trF1",
+    "trI1",
+}
 # M78: what every sample car also sends (the pedal, the intake air, the outside pressure, since codes were cleared),
 # and what its kind of engine adds: a petrol engine (fuel system status, short-term trim, timing, catalyst,
 # manifold pressure), a mild hybrid (torque values, the battery's current), a diesel (the particulate filter,
@@ -106,6 +126,9 @@ class Drive:
     km: float
     l100: float
     odo_before: float
+    # M80: the fuel level (%) before and after the drive, for a car fed by its trip logs (the MX-5 sample)
+    fuel_before: float = 0.0
+    fuel_after: float = 0.0
 
 
 def _ticks(t: datetime, zone: str) -> int:
@@ -133,17 +156,28 @@ def drive_rows(
     hybrid: bool,
     fuel_rate: bool = True,
     engine: str | None = None,
+    trip_log: tuple[float, int] | None = None,
 ) -> dict[str, list[tuple]]:
-    """Every row of one drive's file, table by table."""
+    """Every row of one drive's file, table by table. ``trip_log`` (M80, a car fed by its trip logs) is the
+    distance-since-codes-cleared counter at the drive's start and the warm-ups so far: the log then has a pass
+    every 30 s (a summer of drives stays small), the fuel level at every pass and the counters, and no odometer
+    PID (as the owner's MX-5)."""
+    step = TRIP_LOG_FRAME_S if trip_log else FRAME_S
     duration = int((d.end - d.start).total_seconds())
-    duration -= duration % FRAME_S
-    moving = max(duration - 90, FRAME_S)
+    duration -= duration % step
+    moving = max(duration - 90, step)
     peak = d.km / (moving / 3600) / SHAPE_MEAN
     start = _ticks(d.start, zone)
     common = COMMON if fuel_rate else [p for p in COMMON if p[1] != "5E"] + AIR
     pids = common + (GEAR if gear else []) + (HYBRID if hybrid else [])
     if engine:
         pids = pids + MORE + ENGINES[engine]
+    if trip_log:  # the odometer PID out, the check-engine light's distance in (01.31 and 01.30 are in MORE)
+        pids = [p for p in pids if p[1] != "A6"] + [
+            (1, "21", "DistanceTraveledWithMILOn", "km")
+        ]
+        # a summer of drives in git: only the values the figures of a car fed by its trip logs use (M80)
+        pids = [p for p in pids if p[1] in TRIP_LOG_PIDS]
     ref_torque = 509.0 if engine == "diesel-hybrid" else 300.0
     cold = (
         12 + d.start.hour % 6 * 3
@@ -151,10 +185,10 @@ def drive_rows(
     data: list[tuple] = []
     km = litres = idle = 0.0
     previous = 0.0
-    for frame in range(duration // FRAME_S + 1):
-        t = frame * FRAME_S
+    for frame in range(duration // step + 1):
+        t = frame * step
         v = _speed(t, duration, peak)
-        km += (previous + v) / 2 * FRAME_S / 3600 if frame else 0.0
+        km += (previous + v) / 2 * step / 3600 if frame else 0.0
         previous = v
         off = t > duration - 30  # the engine stopped by stop-start before the log ends
         rpm = 0.0 if off else (780.0 if v == 0 else round(1100 + v * 18, 0))
@@ -163,8 +197,8 @@ def drive_rows(
             ratio = next(r for top, r in MANUAL if v < top)
             rpm = float(round(v * 1000 / ratio))
         rate = 0.0 if off else (0.6 if v == 0 else round(d.l100 * v / 100, 3))
-        litres += rate * FRAME_S / 3600 if frame else 0.0
-        idle += FRAME_S if (v == 0 and not off and frame) else 0
+        litres += rate * step / 3600 if frame else 0.0
+        idle += step if (v == 0 and not off and frame) else 0
         stamp = start + t * 10_000_000
         values = {
             "0D": v,
@@ -179,7 +213,7 @@ def drive_rows(
             del values["5E"]
             values |= {"10": round(rate * AIR_PER_FUEL, 3), "44": 1.0}
         if engine:
-            ahead = _speed(t + FRAME_S, duration, peak)
+            ahead = _speed(t + step, duration, peak)
             load = 0.0 if off else round(18 + v / 3, 1)
             slowing, speeding = 0 < ahead < v or (v > 0 and ahead == 0), ahead > v
             values |= {
@@ -220,21 +254,37 @@ def drive_rows(
             values["A4.1"] = 0.0 if v == 0 else float(min(6, 1 + int(v // 22)))
         if hybrid:
             values["5B"] = round(50 + 4 * math.sin(t / 300), 1)
-        if frame % SLOW == 0:
+        if frame % (1 if trip_log else SLOW) == 0:
             values |= {
                 "05": float(min(91, cold + t * 4 // 60)),
                 "A6": round(d.odo_before + km, 1),
                 "42": round(14.1 - 0.1 * (frame // SLOW % 3), 2),
                 "2F": 62.0,
             }
+        if trip_log:
+            counter, warmups = trip_log
+            share = km / d.km if d.km else 0.0
+            values.pop("A6", None)  # the MX-5 answers no odometer PID
+            values |= {
+                "2F": round(
+                    d.fuel_before - (d.fuel_before - d.fuel_after) * min(1.0, share), 1
+                ),
+                "31": float(
+                    int(counter + min(km, d.km))
+                ),  # never past the next drive's start
+                "30": float(warmups),
+                "21": 0.0,
+            }
         kinds = {uid: kind for kind, uid, _, _ in pids}
+        if trip_log:
+            values = {k: v for k, v in values.items() if k in kinds}
         for i, (uid, value) in enumerate(sorted(values.items())):
             data.append((kinds[uid], uid, frame + 1, stamp + i * 50_000, value))
     end = start + duration * 10_000_000
     data += [
-        (13, "trD1", duration // FRAME_S + 1, end, round(km, 4)),
-        (13, "trF1", duration // FRAME_S + 1, end, round(litres, 4)),
-        (13, "trI1", duration // FRAME_S + 1, end, float(idle)),
+        (13, "trD1", duration // step + 1, end, round(km, 4)),
+        (13, "trF1", duration // step + 1, end, round(litres, 4)),
+        (13, "trI1", duration // step + 1, end, float(idle)),
     ]
     return {
         "IntEntry": [(1, "Version", 2), (2, "OBD2Protocol", 7)],
@@ -289,6 +339,9 @@ def write_dlg(path: Path, tables: dict[str, list[tuple]]) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(path)
     try:
+        con.execute(
+            "PRAGMA page_size = 1024"
+        )  # small pages: a short drive's file stays small
         for ddl in SCHEMA:
             con.execute(ddl)
         for table, rows in tables.items():
@@ -316,14 +369,19 @@ def write_trips(
     hybrid: bool,
     fuel_rate: bool = True,
     engine: str | None = None,
+    counters: list[tuple[float, int]] | None = None,
 ) -> list[Path]:
     """The chosen drives as trip logs in ``out``; a log no drive needs any more is removed."""
     folder = out
     paths = []
-    for d in drives:
+    for i, d in enumerate(drives):
         path = folder / file_name(d, zone)
+        trip_log = counters[i] if counters else None
         write_dlg(
-            path, _with_vin(drive_rows(d, zone, gear, hybrid, fuel_rate, engine), vin)
+            path,
+            _with_vin(
+                drive_rows(d, zone, gear, hybrid, fuel_rate, engine, trip_log), vin
+            ),
         )
         paths.append(path)
     if folder.is_dir():

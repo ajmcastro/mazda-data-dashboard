@@ -8,11 +8,20 @@ from importlib import resources
 from pathlib import Path
 
 import duckdb
+import yaml
 
 from ..models import add_model_option, resolve
 from .lookups import load_lookups
 from .settings import load_settings
 from .signal_values import load_signal_values
+
+
+def model_data_source(codes_dir: Path) -> str:
+    """The ``data_source`` of the ``model.yaml`` next to the codes folder (validated by ``models.py``; M80)."""
+    path = codes_dir.parent / "model.yaml"
+    data = yaml.safe_load(path.read_text()) if path.exists() else None
+    value = data.get("data_source") if isinstance(data, dict) else None
+    return value if value in ("mazda", "trip_logs") else "mazda"
 
 
 def build_model(
@@ -24,6 +33,10 @@ def build_model(
     settings_path = settings_path or config_dir.parent / "settings.yaml"
     settings = load_settings(con, settings_path)
     load_signal_values(con, config_dir, settings, settings_path)
+    if (
+        model_data_source(config_dir) == "trip_logs"
+    ):  # M80: the views take this car's figures from its trip logs
+        con.execute("INSERT INTO ref_settings VALUES ('data_source', 'trip_logs')")
     from ..ingest.schema import init_obd  # here: the ingest package imports this one
 
     init_obd(

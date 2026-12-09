@@ -3,6 +3,7 @@ car_timezone: Europe/Lisbon
 tire_stale_hours: 6
 fuel_currency: EUR
 tank_litres: 45
+odometer: {km: 30, at: "2026-05-01 01:00"}
 fuel_prices:
   - {from: 2026-05-01, per_l: 1.84}
   - {from: 2026-08-01, per_l: 1.79}

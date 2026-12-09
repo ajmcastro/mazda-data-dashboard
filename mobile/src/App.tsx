@@ -1,3 +1,4 @@
+import { SourceNote } from '@frontend/components/SourceNote'
 import { t, tr, useLang } from '@frontend/i18n'
 import { useEffect, type ReactNode } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
@@ -79,6 +80,7 @@ function Ready() {
       <main className="main">
         <div className="m-model"><ModelSwitcher /></div>
         {PERIOD_PAGES.includes(pathname) && !logsOnly && <DateRangeBar />}
+        <SourceNote />
         <ModelGate>
           <Routes key={`${unitsKey(units)}|${lang}`}>
             {page('/', <OverviewPage />)}

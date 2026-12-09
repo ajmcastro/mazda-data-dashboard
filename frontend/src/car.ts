@@ -303,6 +303,8 @@ export const ALERT_PART: Record<string, (key: string[]) => PartId | null> = {
   unusual_report: (k) =>
     k[1] === 'fuel_drop_parked' ? 'fuel' : k[1] === 'open' ? (OPEN_PART_IDS.find((id) => id === (k[2] ?? '').split('+')[0]) ?? 'dash') : k[1] === 'tire_spread' ? 'dash' : null,
   data_gap: () => null, // about the exports, not the car
+  check_engine_distance: () => 'dash', // the check-engine light (M80)
+  codes_cleared: () => null, // about the car's diagnostic memory, not a part
 }
 
 /** The part an alert is about; null for a rule that is not about the car, or one this app does not know. */

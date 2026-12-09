@@ -11,7 +11,7 @@ from mazda_dash.alerts import evaluate
 from mazda_dash.compat import compat_report
 from mazda_dash.ingest import distinct_vins, find_files, ingest
 from mazda_dash.models import load_registry
-from mazda_dash.sample import CX5, CX60, PROFILES, generate
+from mazda_dash.sample import CX5, CX60, MX5, PROFILES, generate
 from mazda_dash.sample_obd import contents
 from mazda_dash.timezone_check import check
 
@@ -76,10 +76,9 @@ def test_the_platform_code_in_the_file_names_differs_and_ingestion_does_not_care
     assert all("sample60" in n for n in names["cx60"]) and all(
         "sample60" not in n for n in names["cx5"]
     )
-    assert all("samplemx" in n for n in names["mx5"])
     assert (
-        len(names["cx5"]) == 10 and len(names["cx60"]) == 9 and len(names["mx5"]) == 8
-    )  # three reports, two, one
+        len(names["cx5"]) == 10 and len(names["cx60"]) == 9 and names["mx5"] == set()
+    )  # three reports, two; the MX-5 sample has no Mazda export at all (M80)
 
 
 def test_the_two_cars_differ(built):
@@ -110,36 +109,41 @@ def test_the_two_cars_differ(built):
     assert faults["mx5"].isdisjoint(faults["cx5"] | faults["cx60"])
 
 
-def test_the_mx5_is_a_two_seat_roadster_with_its_own_trip_logs(built):
-    """M76: the third sample car. Two doors (its door reports carry no rear door), one diagnostic report, no
-    oil countdown or seatbelts, a summer of data, and trip logs without a fuel rate (litres from the air flow)."""
-    assert q(built, "mx5", "SELECT count(*) FROM diag_reports") == [(1,)]
-    assert q(built, "mx5", "SELECT DISTINCT parts_sent FROM v_door_status") == [
-        ("door_driver,door_passenger",)
-    ]
-    assert {
-        r[0] for r in q(built, "cx5", "SELECT DISTINCT parts_sent FROM v_door_status")
-    } == {"door_driver,door_passenger,door_rear_left,door_rear_right"}
-    assert q(built, "mx5", "SELECT count(*) FROM v_oil_readings") == [(0,)]
-    assert q(built, "mx5", "SELECT count(driver_belt) FROM v_occupancy") == [
-        (0,)
-    ]  # no belts sent
+def test_the_mx5_sample_is_fed_by_its_trip_logs(built):
+    """M80: the third sample car will never have a Mazda export: a trip log of every drive (no GPS row, no fuel
+    rate, no odometer PID), an odometer reading in its settings, and the shared views fed from the logs."""
+    data = built["mx5"][0]
+    assert not list(data.glob("*.csv")) and not list(data.glob("*.txt"))
+    assert len(list(data.glob("*.dlg"))) == 240
+    assert q(
+        built, "mx5", "SELECT value FROM ref_settings WHERE key = 'data_source'"
+    ) == [("trip_logs",)]
+    assert q(built, "mx5", "SELECT count(*) FROM diag_reports") == [(0,)]
+    drives = q(built, "mx5", "SELECT count(*) FROM v_obd_trips")[0][0]
+    assert drives == 240
+    # two status reports per drive, and one stretch per drive
+    assert q(built, "mx5", "SELECT count(*) FROM v_vehicle_status") == [(2 * drives,)]
+    assert q(built, "mx5", "SELECT count(*) FROM v_trip_segments") == [(drives,)]
     first, last = q(
+        built,
+        "mx5",
+        "SELECT min(odometer_km), max(odometer_km) FROM v_odometer_readings",
+    )[0]
+    assert first == MX5.start_odo and last == pytest.approx(MX5.start_odo + 6469, abs=5)
+    months = q(
         built, "mx5", "SELECT min(read_at), max(read_at) FROM v_odometer_readings"
     )[0]
-    assert (first.month, last.month) == (5, 9)
-    trips = q(
-        built, "mx5", "SELECT fuel_from, litres, app_fuel_l FROM v_obd_trip_summary"
-    )
-    assert len(trips) == 2 and {t[0] for t in trips} == {"air_flow"}
-    for _, litres, app in trips:  # the air flow gives back the fuel the drive burnt
-        assert litres == pytest.approx(app, rel=0.01)
+    assert (months[0].month, months[1].month) == (5, 9)
+    assert q(built, "mx5", "SELECT DISTINCT fuel_from FROM v_obd_trip_summary") == [
+        ("air_flow",)
+    ]
     assert q(built, "mx5", "SELECT count(*) FROM obd_readings WHERE pid = '01.5E'") == [
         (0,)
     ]
-    assert {
-        t[0] for t in q(built, "cx5", "SELECT fuel_from FROM v_obd_trip_summary")
-    } == {"fuel_rate"}
+    assert q(built, "mx5", "SELECT count(*) FROM v_refuels")[0][0] >= 5
+    # the cars fed by Mazda keep their own: no report made from a trip log
+    for model in ("cx5", "cx60"):
+        assert q(built, model, "SELECT count(*) FROM v_obd_status") == [(0,)]
 
 
 def test_the_diagnostic_tool_clock_is_read_with_its_own_offset(built):
@@ -156,8 +160,7 @@ def test_the_car_clock_zone_fits_each_model(built):
     for model_id, zone in (
         ("cx5", "Europe/Lisbon"),
         ("cx60", "Europe/Berlin"),
-        ("mx5", "Europe/Lisbon"),
-    ):
+    ):  # (the MX-5 sample has no tire times to check: it is fed by its trip logs)
         r = check(built[model_id][1], zone)
         assert r["fits"], (model_id, r)
     assert not check(built["cx60"][1], "Asia/Tokyo")["fits"]  # another zone does not

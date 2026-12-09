@@ -18,6 +18,26 @@ export const LOGS_ONLY_NOTE = msg(
   "Only trip logs so far for this car: the pages built from Mazda's exports (overview, trends, warnings, faults, status) appear once an export of this car is loaded.",
 )
 
+/** M80: on the pages of a car fed by its trip logs, where its figures come from. */
+export const TRIP_LOG_SOURCE = msg(
+  "This car's figures come from its trip logs, not from Mazda: they cover the logged drives; litres are estimated from the air flow where the car sends no fuel rate; the fuel level is read while standing before and after a drive; the odometer starts at the reading in its settings.yaml and follows PID 01.31.",
+)
+/** M80: on Compare when one car's figures come from Mazda and the other's from trip logs. */
+export const MIXED_SOURCES = msg(
+  "One of these cars' figures come from its trip logs, the other's from Mazda's exports: distances agree closely, but the consumption is measured differently, so compare it with care.",
+)
+export const FROM_TRIP_LOGS = msg('from trip logs')
+
+/** M80: the distance driven between the period's logged drives that no log saw (PID 01.31), in words. */
+export function unloggedText(km: number): string {
+  return km <= 0.5
+    ? tr('Every km between the logged drives of the period was logged (PID 01.31, distance since the codes were cleared, rose only during them).')
+    : tr('About {distance} were driven between logged drives without a log (the rise of PID 01.31, distance since the codes were cleared, outside the logged drives).', { distance: distanceText(km) })
+}
+
+/** A car whose shared figures come from its trip logs (M80). */
+export const fedByTripLogs = (m: { data_source?: string | null } | undefined): boolean => m?.data_source === 'trip_logs'
+
 export const TRIPS_NOTE = msg(
   "What an OBD adapter read from the car while it was driven, one drive per log. These figures are the trip log's: Mazda's totals on the other pages never include them. A log newer than Mazda's latest download is listed too; it is matched to Mazda's status reports once a download covers it.",
 )
@@ -223,6 +243,11 @@ export function moreFigures(m: ObdTripMore): Figure[] {
   add(msg('Pressure across the particulate filter'), tr('up to {p}', { p: fmtPressure(m.dpf_dp_max) }), has(m.dpf_dp_max))
   add(msg('Catalyst temperature'), tr('up to {c} °C', { c: fmtNum(m.catalyst_max_c) }), has(m.catalyst_max_c))
   add(msg('Intake air at the start'), `${fmtNum(m.intake_start_c)} °C`, has(m.intake_start_c))
+  add(
+    msg('Driven since the previous log, without a log'),
+    tr('about {distance} (PID 01.31 rose by that much between the two drives)', { distance: distanceText(m.unlogged_km_before) }),
+    has(m.unlogged_km_before) && m.unlogged_km_before! > 0,
+  )
   add(
     msg('Since the diagnostic codes were last cleared'),
     tr('{distance} and {n} warm-ups', { distance: distanceText(m.since_clear_km), n: fmtNum(m.since_clear_warmups) }),

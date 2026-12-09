@@ -543,6 +543,68 @@ def new_warning_flag(ctx: Context) -> list[Candidate]:
     return out
 
 
+def check_engine_distance(ctx: Context) -> list[Candidate]:
+    """M80: a logged drive in which the car reported distance driven with the check-engine light on (PID 01.21),
+    when the drive before it reported none: once per time the light came on, not for every drive after."""
+    rule = ctx.cfg.rules.check_engine_distance
+    rows = ctx.con.execute(
+        """WITH d AS (
+               SELECT t.trip_id, t.start_utc, strftime(t.started_local, '%Y-%m-%d %H:%M') AS local,
+                      max(r.value) AS mil_km
+               FROM v_obd_trips t JOIN obd_readings r ON r.trip_id = t.trip_id AND r.pid = '01.21'
+               GROUP BY ALL
+           ), x AS (SELECT *, lag(mil_km) OVER (ORDER BY start_utc, trip_id) AS before FROM d)
+           SELECT trip_id, start_utc, local, mil_km FROM x
+           WHERE mil_km > 0 AND coalesce(before, 0) = 0 AND start_utc >= ?
+           ORDER BY start_utc, trip_id""",
+        [ctx.since],
+    ).fetchall()
+    return [
+        Candidate(
+            "check_engine_distance",
+            f"check_engine_distance:{trip_id}",
+            rule.severity,
+            "Check-engine light on during a logged drive",
+            f"In the drive of {local} (car's local time) the car reported {_g(km)} km driven with the "
+            "check-engine light on (PID 01.21).",
+            at,
+            "/trips",
+        )
+        for trip_id, at, local, km in rows
+    ]
+
+
+def codes_cleared(ctx: Context) -> list[Candidate]:
+    """M80: the distance since the diagnostic codes were cleared (PID 01.31) fell between two logged drives, so the
+    codes were cleared in between (a workshop, a battery disconnected)."""
+    rule = ctx.cfg.rules.codes_cleared
+    rows = ctx.con.execute(
+        """WITH d AS (
+               SELECT t.trip_id, t.start_utc, strftime(t.started_local, '%Y-%m-%d %H:%M') AS local,
+                      arg_min(r.value, r.t_s) AS c_start, arg_max(r.value, r.t_s) AS c_end
+               FROM v_obd_trips t JOIN obd_readings r ON r.trip_id = t.trip_id AND r.pid = '01.31'
+               GROUP BY ALL
+           ), x AS (SELECT *, lag(c_end) OVER (ORDER BY start_utc, trip_id) AS before FROM d)
+           SELECT trip_id, start_utc, local, before, c_start FROM x
+           WHERE c_start < before - 1 AND start_utc >= ?  -- a whole-km counter can read 1 lower; a reset falls far
+           ORDER BY start_utc, trip_id""",
+        [ctx.since],
+    ).fetchall()
+    return [
+        Candidate(
+            "codes_cleared",
+            f"codes_cleared:{trip_id}",
+            rule.severity,
+            "Diagnostic codes cleared between two logged drives",
+            f"The distance since the codes were cleared (PID 01.31) went from {_g(before)} km to {_g(after)} km "
+            f"before the drive of {local} (car's local time).",
+            at,
+            "/trips",
+        )
+        for trip_id, at, local, before, after in rows
+    ]
+
+
 DETECTORS: dict[str, Callable[[Context], list[Candidate]]] = {
     "new_dtc": new_dtc,
     "recurring_dtc": recurring_dtc,
@@ -559,4 +621,6 @@ DETECTORS: dict[str, Callable[[Context], list[Candidate]]] = {
     "oil_change_due": oil_change_due,
     "car_warning_flag": car_warning_flag,
     "new_warning_flag": new_warning_flag,
+    "check_engine_distance": check_engine_distance,
+    "codes_cleared": codes_cleared,
 }

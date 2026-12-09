@@ -72,4 +72,10 @@ export const ALERTS: Record<string, string> = {
     'O carro enviou um relatório em {when} (hora local do carro), uma hora com {pct}% dos seus relatórios das portas.',
   "At {when} (car's local time) the car reported {parts} open, as in {pct}% of its door reports.":
     'Em {when} (hora local do carro) o carro indicou aberto(s): {parts}, como em {pct}% dos seus relatórios das portas.',
+  'Check-engine light on during a logged drive': 'Luz de verificação do motor acesa durante uma viagem registada',
+  'Diagnostic codes cleared between two logged drives': 'Códigos de diagnóstico apagados entre duas viagens registadas',
+  'In the drive of {when} (car\'s local time) the car reported {distance} driven with the check-engine light on (PID 01.21).': 'Na viagem de {when} (hora local do carro) o carro indicou {distance} percorridos com a luz de verificação do motor acesa (PID 01.21).',
+  'The distance since the codes were cleared (PID 01.31) went from {before} to {after} before the drive of {when} (car\'s local time).': 'A distância desde que os códigos foram apagados (PID 01.31) passou de {before} para {after} antes da viagem de {when} (hora local do carro).',
+  'check-engine light': 'luz de verificação do motor',
+  'codes cleared': 'códigos apagados',
 }

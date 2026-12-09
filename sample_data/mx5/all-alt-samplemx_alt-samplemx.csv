@@ -1,4 +1,0 @@
-"vin","fileid_datetime","datacreationtime","burglarstatus_value","burglarstatus_validstatus","balarmreasondactl_value","balarmreasondactl_validstatus"
-"SAMPLEVIN00000003","2026-06-07 23:05:00","2026-06-07T23:10:00Z","1","Valid","0","Valid"
-"SAMPLEVIN00000003","2026-08-30 03:12:00","2026-08-30T03:17:00Z","5","Valid","5","Valid"
-"SAMPLEVIN00000003","2026-08-30 03:12:12","2026-08-30T03:17:12Z","1","Valid","0","Valid"

@@ -1,3 +1,4 @@
+import { unloggedText } from '../obd'
 import { t, tr } from '../i18n'
 import { useDataHealth } from '../api/hooks'
 import type { DataGap, DataKind, InvalidSignal, ObdPid } from '../api/types'
@@ -114,6 +115,7 @@ export default function DataHealthPage() {
                     <p className="muted note">
                       {tr("A PID is a value the car answers through its OBD port; which ones it answers depends on the car. The names are the OBDLink app's.")}
                     </p>
+                    {h.obd_unlogged_km != null && <p className="note">{unloggedText(h.obd_unlogged_km)}</p>}
                   </Panel>
                 )}
 

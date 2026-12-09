@@ -2,6 +2,7 @@
 the SQL views and the phone app's copy of them read the same values. The optional ``fuel_log.yaml`` next to
 it (what the owner paid for fuel) becomes ``ref_fuel_paid``."""
 
+import datetime as dt
 import itertools
 import json
 import math
@@ -307,6 +308,7 @@ def load_settings(con: duckdb.DuckDBPyConnection, path: Path | None) -> dict[str
         EPISODE_KEY,
         PLATFORM_KEY,
         "route_privacy_m",
+        "odometer",
     }
     unknown = set(data) - known
     if unknown:
@@ -381,6 +383,28 @@ def load_settings(con: duckdb.DuckDBPyConnection, path: Path | None) -> dict[str
     values["warning_episode_minutes"] = (
         f"{int(minutes) if minutes is not None else EPISODE_MINUTES}"
     )
+    # M80: a reading of the odometer the owner made, for a car fed by its trip logs (the first drive logged after it
+    # starts there): odometer: {km: 48314, at: "2026-12-01 11:13"} (the car's local time)
+    if "odometer" in data:
+        odo = data["odometer"]
+        if (
+            not isinstance(odo, dict)
+            or set(odo) != {"km", "at"}
+            or isinstance(odo["km"], bool)
+            or not isinstance(odo["km"], int | float)
+            or not 0 <= odo["km"] <= 2_000_000
+        ):
+            raise ValueError(
+                f"{path}: odometer must be {{km: <the reading>, at: <its date and time, YYYY-MM-DD HH:MM>}}"
+            )
+        try:
+            at = dt.datetime.fromisoformat(str(odo["at"]))
+        except ValueError as e:
+            raise ValueError(
+                f"{path}: odometer.at must be a date and time, YYYY-MM-DD HH:MM"
+            ) from e
+        values["odometer_anchor_km"] = f"{odo['km']:g}"
+        values["odometer_anchor_at"] = at.strftime("%Y-%m-%d %H:%M:%S")
     # M79: the start and end of every drive's map left out, in metres (the Mac's map of a trip log)
     privacy = _number(
         path,

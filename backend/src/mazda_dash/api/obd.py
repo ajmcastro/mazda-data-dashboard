@@ -126,6 +126,15 @@ def obd_trip(con: duckdb.DuckDBPyConnection, trip_id: str) -> m.ObdTripDetail:
     )
 
 
+def obd_unlogged(con: duckdb.DuckDBPyConnection, rng: DateRange) -> float | None:
+    """M80: the km driven between the period's logged drives that no log saw (Data health); None without PID 01.31."""
+    where, params = rng.clause("start_utc", "AND")
+    found = con.execute(
+        f"SELECT round(sum(unlogged_km), 1) FROM v_obd_gaps WHERE true {where}", params
+    ).fetchone()
+    return found[0] if found else None
+
+
 def obd_pids(con: duckdb.DuckDBPyConnection, rng: DateRange) -> list[dict]:
     """The PIDs the period's trip logs carry (Data health)."""
     where, params = rng.clause("t.start_utc", "AND")

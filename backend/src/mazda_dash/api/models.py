@@ -55,6 +55,7 @@ class ModelInfo(BaseModel):
     )
     last_day: date | None = None
     trip_logs: bool = False  # the database holds trip logs of an OBD adapter (M74); with no first_day: logs only (M75)
+    data_source: str = "mazda"  # M80: "trip_logs" when the shared views' figures come from the trip logs
 
 
 class Garage(BaseModel):
@@ -1164,6 +1165,9 @@ class DataHealth(BaseModel):
     gaps: list[DataGap]  # longest first
     invalid: list[InvalidSignal]  # highest share first
     obd_pids: list[ObdPid] = []  # the PIDs the period's trip logs carry (M74), by pid
+    obd_unlogged_km: float | None = (
+        None  # M80: km driven between the period's logged drives that no log saw
+    )
 
 
 class ContextWarning(BaseModel):
@@ -1479,6 +1483,9 @@ class ObdTripMore(BaseModel):
         None  # distance and warm-ups since the fault codes were cleared
     )
     since_clear_warmups: float | None = None
+    unlogged_km_before: float | None = (
+        None  # M80: km driven since the previous logged drive that no log saw (01.31)
+    )
 
 
 class ObdBand(BaseModel):

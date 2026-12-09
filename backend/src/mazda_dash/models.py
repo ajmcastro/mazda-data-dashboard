@@ -32,7 +32,10 @@ LEGACY_MODEL = (
 SLUG = re.compile(r"[a-z0-9]+")
 # page ids a model may hide (the dashboard's routes)
 PAGES = ("overview", "trends", "alerts", "warnings", "faults", "status", "diagnostics")
-_KEYS = {"id", "name", "platform", "pages", "default", "body"}
+_KEYS = {"id", "name", "platform", "pages", "default", "body", "data_source"}
+# data_source (M80): where the figures of the shared views come from: Mazda's exports (the default) or, for a car that
+# will never have one (the 2016 MX-5), its trip logs
+DATA_SOURCES = ("mazda", "trip_logs")
 # body: the car's outer dimensions for the 3D drawing, each optional, in millimetres (allowed range)
 BODY_MM = {
     "length_mm": (3600, 6000),
@@ -196,6 +199,9 @@ class Model:
     db_prefix: str = ""  # MAZDA_DB_PREFIX: the demo keeps its databases apart from yours (demo-cx5.duckdb)
     # models3d/<id>/ (M73): the owner's bought 3D model, gitignored; None for the demo, which never shows it
     mesh_dir: Path | None = None
+    data_source: str = (
+        "mazda"  # M80: "trip_logs" feeds the shared views from the trip logs
+    )
 
     @property
     def codes_dir(self) -> Path:
@@ -296,6 +302,11 @@ def _load_model(root: Path, model_id: str) -> Model:
     if not isinstance(default, bool):
         raise ModelConfigError(f"{path}: default must be true or false")
     body = _load_body(path, data.get("body"))
+    data_source = data.get("data_source", "mazda")
+    if data_source not in DATA_SOURCES:
+        raise ModelConfigError(
+            f"{path}: data_source must be one of {', '.join(DATA_SOURCES)}"
+        )
 
     prefix = os.environ.get("MAZDA_DB_PREFIX", "")
     data_dir, db_path, legacy = (
@@ -320,6 +331,7 @@ def _load_model(root: Path, model_id: str) -> Model:
         db_path=db_path,
         config_dir=config_dir,
         body=body,
+        data_source=data_source,
         layout=load_layout(config_dir / "layout.yaml"),
         legacy=tuple(legacy),
         db_prefix=prefix,

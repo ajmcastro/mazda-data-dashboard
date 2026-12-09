@@ -567,6 +567,7 @@ fieldset.presets:disabled .preset { opacity: 0.5; cursor: default; }
 .gear-track { position: relative; height: 10px; border-radius: 3px; background: var(--grid); }
 .gear-bar.wide { grid-template-columns: 150px 1fr 52px; }
 .gear-note { grid-column: 2 / -1; font-size: 12px; margin-top: -4px; }
+.source-note { font-size: 12px; margin: 0 0 12px; }
 .trip-groups { display: inline-flex; flex-wrap: wrap; }
 .route-map { width: 100%; height: 420px; border-radius: var(--radius); overflow: hidden; background: var(--panel-2); }
 .route-colour { display: block; margin-bottom: 10px; }
