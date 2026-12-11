@@ -24,10 +24,11 @@ from pathlib import Path
 import duckdb
 
 from .alerts import evaluate
-from .ingest import distinct_vins, ingest
+from .ingest import distinct_vins, ingest, parse_any_report
 from .ingest.csv_loaders import ORDER
-from .ingest.diag_parser import parse_diag_file
+from .ingest.obd_csv import is_csv_log
 from .ingest.obd_loader import DlgError, dlg_vin
+from .ingest.obdlink_report import is_report
 from .models import Model
 
 MAX_FILES = 200
@@ -81,8 +82,12 @@ def kind_of(name: str) -> str | None:
                 return kind
     if low.endswith(".txt") and "diag-tool" in name:
         return "diag"
-    if low.endswith(".dlg"):  # a trip log of an OBD adapter (M74)
+    if low.endswith(".dlg") or is_csv_log(
+        name
+    ):  # a trip log of an OBD adapter (M74, its CSV form M82)
         return "obd"
+    if is_report(name):  # the OBDLink app's diagnostic report (M81)
+        return "diag"
     return None
 
 
@@ -124,6 +129,8 @@ def members(name: str, data: bytes) -> list[tuple[str, bytes]]:
 
 def vins_of(name: str, kind: str, data: bytes) -> set[str]:
     """The VINs a file is about (normally one)."""
+    if kind == "obd" and is_csv_log(name):
+        return set()  # the app's CSV log carries no VIN (M82): it is the model's car by where it is put
     if kind == "obd":
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / name
@@ -140,7 +147,7 @@ def vins_of(name: str, kind: str, data: bytes) -> set[str]:
             path = Path(tmp) / name
             path.write_bytes(data)
             try:
-                vin = parse_diag_file(path).vin
+                vin = parse_any_report(path).vin
             except Exception as e:
                 raise ImportRefused(
                     f"{name!r} is not a diagnostic report this dashboard can read"
@@ -251,7 +258,8 @@ def _import(model: Model, name: str, data: bytes, now: datetime) -> dict:
         if kind is None:
             raise ImportRefused(
                 f"{fname!r} is not one of Mazda's export files (their names hold _war-, _dtc-h-, _dtc-d-, "
-                "_dtc-ssr-, _rts-, _vis-, _alt- or diag-tool) nor a trip log (.dlg); nothing was imported"
+                "_dtc-ssr-, _rts-, _vis-, _alt- or diag-tool) nor the OBDLink app's trip log (.dlg, CSVLog_*.csv) or "
+                "diagnostic report (Diagnostic Report *.html); nothing was imported"
             )
         kinds.append(kind)
         vins |= vins_of(fname, kind, content)

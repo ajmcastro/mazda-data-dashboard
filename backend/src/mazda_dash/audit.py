@@ -76,6 +76,18 @@ def collect_tokens(data_dir: Path, extra: list[str]) -> set[str]:
                 tokens.update(row[c] for c in columns if row[c])
     for path in sorted(data_dir.rglob("*.txt")) if data_dir.exists() else []:
         tokens.update(VIN_RE.findall(path.read_text(errors="replace")))
+    # the OBDLink app's diagnostic reports (M81) carry the VIN twice
+    from .ingest.obdlink_report import (  # here: the ingest imports this module
+        is_report,
+        parse_report_file,
+    )
+
+    for path in sorted(data_dir.rglob("*.html")) if data_dir.exists() else []:
+        try:
+            vin = parse_report_file(path).vin if is_report(path.name) else None
+        except ValueError:
+            vin = None
+        tokens.update([vin] if vin else [])
     for path in sorted(data_dir.rglob("*.dlg")) if data_dir.exists() else []:
         vin, _ = dlg_private(path)
         tokens.update([vin] if vin else [])
@@ -142,6 +154,13 @@ def audit(data_dir: Path, repo: Path, extra: list[str] | None = None) -> Report:
             or rel.lower().endswith(".pmtiles")
             # a trip log (M74) holds a VIN and the route of a drive: only the synthetic ones are published
             or (rel.lower().endswith(".dlg") and not rel.startswith("sample_data/"))
+            # the app's CSV trip log (M82) holds the route in plain columns: never published, not even a sample
+            or re.search(r"(^|/)csvlog_[^/]*\.csv$", rel, re.IGNORECASE)
+            # an OBDLink diagnostic report (M81) holds a VIN: only the synthetic ones are published
+            or (
+                re.search(r"(^|/)diagnostic report [^/]*\.html$", rel, re.IGNORECASE)
+                and not rel.startswith("sample_data/")
+            )
             or re.search(
                 r"\.(glb|gltf|fbx|obj|blend|blend1|max|3ds)$", rel, re.IGNORECASE
             )

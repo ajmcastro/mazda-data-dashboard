@@ -336,7 +336,7 @@ export interface paths {
         /**
          * Obd Route
          * @description The route of one logged drive for its map (M79), **on the Mac only**: the phone's GPS rows read from the
-         *     drive's own ``.dlg`` in the model's data folder now, never stored. The first and last ``route_privacy_m``
+         *     drive's own ``.dlg`` (or the app's CSV log, M82) in the model's data folder now, never stored. The first and last ``route_privacy_m``
          *     metres are left out, and fixes less accurate than 50 m. 404 when the file is not there or has no position.
          */
         get: operations["obd_route_api_obd_route_get"];
@@ -1698,6 +1698,15 @@ export interface components {
             monitors_passed: number;
             /** Dtcs Listed */
             dtcs_listed: number;
+            /**
+             * Obdlink
+             * @default false
+             */
+            obdlink: boolean;
+            /** Mil On */
+            mil_on?: boolean | null;
+            /** Codes Cleared Km */
+            codes_cleared_km?: number | null;
         };
         /** DiagReport */
         DiagReport: {
@@ -1730,6 +1739,11 @@ export interface components {
             dtcs: number;
             /** Obd Tests */
             obd_tests: number;
+            /**
+             * Obdlink
+             * @default false
+             */
+            obdlink: boolean;
         };
         /** DiagSection */
         DiagSection: {
@@ -1758,6 +1772,18 @@ export interface components {
             engine_hours?: number | null;
             /** Ignition Cycles */
             ignition_cycles?: number | null;
+            /** Mil On */
+            mil_on?: boolean | null;
+            /** Confirmed Codes */
+            confirmed_codes?: number | null;
+            /** Codes Cleared Km */
+            codes_cleared_km?: number | null;
+            /** Warmups */
+            warmups?: number | null;
+            /** Mil Km */
+            mil_km?: number | null;
+            /** Module Voltage */
+            module_voltage?: number | null;
         };
         /** DiagValue */
         DiagValue: {

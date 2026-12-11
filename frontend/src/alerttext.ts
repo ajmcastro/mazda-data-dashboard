@@ -52,6 +52,9 @@ const TITLES: Rule[] = [
   [/^No new data for (\S+) days$/, (m) => tr('No new data for {days} days', { days: m[1] })],
   [/^Check-engine light on during a logged drive$/, () => tr('Check-engine light on during a logged drive')],
   [/^Diagnostic codes cleared between two logged drives$/, () => tr('Diagnostic codes cleared between two logged drives')],
+  [/^Diagnostic codes cleared before a diagnostic report$/, () => tr('Diagnostic codes cleared before a diagnostic report')],
+  [/^Check-engine light on in a diagnostic report$/, () => tr('Check-engine light on in a diagnostic report')],
+  [/^On-board test outside its limits: (.+)$/, (m) => tr('On-board test outside its limits: {test}', { test: m[1] })],
   [/^Oil change in about (\S+) days at your recent pace$/, (m) => tr('Oil change in about {days} days at your recent pace', { days: m[1] })],
   [/^Oil change due soon: about (.+) left$/, (m) => tr('Oil change due soon: about {distance} left', { distance: m[1] })],
   [/^The car reports a warning: (.+)$/, (m) => tr('The car reports a warning: {label}', { label: tr(m[1]) })],
@@ -65,6 +68,18 @@ const TITLES: Rule[] = [
 ]
 
 const DETAILS: Rule[] = [
+  [
+    /^The distance since the codes were cleared \(PID 01\.31\) went from (\S+ \S+) to (\S+ \S+) before the diagnostic report of (.+) \(car's local time\)\.$/,
+    (m) => tr("The distance since the codes were cleared (PID 01.31) went from {before} to {after} before the diagnostic report of {when} (car's local time).", { before: m[1], after: m[2], when: m[3] }),
+  ],
+  [
+    /^The diagnostic report of (.+) \(car's local time\) says the check-engine light is on, with (\S+) confirmed codes, at (.+)\.$/,
+    (m) => tr("The diagnostic report of {when} (car's local time) says the check-engine light is on, with {n} confirmed codes, at {distance}.", { when: m[1], n: raw(m[2]), distance: km(m[3]) }),
+  ],
+  [
+    /^In the diagnostic report of (.+?) \(car's local time\) the test (.+?) read (.+?), outside its limits (\S+) to (\S+)\.$/,
+    (m) => tr("In the diagnostic report of {when} (car's local time) the test {test} read {value}, outside its limits {low} to {high}.", { when: m[1], test: m[2], value: m[3], low: m[4], high: m[5] }),
+  ],
   [
     /^In the drive of (.+) \(car's local time\) the car reported (\S+ \S+) driven with the check-engine light on \(PID 01\.21\)\.$/,
     (m) => tr("In the drive of {when} (car's local time) the car reported {distance} driven with the check-engine light on (PID 01.21).", { when: m[1], distance: m[2] }),
@@ -219,6 +234,7 @@ export const RULE_NAMES: Record<string, string> = {
   low_battery_frame: msg('low voltage in a freeze frame'), data_gap: msg('no new data'), oil_change_due: msg('oil change due'),
   car_warning_flag: msg('car warning flag'), new_warning_flag: msg('new warning-lamp flag'), unusual_report: msg('unusual report'),
   check_engine_distance: msg('check-engine light'), codes_cleared: msg('codes cleared'),
+  mil_on: msg('check-engine light (report)'), obd_test_failed: msg('on-board test'),
 }
 /** A rule nobody named yet is shown by its own name, as before. */
 export const ruleName = (rule: string): string => (rule in RULE_NAMES ? tr(RULE_NAMES[rule]) : rule.replaceAll('_', ' '))

@@ -104,7 +104,7 @@ def monthly_metrics(con: duckdb.DuckDBPyConnection, rng: DateRange) -> list[dict
         f"SELECT {_month_sql('first_seen')} AS month, count(*) AS n FROM ("
         "SELECT min(event_at) AS first_seen FROM v_dtc_events GROUP BY ecu, dtc_code, failure_type "
         "HAVING CAST(min(event_at) AS DATE) > (SELECT CAST(min(coalesce(triggered_at, copied_at)) AS DATE) "
-        f"FROM dtc_headers)) {rng.clause('first_seen')[0]} GROUP BY 1",
+        f"FROM v_dtc_headers)) {rng.clause('first_seen')[0]} GROUP BY 1",
         rng.clause("first_seen")[1],
     )
     w, p = where("created_at")

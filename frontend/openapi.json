@@ -1071,7 +1071,7 @@
     "/api/obd/route": {
       "get": {
         "summary": "Obd Route",
-        "description": "The route of one logged drive for its map (M79), **on the Mac only**: the phone's GPS rows read from the\ndrive's own ``.dlg`` in the model's data folder now, never stored. The first and last ``route_privacy_m``\nmetres are left out, and fixes less accurate than 50 m. 404 when the file is not there or has no position.",
+        "description": "The route of one logged drive for its map (M79), **on the Mac only**: the phone's GPS rows read from the\ndrive's own ``.dlg`` (or the app's CSV log, M82) in the model's data folder now, never stored. The first and last ``route_privacy_m``\nmetres are left out, and fixes less accurate than 50 m. 404 when the file is not there or has no position.",
         "operationId": "obd_route_api_obd_route_get",
         "parameters": [
           {
@@ -5770,6 +5770,33 @@
           "dtcs_listed": {
             "type": "integer",
             "title": "Dtcs Listed"
+          },
+          "obdlink": {
+            "type": "boolean",
+            "title": "Obdlink",
+            "default": false
+          },
+          "mil_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mil On"
+          },
+          "codes_cleared_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codes Cleared Km"
           }
         },
         "type": "object",
@@ -5886,6 +5913,11 @@
           "obd_tests": {
             "type": "integer",
             "title": "Obd Tests"
+          },
+          "obdlink": {
+            "type": "boolean",
+            "title": "Obdlink",
+            "default": false
           }
         },
         "type": "object",
@@ -6019,6 +6051,72 @@
               }
             ],
             "title": "Ignition Cycles"
+          },
+          "mil_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mil On"
+          },
+          "confirmed_codes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed Codes"
+          },
+          "codes_cleared_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codes Cleared Km"
+          },
+          "warmups": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warmups"
+          },
+          "mil_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mil Km"
+          },
+          "module_voltage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Module Voltage"
           }
         },
         "type": "object",

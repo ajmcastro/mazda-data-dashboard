@@ -10,8 +10,8 @@ const INFO_SQL =
   'SELECT r.report_id, r.source_file, r.vin, r.taken_at, r.odometer_km, ' +
   '(SELECT count(*) FROM diag_values v WHERE v.report_id = r.report_id) AS values, ' +
   '(SELECT count(*) FROM diag_dtcs d WHERE d.report_id = r.report_id) AS dtcs, ' +
-  '(SELECT count(*) FROM diag_obd_tests t WHERE t.report_id = r.report_id) AS obd_tests ' +
-  'FROM diag_reports r'
+  '(SELECT count(*) FROM diag_obd_tests t WHERE t.report_id = r.report_id) AS obd_tests, r.obdlink ' +
+  'FROM v_diag_reports r'
 
 async function reportOr404(con: Con, reportId: string): Promise<Record<string, unknown>> {
   const info = await con.one(`${INFO_SQL} WHERE r.report_id = ?`, [reportId])
@@ -31,8 +31,9 @@ export const diagHistory: Handler = async ({ con }) =>
         '(SELECT count(*) FROM v_diag_obd o WHERE o.report_id = r.report_id) AS monitors_total, ' +
         '(SELECT count(*) FROM v_diag_obd o WHERE o.report_id = r.report_id AND o.in_range) ' +
         'AS monitors_passed, ' +
-        '(SELECT count(*) FROM diag_dtcs d WHERE d.report_id = r.report_id) AS dtcs_listed ' +
-        'FROM diag_reports r LEFT JOIN v_diag_summary s USING (report_id) ' +
+        '(SELECT count(*) FROM diag_dtcs d WHERE d.report_id = r.report_id) AS dtcs_listed, ' +
+        'r.obdlink, s.mil_on, s.codes_cleared_km ' +
+        'FROM v_diag_reports r LEFT JOIN v_diag_summary s USING (report_id) ' +
         'ORDER BY r.taken_at, r.source_file, r.report_id',
     ),
     DIAG_HISTORY,
@@ -61,7 +62,8 @@ export const diagReport: Handler = async ({ con, path }) => {
   const info = await reportOr404(con, id)
   const summary = await con.one(
     'SELECT lifetime_km, lifetime_fuel_l, lifetime_l_per_100km, recent_km, recent_fuel_l, ' +
-      'recent_l_per_100km, engine_hours, ignition_cycles FROM v_diag_summary WHERE report_id = ?',
+      'recent_l_per_100km, engine_hours, ignition_cycles, mil_on, confirmed_codes, codes_cleared_km, warmups, ' +
+      'mil_km, module_voltage FROM v_diag_summary WHERE report_id = ?',
     [id],
   )
   const valueRows = await con.rows(

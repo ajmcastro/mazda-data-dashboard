@@ -126,72 +126,6 @@ SELECT c.pattern, c.code, c.episodes_with, s.episodes,
             WHEN c.episodes_with >= 0.8 * s.episodes THEN 'core' ELSE 'sometimes' END AS role
 FROM counts c JOIN sizes s USING (pattern);
 
--- --------------------------------------------------------------------- DTCs
--- One row per ECU per read-out in which a well-formed DTC was reported.
-CREATE OR REPLACE VIEW v_dtc_events AS
-SELECT d.transaction_id,
-       coalesce(h.triggered_at, h.copied_at) AS event_at,
-       h.copied_at, h.odometer_km,
-       d.ecu, e.title AS ecu_title,
-       d.dtc_code, d.failure_type, d.raw_dtc,
-       coalesce(r.title, 'Unknown DTC ' || d.dtc_code) AS title,
-       coalesce(r.severity, 'unknown') AS severity,
-       r.title IS NOT NULL AS known,
-       f.title AS failure_type_title,
-       CASE substr(replace(d.dtc_code, 'X', ''), 1, 1)
-            WHEN 'P' THEN 'Powertrain' WHEN 'C' THEN 'Chassis'
-            WHEN 'B' THEN 'Body' WHEN 'U' THEN 'Network' END AS system,
-       CASE WHEN d.dtc_code LIKE 'X%' OR substr(d.dtc_code, 2, 1) <> '0'
-            THEN 'other' ELSE 'generic' END AS scope,
-       d.display_status,
-       -- UDS status byte (ISO 14229): bit3 confirmed, bit2 pending, bit0 test failed, bit7 MIL
-       CASE WHEN d.display_status IS NULL THEN NULL
-            ELSE (hex2int(d.display_status) & 8) > 0 END AS confirmed,
-       CASE WHEN d.display_status IS NULL THEN NULL
-            ELSE (hex2int(d.display_status) & 4) > 0 END AS pending,
-       CASE WHEN d.display_status IS NULL THEN NULL
-            ELSE (hex2int(d.display_status) & 1) > 0 END AS test_failed,
-       CASE WHEN d.display_status IS NULL THEN NULL
-            ELSE (hex2int(d.display_status) & 128) > 0 END AS warning_indicator
-FROM dtc_readings d
-JOIN dtc_headers h USING (transaction_id)
-LEFT JOIN ref_dtc_codes r ON r.dtc_code = d.dtc_code
-LEFT JOIN ref_ecus e ON e.ecu = d.ecu
-LEFT JOIN ref_failure_types f ON f.failure_type = d.failure_type
-WHERE d.kind = 'fault';
-
--- Occurrence summary per ECU + DTC. `active_in_latest_readout` is true when the
--- most recent read-out of the whole car still lists the DTC.
-CREATE OR REPLACE VIEW v_dtc_frequency AS
-SELECT ecu, any_value(ecu_title) AS ecu_title, dtc_code, failure_type,
-       any_value(title) AS title, any_value(severity) AS severity,
-       count(DISTINCT transaction_id) AS readouts,
-       min(event_at) AS first_seen, max(event_at) AS last_seen,
-       min(odometer_km) AS first_odometer_km, max(odometer_km) AS last_odometer_km,
-       bool_or(transaction_id = (SELECT transaction_id FROM dtc_headers
-                                 ORDER BY copied_at DESC LIMIT 1)) AS active_in_latest_readout
-FROM v_dtc_events
-GROUP BY ecu, dtc_code, failure_type;
-
--- Read-out health: how often reads failed (raw protocol text instead of a DTC).
-CREATE OR REPLACE VIEW v_dtc_readout_summary AS
-SELECT h.transaction_id, coalesce(h.triggered_at, h.copied_at) AS event_at, h.copied_at,
-       h.odometer_km,
-       count(*) FILTER (WHERE d.kind = 'fault') AS faults,
-       count(*) FILTER (WHERE d.kind = 'read_error') AS read_errors,
-       count(*) AS ecus_reported
-FROM dtc_headers h
-LEFT JOIN dtc_readings d USING (transaction_id)
-GROUP BY ALL;
-
--- Freeze-frame signals joined to their DTC.
-CREATE OR REPLACE VIEW v_dtc_snapshot_signals AS
-SELECT s.transaction_id, s.ecu, s.dtc_code, s.failure_type, s.record_number,
-       s.snapshot_at, s.triggered_at, s.odometer_km,
-       v.signal, v.value, v.value_num
-FROM dtc_snapshots s
-JOIN dtc_snapshot_values v USING (transaction_id, ecu, raw_dtc, record_number);
-
 -- ------------------------------------------------------------ OBD trip logs (M74)
 -- Drives logged with an OBD adapter (obd_trips / obd_readings, loaded from the OBDLink app's .dlg files). The
 -- file's times are the car's LOCAL time: one timezone() call turns them into UTC (as v_tire_snapshots). A
@@ -554,7 +488,7 @@ WITH cfg AS (
 ), d AS (
     SELECT t.trip_id, t.started_local, t.start_utc, t.end_utc,
            coalesce(s.km, 0) AS km, coalesce(s.litres, 0) AS litres, coalesce(s.moving_s, 0) AS moving_s,
-           r.level_start, r.level_end,
+           r.level_start, r.level_end, r.c_start, r.c_end,
            CASE WHEN r.c_end >= r.c_start THEN r.c_end - r.c_start ELSE coalesce(s.km, 0) END AS inc_drive,
            r.c_start - lag(r.c_end) OVER w AS gap_raw
     FROM v_obd_trips t JOIN v_obd_trip_summary s ON s.trip_id = t.trip_id LEFT JOIN r ON r.trip_id = t.trip_id
@@ -587,12 +521,14 @@ SELECT start_utc AS created_at, round(odo_start, 1) AS odometer_km, level_start 
        CAST(NULL AS DOUBLE) AS range_km,
        km0 AS trip_km, s0 AS trip_seconds,
        CASE WHEN l0 > 0 THEN km0 / l0 END AS trip_km_per_l,
-       CASE WHEN km0 > 0 THEN 100 * l0 / km0 END AS trip_l_per_100km_raw
+       CASE WHEN km0 > 0 THEN 100 * l0 / km0 END AS trip_l_per_100km_raw,
+       c_start AS counter_km
 FROM b
 UNION ALL
 SELECT end_utc, round(odo_start + inc_drive, 1), level_end, NULL, cum_km, cum_s,
        CASE WHEN cum_l > 0 THEN cum_km / cum_l END,
-       CASE WHEN cum_km > 0 THEN 100 * cum_l / cum_km END
+       CASE WHEN cum_km > 0 THEN 100 * cum_l / cum_km END,
+       c_end
 FROM b;
 
 -- Every status report the shared views read: Mazda's snapshots, and for a car fed by its trip logs those of
@@ -604,6 +540,135 @@ SELECT created_at, odometer_km, fuel_level_pct, range_km, trip_km, trip_seconds,
        trip_l_per_100km_raw, CAST(NULL AS DOUBLE) AS engine_state, CAST(NULL AS DOUBLE) AS tire_fl_kpa,
        CAST(NULL AS DOUBLE) AS tire_fr_kpa, CAST(NULL AS DOUBLE) AS tire_rl_kpa, CAST(NULL AS DOUBLE) AS tire_rr_kpa
 FROM v_obd_status;
+
+-- ------------------------------------------- OBDLink diagnostic reports (M81)
+-- Every diagnostic report: the diagnostic tool's (M10, times in UTC, its own odometer) and the OBDLink app's
+-- (`Diagnostic Report *.html`: the car's LOCAL time, turned into UTC here as a trip log's; no odometer of its own,
+-- so for a car fed by its trip logs it is worked out as a drive's: the status report nearest before it, plus the
+-- rise of PID 01.31 since, else the one after it, minus the rise until it).
+CREATE OR REPLACE VIEW v_diag_reports AS
+WITH c AS (SELECT coalesce(max(value) FILTER (WHERE key = 'car_timezone'), 'UTC') AS zone FROM ref_settings),
+r AS (
+    SELECT d.report_id, d.source_file, d.vin, d.odometer_km,
+           lower(d.source_file) LIKE '%.html' AS obdlink,
+           CASE WHEN lower(d.source_file) LIKE '%.html'
+                THEN make_timestamp(epoch_us(timezone(c.zone, d.taken_at))) ELSE d.taken_at END AS taken_at,
+           (SELECT max(v.value_num) FROM diag_values v
+            WHERE v.report_id = d.report_id AND v.section = 'Mode 01' AND starts_with(v.key, '01.31 ')) AS counter_km
+    FROM diag_reports d CROSS JOIN c
+), p AS (
+    SELECT created_at, odometer_km, counter_km FROM v_obd_status
+    WHERE odometer_km IS NOT NULL AND counter_km IS NOT NULL
+)
+SELECT r.report_id, r.source_file, r.vin, r.taken_at, r.obdlink, r.counter_km,
+       coalesce(r.odometer_km,
+                CASE WHEN r.obdlink AND r.counter_km IS NOT NULL THEN round(coalesce(
+                    (SELECT arg_max(p.odometer_km + (r.counter_km - p.counter_km), p.created_at) FROM p
+                     WHERE p.created_at <= r.taken_at AND p.counter_km <= r.counter_km),
+                    (SELECT arg_min(p.odometer_km - (p.counter_km - r.counter_km), p.created_at) FROM p
+                     WHERE p.created_at > r.taken_at AND p.counter_km >= r.counter_km)), 1) END) AS odometer_km
+FROM r;
+
+-- Each OBDLink report of a car fed by its trip logs (M80) is a READ-OUT of the engine unit it is about, as one of
+-- Mazda's fault read-outs, so the Faults page, the fault alerts and the fault comeback (M67) work for that car.
+-- Its codes become fault rows with a status byte saying which list they were in (pending = bit 2, stored or
+-- permanent = bit 3 "confirmed", the MIL on = bit 7, as the UDS byte of Mazda's faults); none = one 'none' row.
+-- For any other car these views are Mazda's tables alone: the OBDLink report stays on the Diagnostics page.
+CREATE OR REPLACE VIEW v_obdlink_readouts AS
+WITH cfg AS (SELECT coalesce(max(value) FILTER (WHERE key = 'data_source'), 'mazda') AS source FROM ref_settings)
+SELECT 'obdlink:' || r.report_id AS transaction_id, r.report_id, r.vin, r.taken_at, r.odometer_km,
+       coalesce((SELECT min(v.ecu) FROM diag_values v WHERE v.report_id = r.report_id
+                 AND v.section = 'Monitor status' AND v.ecu IS NOT NULL), 'Engine') AS ecu,
+       coalesce((SELECT max(v.value_num) FROM diag_values v WHERE v.report_id = r.report_id
+                 AND v.section = 'Monitor status' AND v.key = 'MIL'), 0) = 1 AS mil_on
+FROM v_diag_reports r CROSS JOIN cfg
+WHERE r.obdlink AND cfg.source = 'trip_logs';
+
+CREATE OR REPLACE VIEW v_dtc_headers AS
+SELECT transaction_id, vin, copied_at, acquired_at, triggered_at, odometer_km FROM dtc_headers
+UNION ALL
+SELECT transaction_id, vin, taken_at, taken_at, taken_at, odometer_km FROM v_obdlink_readouts;
+
+CREATE OR REPLACE VIEW v_dtc_readings AS
+SELECT transaction_id, ecu, kind, raw_dtc, dtc_code, failure_type, status_code, display_status, status_flag
+FROM dtc_readings
+UNION ALL
+SELECT o.transaction_id, o.ecu, 'fault', d.dtc_code, d.dtc_code, CAST(NULL AS VARCHAR), CAST(NULL AS INTEGER),
+       printf('%02X', bit_or(CASE d.list_name WHEN 'pending' THEN 4 ELSE 8 END)
+                      | CASE WHEN o.mil_on THEN 128 ELSE 0 END),
+       CAST(NULL AS INTEGER)
+FROM v_obdlink_readouts o JOIN diag_dtcs d ON d.report_id = o.report_id
+GROUP BY o.transaction_id, o.ecu, d.dtc_code, o.mil_on
+UNION ALL
+SELECT o.transaction_id, o.ecu, 'none', NULL, NULL, NULL, NULL, NULL, NULL
+FROM v_obdlink_readouts o
+WHERE NOT EXISTS (SELECT 1 FROM diag_dtcs d WHERE d.report_id = o.report_id);
+
+-- --------------------------------------------------------------------- DTCs
+-- One row per ECU per read-out in which a well-formed DTC was reported.
+CREATE OR REPLACE VIEW v_dtc_events AS
+SELECT d.transaction_id,
+       coalesce(h.triggered_at, h.copied_at) AS event_at,
+       h.copied_at, h.odometer_km,
+       d.ecu, e.title AS ecu_title,
+       d.dtc_code, d.failure_type, d.raw_dtc,
+       coalesce(r.title, 'Unknown DTC ' || d.dtc_code) AS title,
+       coalesce(r.severity, 'unknown') AS severity,
+       r.title IS NOT NULL AS known,
+       f.title AS failure_type_title,
+       CASE substr(replace(d.dtc_code, 'X', ''), 1, 1)
+            WHEN 'P' THEN 'Powertrain' WHEN 'C' THEN 'Chassis'
+            WHEN 'B' THEN 'Body' WHEN 'U' THEN 'Network' END AS system,
+       CASE WHEN d.dtc_code LIKE 'X%' OR substr(d.dtc_code, 2, 1) <> '0'
+            THEN 'other' ELSE 'generic' END AS scope,
+       d.display_status,
+       -- UDS status byte (ISO 14229): bit3 confirmed, bit2 pending, bit0 test failed, bit7 MIL
+       CASE WHEN d.display_status IS NULL THEN NULL
+            ELSE (hex2int(d.display_status) & 8) > 0 END AS confirmed,
+       CASE WHEN d.display_status IS NULL THEN NULL
+            ELSE (hex2int(d.display_status) & 4) > 0 END AS pending,
+       CASE WHEN d.display_status IS NULL THEN NULL
+            ELSE (hex2int(d.display_status) & 1) > 0 END AS test_failed,
+       CASE WHEN d.display_status IS NULL THEN NULL
+            ELSE (hex2int(d.display_status) & 128) > 0 END AS warning_indicator
+FROM v_dtc_readings d
+JOIN v_dtc_headers h USING (transaction_id)
+LEFT JOIN ref_dtc_codes r ON r.dtc_code = d.dtc_code
+LEFT JOIN ref_ecus e ON e.ecu = d.ecu
+LEFT JOIN ref_failure_types f ON f.failure_type = d.failure_type
+WHERE d.kind = 'fault';
+
+-- Occurrence summary per ECU + DTC. `active_in_latest_readout` is true when the
+-- most recent read-out of the whole car still lists the DTC.
+CREATE OR REPLACE VIEW v_dtc_frequency AS
+SELECT ecu, any_value(ecu_title) AS ecu_title, dtc_code, failure_type,
+       any_value(title) AS title, any_value(severity) AS severity,
+       count(DISTINCT transaction_id) AS readouts,
+       min(event_at) AS first_seen, max(event_at) AS last_seen,
+       min(odometer_km) AS first_odometer_km, max(odometer_km) AS last_odometer_km,
+       bool_or(transaction_id = (SELECT transaction_id FROM v_dtc_headers
+                                 ORDER BY copied_at DESC LIMIT 1)) AS active_in_latest_readout
+FROM v_dtc_events
+GROUP BY ecu, dtc_code, failure_type;
+
+-- Read-out health: how often reads failed (raw protocol text instead of a DTC).
+CREATE OR REPLACE VIEW v_dtc_readout_summary AS
+SELECT h.transaction_id, coalesce(h.triggered_at, h.copied_at) AS event_at, h.copied_at,
+       h.odometer_km,
+       count(*) FILTER (WHERE d.kind = 'fault') AS faults,
+       count(*) FILTER (WHERE d.kind = 'read_error') AS read_errors,
+       count(*) AS ecus_reported
+FROM v_dtc_headers h
+LEFT JOIN v_dtc_readings d USING (transaction_id)
+GROUP BY ALL;
+
+-- Freeze-frame signals joined to their DTC.
+CREATE OR REPLACE VIEW v_dtc_snapshot_signals AS
+SELECT s.transaction_id, s.ecu, s.dtc_code, s.failure_type, s.record_number,
+       s.snapshot_at, s.triggered_at, s.odometer_km,
+       v.signal, v.value, v.value_num
+FROM dtc_snapshots s
+JOIN dtc_snapshot_values v USING (transaction_id, ecu, raw_dtc, record_number);
 
 -- When the car MEASURED the tire pressures of each status snapshot. The car sends the time as five
 -- numbers (year, month, day, hour, minute) in its own LOCAL time, so ref_settings.car_timezone turns it
@@ -849,7 +914,7 @@ WITH s AS (
 SELECT s.flag, s.area, s.bit, f.title, coalesce(f.severity, 'unknown') AS severity, f.notes,
        s.readings, s.readings_on, round(100.0 * s.readings_on / s.readings, 1) AS pct_on,
        s.first_on_at, s.last_on_at, s.on_now, s.max_value,
-       coalesce(EXISTS (SELECT 1 FROM diag_reports d
+       coalesce(EXISTS (SELECT 1 FROM v_diag_reports d
                         WHERE CAST(d.taken_at AS DATE) = CAST(s.first_on_at AS DATE)), false) AS first_on_report_day,
        (SELECT count(*) FROM v_warning_flag_episodes e WHERE e.flag = s.flag) AS episodes
 FROM s LEFT JOIN ref_warning_flags f ON f.flag = s.flag;
@@ -1112,7 +1177,7 @@ WHERE s.driver_belt = 1;
 CREATE OR REPLACE VIEW v_diag_values AS
 SELECT r.report_id, r.taken_at, r.odometer_km AS report_odometer_km,
        v.ecu, v.section, v.seq, v.key, v.value, v.value_num, v.unit
-FROM diag_values v JOIN diag_reports r USING (report_id);
+FROM diag_values v JOIN v_diag_reports r USING (report_id);
 
 -- Lifetime (_L) and since-reset (_R) distance, fuel and run time per report.
 CREATE OR REPLACE VIEW v_diag_summary AS
@@ -1126,7 +1191,18 @@ SELECT report_id, taken_at, report_odometer_km,
        round(100 * max(value_num) FILTER (WHERE key = 'FC_R')
              / nullif(max(value_num) FILTER (WHERE key = 'DT_R'), 0), 2) AS recent_l_per_100km,
        max(value_num) FILTER (WHERE key = 'ERT_L') / 3600.0 AS engine_hours,
-       max(value_num) FILTER (WHERE key = 'IGNCNTR_L') AS ignition_cycles
+       -- the tool's lifetime counter, else the OBDLink report's in-use ignition counter (M81)
+       coalesce(max(value_num) FILTER (WHERE key = 'IGNCNTR_L'),
+                max(value_num) FILTER (WHERE section = 'In-use performance'
+                                       AND key = '0x01 Ignition Cycle Counter')) AS ignition_cycles,
+       -- M81, the OBDLink report: the check-engine light, the confirmed codes and a few Mode 01 counters
+       max(value_num) FILTER (WHERE section = 'Monitor status' AND key = 'MIL') = 1 AS mil_on,
+       max(value_num) FILTER (WHERE section = 'Monitor status' AND key = 'Number of Confirmed Codes')
+           AS confirmed_codes,
+       max(value_num) FILTER (WHERE section = 'Mode 01' AND starts_with(key, '01.31 ')) AS codes_cleared_km,
+       max(value_num) FILTER (WHERE section = 'Mode 01' AND starts_with(key, '01.30 ')) AS warmups,
+       max(value_num) FILTER (WHERE section = 'Mode 01' AND starts_with(key, '01.21 ')) AS mil_km,
+       max(value_num) FILTER (WHERE section = 'Mode 01' AND starts_with(key, '01.42 ')) AS module_voltage
 FROM v_diag_values
 GROUP BY ALL;
 
@@ -1136,7 +1212,7 @@ SELECT t.report_id, r.taken_at, t.ecu, t.obdmid, t.test, t.min_value, t.max_valu
        t.value BETWEEN t.min_value AND t.max_value AS in_range,
        -- where the value sits inside its limits: 0 = at min, 1 = at max (NULL if limits are equal)
        (t.value - t.min_value) / nullif(t.max_value - t.min_value, 0) AS position
-FROM diag_obd_tests t JOIN diag_reports r USING (report_id);
+FROM diag_obd_tests t JOIN v_diag_reports r USING (report_id);
 
 -- Active emission-system (AES) ids: the tool prints id / state pairs.
 CREATE OR REPLACE VIEW v_diag_aes AS
@@ -1193,7 +1269,7 @@ FROM v_warnings WHERE NOT known GROUP BY code
 UNION ALL
 SELECT 'dtc', dtc_code, count(*) FROM v_dtc_events WHERE NOT known GROUP BY dtc_code
 UNION ALL
-SELECT 'ecu', d.ecu, count(*) FROM dtc_readings d
+SELECT 'ecu', d.ecu, count(*) FROM v_dtc_readings d
 LEFT JOIN ref_ecus e ON e.ecu = d.ecu
 WHERE e.title IS NULL GROUP BY d.ecu
 UNION ALL

@@ -181,7 +181,7 @@ SOURCES = [
         8,
         "taken_at",
         "taken_at",
-        "diag_reports WHERE taken_at IS NOT NULL",
+        "v_diag_reports WHERE taken_at IS NOT NULL",
         odometer_km="odometer_km",
         ref="report_id",
     ),

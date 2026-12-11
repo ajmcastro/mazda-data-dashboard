@@ -7,7 +7,7 @@ import { FaultDetail } from '../components/FaultDetail'
 import { FaultMap } from '../components/FaultMap'
 import { VoltagePanel } from '../components/VoltagePanel'
 import { Badge, ChartTip, DataTable, Panel, QueryState, type Column } from '../components/ui'
-import { ANIMATE, SEVERITY_BADGE, fmtDateTime, fmtNum, fmtTick, ts } from '../lib'
+import { ANIMATE, SEVERITY_BADGE, faultCode, fmtDateTime, fmtNum, fmtTick, ts } from '../lib'
 
 const axis = { stroke: 'var(--muted)', fontSize: 11, fontFamily: 'var(--mono)' }
 const key = (f: DtcFrequency) => `${f.ecu}|${f.dtc_code}|${f.failure_type ?? ''}`
@@ -27,7 +27,7 @@ export default function Faults() {
       render: (f) => f.active_in_latest_readout ? <Badge kind="critical">{tr('active')}</Badge> : <Badge kind="ok">{tr('cleared')}</Badge>,
     },
     { key: 'ecu', header: tr('ECU'), sort: (f) => f.ecu, render: (f) => <span title={f.ecu_title ?? ''}>{f.ecu}</span> },
-    { key: 'code', header: tr('DTC'), sort: (f) => f.dtc_code, render: (f) => <span className="mono">{f.dtc_code}:{f.failure_type}</span> },
+    { key: 'code', header: tr('DTC'), sort: (f) => f.dtc_code, render: (f) => <span className="mono">{faultCode(f.dtc_code, f.failure_type)}</span> },
     { key: 'title', header: tr('Meaning'), sort: (f) => f.title, render: (f) => <span className={f.title.startsWith('Unknown') ? 'muted' : ''}>{f.title.startsWith('Unknown') ? tr('not described yet') : f.title}</span> },
     { key: 'sev', header: tr('Severity'), render: (f) => <Badge kind={SEVERITY_BADGE[f.severity] ?? 'dim'}>{tr(f.severity)}</Badge> },
     { key: 'n', header: tr('Seen'), num: true, sort: (f) => f.readouts, render: (f) => fmtNum(f.readouts) },

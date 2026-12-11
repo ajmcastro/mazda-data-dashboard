@@ -27,7 +27,7 @@ SUGGESTED = (
     "FROM v_oil_readings o CROSS JOIN cfg c WHERE o.remaining_km > o.previous_km "
     "UNION ALL SELECT 'service', 'diagnostic_report', "
     "CAST(timezone(c.zone, make_timestamptz(epoch_us(r.taken_at))) AS DATE) AS d, max(r.odometer_km) "
-    "FROM diag_reports r CROSS JOIN cfg c WHERE r.taken_at IS NOT NULL GROUP BY d) "
+    "FROM v_diag_reports r CROSS JOIN cfg c WHERE r.taken_at IS NOT NULL GROUP BY d) "
     "SELECT s.kind, s.reason, strftime(s.d, '%Y-%m-%d') AS date, s.odometer_km FROM sug s "
     "WHERE NOT EXISTS (SELECT 1 FROM log l WHERE abs(date_diff('day', l.served_on, s.d)) <= "
     f"{NEAR_DAYS} AND (s.kind = 'service' OR l.kind = s.kind)) ORDER BY s.d DESC, s.kind"

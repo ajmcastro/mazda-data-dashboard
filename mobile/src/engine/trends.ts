@@ -77,7 +77,7 @@ export async function monthlyMetrics(con: Con, rng: DateRange): Promise<Record<s
     `SELECT ${monthSql('first_seen')} AS month, count(*) AS n FROM (` +
       'SELECT min(event_at) AS first_seen FROM v_dtc_events GROUP BY ecu, dtc_code, failure_type ' +
       'HAVING CAST(min(event_at) AS DATE) > (SELECT CAST(min(coalesce(triggered_at, copied_at)) AS DATE) ' +
-      `FROM dtc_headers)) ${fs.sql} GROUP BY 1`,
+      `FROM v_dtc_headers)) ${fs.sql} GROUP BY 1`,
     fs.params,
   )
   w = rng.clause('created_at')

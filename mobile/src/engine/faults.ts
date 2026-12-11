@@ -19,7 +19,7 @@ export const dtcFrequency: Handler = async ({ con, range }) => {
                        any_value(title) AS title, any_value(severity) AS severity,
                        min(event_at) AS first_seen, max(event_at) AS last_seen,
                        min(odometer_km) AS first_odometer_km, max(odometer_km) AS last_odometer_km,
-                       bool_or(transaction_id = (SELECT transaction_id FROM dtc_headers
+                       bool_or(transaction_id = (SELECT transaction_id FROM v_dtc_headers
                                                  ORDER BY copied_at DESC LIMIT 1)) AS active
                 FROM v_dtc_events GROUP BY ecu, dtc_code, failure_type),
             inside AS (
@@ -136,7 +136,7 @@ export const faultContext: Handler = async ({ con, q }) => {
   const transactionId = q.required('transaction_id')
   const windowHours = q.float('window_hours', 2, 0, 48)
   const head = await con.one(
-    'SELECT coalesce(triggered_at, copied_at) AS event_at, odometer_km FROM dtc_headers WHERE transaction_id = ?',
+    'SELECT coalesce(triggered_at, copied_at) AS event_at, odometer_km FROM v_dtc_headers WHERE transaction_id = ?',
     [transactionId],
   )
   if (!Object.keys(head).length) throw new HttpError(404, `No read-out ${transactionId}`)

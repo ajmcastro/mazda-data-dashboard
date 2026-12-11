@@ -70,9 +70,13 @@ def test_both_models_ingest_every_kind_and_keep_to_their_own_vin(built):
 
 def test_the_platform_code_in_the_file_names_differs_and_ingestion_does_not_care(built):
     names = {
-        m: {p.name for kind, p in find_files(built[m][0]) if kind != "obd"}
+        m: {
+            p.name
+            for kind, p in find_files(built[m][0])
+            if kind != "obd" and not p.name.startswith("Diagnostic Report")
+        }
         for m in built
-    }  # a trip log is named by its start, not by a platform code
+    }  # the OBDLink app's files are named by their time, not by a platform code
     assert all("sample60" in n for n in names["cx60"]) and all(
         "sample60" not in n for n in names["cx5"]
     )
@@ -118,7 +122,17 @@ def test_the_mx5_sample_is_fed_by_its_trip_logs(built):
     assert q(
         built, "mx5", "SELECT value FROM ref_settings WHERE key = 'data_source'"
     ) == [("trip_logs",)]
-    assert q(built, "mx5", "SELECT count(*) FROM diag_reports") == [(0,)]
+    # M81: four OBDLink reports, read-outs of this car (one pending code, then stored with the light on)
+    assert len(list(data.glob("Diagnostic Report *.html"))) == 4
+    assert q(built, "mx5", "SELECT count(*) FROM v_dtc_headers") == [(4,)]
+    assert q(
+        built,
+        "mx5",
+        "SELECT dtc_code, pending, confirmed FROM v_dtc_events ORDER BY event_at",
+    ) == [("P0420", True, False), ("P0420", False, True)]
+    assert q(built, "mx5", "SELECT count(*) FROM v_diag_obd WHERE NOT in_range") == [
+        (1,)
+    ]
     drives = q(built, "mx5", "SELECT count(*) FROM v_obd_trips")[0][0]
     assert drives == 240
     # two status reports per drive, and one stretch per drive
@@ -144,6 +158,7 @@ def test_the_mx5_sample_is_fed_by_its_trip_logs(built):
     # the cars fed by Mazda keep their own: no report made from a trip log
     for model in ("cx5", "cx60"):
         assert q(built, model, "SELECT count(*) FROM v_obd_status") == [(0,)]
+        assert q(built, model, "SELECT count(*) FROM v_obdlink_readouts") == [(0,)]
 
 
 def test_the_diagnostic_tool_clock_is_read_with_its_own_offset(built):

@@ -23,6 +23,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .sample_obd import Drive, pick_drives, write_trips
+from .sample_report import write_reports
 
 TIRE_CLOCK_SIGNALS = (
     "tprsdispyear",
@@ -1031,6 +1032,10 @@ def generate(out: Path, seed: int | None = None, profile: Profile = CX5) -> None
         # distance-since-codes-cleared counter starts at 1,200 km and each drive is a warm-up
         for stale in [*out.glob("*.csv"), *out.glob("*.txt")]:
             stale.unlink()
+        counters = [
+            (1200 + d.odo_before - profile.start_odo, 40 + i)
+            for i, d in enumerate(car.drives)
+        ]
         write_trips(
             out,
             car.drives,
@@ -1040,11 +1045,10 @@ def generate(out: Path, seed: int | None = None, profile: Profile = CX5) -> None
             profile.obd_hybrid,
             profile.obd_fuel_rate,
             profile.obd_engine,
-            counters=[
-                (1200 + d.odo_before - profile.start_odo, 40 + i)
-                for i, d in enumerate(car.drives)
-            ],
+            counters=counters,
         )
+        # M81: the OBDLink app's diagnostic reports around a few of those drives
+        write_reports(out, car.drives, counters, profile.vin, profile.timezone)
         return
     write_status(out, status, profile)
     write_doors(out, rng, status, profile)

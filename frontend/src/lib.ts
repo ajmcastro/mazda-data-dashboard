@@ -249,6 +249,9 @@ export function reportLabel(r: { taken_at?: string | null; odometer_km?: number 
   return `${when} · ${fmtDistance(r.odometer_km)} · ${r.source_file}`
 }
 
+/** A fault as written: Mazda's `U2701:89` (code and failure type), or an OBD-II code alone (an OBDLink report, M81). */
+export const faultCode = (code: string, failureType?: string | null): string => (failureType ? `${code}:${failureType}` : code)
+
 /** Shown as "due soon" at or below this many km left (the default of the oil_change_due alert rule). */
 export const OIL_SOON_KM = 1000
 

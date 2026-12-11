@@ -10,6 +10,7 @@ const SAMPLES: Record<string, [string, string][]> = {
   new_dtc: [
     ['New fault C1B22:87 on ADU', "Unknown DTC C1B22. First reported 2026-06-25 07:24 UTC at 4,740 km. No description yet: add one in the model's codes/dtcs.yaml (config/models/<id>/)."],
     ['New fault U0198:00 on BCM', 'Lost communication. With the telematics unit. First reported unknown time at unknown odometer.'],
+    ['New fault P0420 on ECM-EngineControl', "Unknown DTC P0420. First reported 2026-09-10 07:55 UTC at 5,890 km. No description yet: add one in the model's codes/dtcs.yaml (config/models/<id>/)."],
   ],
   recurring_dtc: [['Recurring fault U0198:00 on BCM', 'Lost communication with telematics control module. Listed in 15 read-outs since 2026-03-19 08:40 UTC; still present in the latest one.']],
   new_warning_code: [['New warning code $4E9', 'Unknown warning $4E9. First seen 2026-06-29 17:52 UTC; 3 event(s) so far.']],
@@ -40,6 +41,14 @@ const SAMPLES: Record<string, [string, string][]> = {
   ],
   codes_cleared: [
     ['Diagnostic codes cleared between two logged drives', "The distance since the codes were cleared (PID 01.31) went from 1550 km to 0 km before the drive of 2026-12-09 18:02 (car's local time)."],
+    ['Diagnostic codes cleared before a diagnostic report', "The distance since the codes were cleared (PID 01.31) went from 1586 km to 0 km before the diagnostic report of 2026-12-12 09:30 (car's local time)."],
+  ],
+  mil_on: [
+    ['Check-engine light on in a diagnostic report', "The diagnostic report of 2026-09-17 09:54 (car's local time) says the check-engine light is on, with 1 confirmed codes, at 5,990 km."],
+    ['Check-engine light on in a diagnostic report', "The diagnostic report of 2026-09-17 09:54 (car's local time) says the check-engine light is on, with unknown confirmed codes, at unknown odometer."],
+  ],
+  obd_test_failed: [
+    ['On-board test outside its limits: 21 Catalyst Monitor Bank 1', "In the diagnostic report of 2026-09-17 09:54 (car's local time) the test 82 Manufacturer Defined read 0.8 g, outside its limits 1 to 655.35."],
   ],
   unusual_report: [
     [

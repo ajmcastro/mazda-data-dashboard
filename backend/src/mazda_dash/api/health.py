@@ -30,7 +30,7 @@ DATA_KINDS = [
     ("rts", _SNAPSHOTS.format("rts"), "created_at"),
     ("vis", _SNAPSHOTS.format("vis"), "created_at"),
     ("alt", _SNAPSHOTS.format("alt"), "created_at"),
-    ("diag", "diag_reports", "taken_at"),
+    ("diag", "v_diag_reports", "taken_at"),
     (
         "obd",
         "v_obd_trips",

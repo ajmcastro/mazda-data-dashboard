@@ -2122,6 +2122,120 @@ export a fault-code scan is for the owner to check; the Faults page waits for th
 - **Tests:** backend 6 in `test_trip_log_source.py` and the MX-5 sample's own; Mazda-only sample tests run on
   `MAZDA_PROFILES`; frontend wording; the phone's contract on all three cars.
 
+## The MX-5's diagnostic reports and a trip log in CSV (M81–M82, built)
+
+### Goal
+On 11 Dec 2026 the owner drove the MX-5 twice and exported, with the OBDLink app, a **diagnostic report before
+and after each drive** (four HTML files in `data/mx5/obd_diag_reports_export/`), to see whether they can feed the
+existing alert features (the follow-up promised in M80's "Points confirmed" 3). The morning drive could not be
+exported as `.dlg` and exists only as the app's **CSV log** (`data/mx5/obd_exports/CSVLog_20261211_065404.csv`); the
+owner fixed the export, so later drives come as `.dlg` (the evening one already does).
+
+### What the files hold (looked at before planning, 11 Dec 2026; no position was printed)
+- **A report** (`Diagnostic Report <date> <time>.html`, ~18 KB, one ECU: `ECM-EngineControl`): date as
+  `dd/mm/yyyy hh:mm:ss` (the car's local time), the VIN, year/make/model; the **monitor status** (11 monitors:
+  continuous or not, completed / not supported), **MIL on/off, the number of confirmed codes**, readiness; the
+  **trouble codes** (pending, stored, permanent; none on all four); **Mode 01** (50 PIDs, labelled `SAE 0x05`, with
+  description, value and unit; decimal commas); **Mode 02 freeze frame** ("not available" on all four); Mode 05
+  (which O2 sensors exist); **Mode 06 on-board tests** (17 rows: monitor, test id, value, min, max, unit,
+  Pass/Fail; misfire counts per cylinder among them); **Mode 09** (VIN, calibration id and CVN, 10 in-use
+  performance counters).
+- **Across the four:** MIL off, no codes, every test passed. `01.31` (distance since codes cleared) 1,550 → 1,569
+  km over the morning drive, still 1,569 before the evening one (so no unlogged driving between them, which M80's
+  Data health can now confirm), 1,586 after. Warm-ups 53 → 54 → 54 → 55. Fuel level standing 91.0 → 90.6 → 90.6 →
+  90.6 %. Module voltage before starting 11.96 and 11.89 V (ignition on, engine off), after 12.39 and 12.07 V.
+  The ignition cycle counter went 99 → 100 → 116 → 117: it rose by 16 between the drives without a drive (not
+  interpreted).
+- **The CSV log:** first line `# StartTime = 12/11/2026 06:54:50.7413 AM` (**month first**, unlike the reports),
+  then 130 columns, 1,389 rows, one second apart, `Time (sec)` from the start, no VIN. 66 column names match a PID
+  name of the `.dlg` files; **the others are PIDs this car does not support, written as 0** (bank 3 trims, EGR,
+  hybrid battery…), so a 0 there is not a reading. The app's own figures are there too (trip distance 18.1 km, 1.14 l,
+  28.7 min; `01.31` rose by 19). **The last six columns are GPS** (latitude, longitude, altitude, bearing, GPS speed,
+  accuracy): never to be read, as in the `.dlg` (M74, M79).
+- **The evening `.dlg`** is an ordinary trip log: `make ingest` loads it today with no change.
+
+### How the reports map onto what exists
+The diagnostic-tool tables of the CX-5 (M10) already have the right shape: `diag_reports` (one row per report, its
+time, VIN, odometer), `diag_values` (section, key, value, unit: Mode 01, monitors, Mode 09), `diag_dtcs` (the code
+lists), `diag_snapshots` (freeze frames) and **`diag_obd_tests` (Mode 06: value, min, max, unit)**. So the
+Diagnostics page (report picker, history, comparison of two reports) would show them with no new route.
+
+### Decisions (proposed by Claude on 11 Dec 2026; the owner asked for both the same day, the map of decision 7 included)
+**M81 — The OBDLink diagnostic report**
+1. A second parser, `ingest/obdlink_report.py` (pure Python, stdlib `html.parser`), for kind `obd_report`: any
+   `Diagnostic Report *.html` under `data/<id>/` (`find_files` with `rglob`, `kind_of` in the importer). It refuses a
+   file whose VIN is not the car's, reads decimal commas and the `dd/mm/yyyy` date as the car's local time
+   (`car_timezone`), and fills the existing `diag_*` tables (report id = a hash of the content, as M10): Mode 01
+   and the monitors and Mode 09 in `diag_values` (sections `Mode 01`, `Monitors`, `Mode 09`, `In-use performance`),
+   the codes in `diag_dtcs` (`list_name` `pending` / `stored` / `permanent`), Mode 02 in `diag_snapshots`, Mode 06
+   in `diag_obd_tests` plus its Pass/Fail. The odometer of a report: M80's anchor + `01.31`, as for a drive.
+2. **The MX-5 shows Diagnostics again** (`pages:` in `model.yaml`): its reports, history and comparison. Wording
+   says "the OBDLink report" where the CX-5's says "the diagnostic tool".
+3. **Alerts fed by the reports, through views, as M80 did for drives** (no new route, nothing on the phone but the
+   views): each report becomes a **read-out** of the engine unit (`v_dtc_*` gains a branch for a trip-log car only:
+   "no fault" or its codes), so `new_dtc`, `recurring_dtc`, the Faults page and the fault comeback (M67) work for the
+   MX-5, and the Faults page comes back for it. Pending codes are kept apart (a status flag) and never called
+   confirmed. `check_engine_distance` and `codes_cleared` also read `01.21` / `01.31` from the reports. **Two new
+   rules:** `mil_on` (the report says MIL on) and `obd_test_failed` (a Mode 06 test outside its own min/max; the
+   limits are the car's, none invented). A report standing between two drives also gives a standing fuel level
+   (M80 decision 4) and a point for Data health's unlogged distance.
+4. **Not turned into alerts:** the module voltage with the ignition on (11.89–11.96 V here: `low_battery_frame`'s
+   12.0 V limit is for freeze frames of a running car, and a key-on reading is lower by nature; shown as a figure
+   only), the misfire counts (shown per cylinder, no limit of our own), the in-use counters and the ignition counter
+   (shown and compared, never judged), the monitors' readiness (shown).
+5. The pack carries the `diag_*` tables already; the phone's engine mirrors only the view branches. Sample: the
+   MX-5 profile writes a few synthetic reports (one with a pending code, so the alerts and Faults show), from the
+   clock, no new random numbers; CX-5 and CX-60 bytes unchanged.
+
+**M82 — A trip log in the app's CSV format**
+6. `ingest/obd_csv.py` reads `CSVLog_*.csv` as kind `obd` into the same three tables as a `.dlg`: the start from the
+   first line (month first, the car's local time), a pass per row, **a column only when its name is a PID this car
+   has carried in a `.dlg` or a report** (so the zeros of unsupported PIDs are dropped), the app's figures as the
+   trip's final figures; **the GPS columns are never read** (named in a refusal list; `make audit` refuses a tracked
+   CSV log, as a `.dlg`). The VIN is the car's (one VIN per model), so the trip key works; if a `.dlg` of the same
+   drive turns up (start within a minute), the `.dlg` wins.
+7. **The drive's map, as M79 (asked by the owner on 11 Dec 2026).** `route.py` reads the CSV's positions **only
+   when the map is asked for, never at ingest and never stored**: `find_log` also looks for `CSVLog_*.csv` (by the
+   trip id the loader gives it), `read_fixes` reads only the latitude, longitude and horizontal accuracy columns
+   (times from `Time (sec)` after the start line, so the map and the charts share the hovered moment), with the same
+   rules as a `.dlg`: accuracy over 50 m and 0/0 left out, the first and last `route_privacy_m` cut. Altitude,
+   bearing and GPS speed are never read. The Mac only, as M79; tests use made-up positions in temporary folders.
+8. General, not a one-off: it costs about the same as a script that converts this one file, and it covers the next
+   failed export. Alternative if the owner prefers: leave the CSV out, and the morning's 19 km show as "driven
+   without a log" (M80).
+
+### M81 — The OBDLink diagnostic report ✅ done
+- **Done when:** the owner's four reports are in Diagnostics for the MX-5 (history and comparison), each one is a
+  read-out on the Faults page ("no fault"), the alerts above would fire on a synthetic report with a code, a MIL on
+  and a failed test, and the CX-5's and CX-60's answers do not change.
+
+### M82 — A trip log in CSV ✅ done
+- **Done when:** the morning drive of 11 Dec appears on Trips with its charts, the MX-5's odometer runs through
+  both drives (1,550 → 1,569 → 1,586 on `01.31`) with no unlogged distance, its map shows on the Mac as a `.dlg`
+  drive's does, and no GPS value is stored.
+
+**M81–M82 as built (11 Dec 2026).**
+- **How:** as decided, with these choices: the report's time is stored as the car's local time and turned into UTC
+  in `v_diag_reports` (the zone lives in SQL, as everywhere); the read-outs are views (`v_dtc_headers`,
+  `v_dtc_readings`) that every fault reader now uses in both apps, so a Mazda car's answers are unchanged; an
+  OBD-II code has no failure type (written `P0420`, not `P0420:00`); `mil_on` and `obd_test_failed` read only the
+  OBDLink reports (the CX-5's diagnostic-tool tests keep their own page), each once per time the light came on or a
+  test went out of its limits; `codes_cleared` reads drives and reports in one time line; the Mode 06 monitor and
+  test keep their description (`21 Catalyst Monitor Bank 1` / `82 Manufacturer Defined`); "continuous" is not kept
+  (it never changes). The CSV log's columns are matched by the PID descriptions of the three cars' `.dlg` files.
+- **Not built:** a guess at how the app lists codes beyond "a code under a heading or line that says pending,
+  stored/confirmed or permanent": a report it cannot read is refused with a message, to be fixed on the first real
+  one. The ignition counter's jump of 16 between the drives (100 → 116) is shown, not explained.
+- **On the owner's MX-5:** the four reports are four read-outs with no fault, at 48,342 / 48,361 / 48,361 / 48,378
+  km; the morning drive (CSV, 18.1 km, 36 PIDs kept of 130 columns) sits between them, the odometer runs
+  48,342 → 48,361 → 48,378 with no unlogged distance, and its map draws 18.2 km from 1,379 fixes (none stored). The
+  key-on module voltage read 11.89–11.96 V before starting (shown, no alert).
+- **Demo:** the MX-5 sample has four reports (1 May, 10, 17 and 20 Sep); its alerts are now `new_dtc` (P0420),
+  `mil_on`, `obd_test_failed` and `data_gap`. The CX-5 and CX-60 samples did not change.
+- **Tests:** `tests/test_obdlink_report.py` (parser, dates, a refused code list, read-outs and odometer, alerts,
+  a car without the switch, the CSV reader, `.dlg` replacing a CSV, the CSV map, the audit), the MX-5 sample test,
+  the comeback test's stand-ins renamed, the frontend's alert wording and import names; the phone's contract.
+
 ## Open questions
 
 - **Meaning of the `$xxx` warning codes, the DTC status flags and the 128 warning-lamp flags.** Still open. Since M72 the alarm codes, the lock codes, the engine state, the seat sensors and the values of the car's own warning flags are documented for the 24PF platform (`config/platforms/24PF/`); the rest is in dictionaries Mazda's catalogue names (`24PF_WAR_dict.xlsx`, `exdc24_dtcdict.xlsx`, `exd_common_dtc_status_dict.xlsx`), which the owner has asked Mazda for. `$210` appears in ~98% of events and is probably informational, but that is a guess. Descriptions are meant to be filled in by the owner in `config/codes/`; the dashboard offers hints (what appears around a flag) as a starting point.

@@ -5,7 +5,9 @@ import { useDiagCompare, useDiagFrames, useDiagHistory, useDiagReport, useDiagRe
 import type { DiagDelta, ObdTest } from '../api/types'
 import { ReportHistory } from '../components/ReportHistory'
 import { Badge, DataTable, Panel, QueryState, Stat, type Column } from '../components/ui'
-import { fmtDateTime, fmtNum, pickReport, reportLabel } from '../lib'
+import { faultCode, fmtDateTime, fmtNum, pickReport, reportLabel } from '../lib'
+import { useCurrentModel } from '../model'
+import { fedByTripLogs } from '../obd'
 import { consumptionLabel, distanceLabel, fmtConsumption, fmtDistance } from '../units'
 
 function RangeBar({ t }: { t: ObdTest }) {
@@ -19,6 +21,8 @@ function RangeBar({ t }: { t: ObdTest }) {
 
 export default function Diagnostics() {
   const reports = useDiagReports()
+  // a car fed by its trip logs has the OBDLink app's reports (M81), not the diagnostic tool's
+  const obdlinkCar = fedByTripLogs(useCurrentModel().model)
   const history = useDiagHistory()
   const [params, setParams] = useSearchParams()
   const [onlyChanged, setOnlyChanged] = useState(true)
@@ -55,7 +59,21 @@ export default function Diagnostics() {
   const s = r?.summary
 
   const obdCols: Column<ObdTest>[] = [
-    { key: 'id', header: tr('Monitor'), render: (t) => <span className="mono">{t.obdmid}/{t.test}</span>, sort: (t) => t.obdmid + t.test },
+    {
+      key: 'id',
+      header: tr('Monitor'),
+      render: (t) =>
+        r?.info.obdlink ? (
+          <span className="mono">
+            {t.obdmid}
+            <br />
+            <span className="muted">{t.test}</span>
+          </span>
+        ) : (
+          <span className="mono">{t.obdmid}/{t.test}</span>
+        ),
+      sort: (t) => t.obdmid + t.test,
+    },
     { key: 'ecu', header: tr('ECU'), render: (t) => t.ecu ?? '—' },
     { key: 'val', header: tr('Value'), num: true, render: (t) => `${fmtNum(t.value, 2)}${t.unit ? ` ${t.unit}` : ''}` },
     { key: 'range', header: tr('Limits'), num: true, render: (t) => `${fmtNum(t.min_value, 2)} … ${fmtNum(t.max_value, 2)}` },
@@ -80,8 +98,12 @@ export default function Diagnostics() {
           <h1>{t('page.diagnostics')}</h1>
           <p>
             {r
-              ? tr('Diagnostic tool report from {date} at {distance}', { date: fmtDateTime(r.info.taken_at), distance: fmtDistance(r.info.odometer_km) })
-              : tr('The diagnostic report from your Mazda data download.')}
+              ? r.info.obdlink
+                ? tr('OBDLink report from {date} at {distance}', { date: fmtDateTime(r.info.taken_at), distance: fmtDistance(r.info.odometer_km) })
+                : tr('Diagnostic tool report from {date} at {distance}', { date: fmtDateTime(r.info.taken_at), distance: fmtDistance(r.info.odometer_km) })
+              : obdlinkCar
+                ? tr("The OBDLink app's diagnostic reports of this car.")
+                : tr('The diagnostic report from your Mazda data download.')}
           </p>
         </div>
         {list.length > 0 && (
@@ -133,7 +155,8 @@ export default function Diagnostics() {
         <div className="alert-row" role="status" style={{ marginBottom: 14 }}>
           <b>{tr('1 report loaded')}</b>
           <span className="muted">
-            {tr('Put more diagnostic-tool')} <span className="mono">*diag-tool*.txt</span> {tr('files in')} <span className="mono">data/</span> {tr('and run')} <span className="mono">make ingest</span> {tr('to compare reports over time.')}
+            {obdlinkCar ? tr('Put more OBDLink reports') : tr('Put more diagnostic-tool')}{' '}
+            <span className="mono">{obdlinkCar ? 'Diagnostic Report *.html' : '*diag-tool*.txt'}</span> {tr('files in')} <span className="mono">data/</span> {tr('and run')} <span className="mono">make ingest</span> {tr('to compare reports over time.')}
           </span>
         </div>
       )}
@@ -142,19 +165,37 @@ export default function Diagnostics() {
         {list.length === 0 ? (
           <Panel>
             <div className="state">
-              {tr('No diagnostic-tool report found. Put the tool\'s')} <span className="mono">*diag-tool*.txt</span> {tr('file in')} <span className="mono">data/</span> {tr('and run')} <span className="mono">make ingest</span>.
+              {obdlinkCar ? (
+                <>
+                  {tr("No OBDLink report found. Share the app's diagnostic report and put the")} <span className="mono">Diagnostic Report *.html</span>{' '}
+                  {tr('file in')} <span className="mono">data/</span> {tr('and run')} <span className="mono">make ingest</span>.
+                </>
+              ) : (
+                <>
+                  {tr('No diagnostic-tool report found. Put the tool\'s')} <span className="mono">*diag-tool*.txt</span> {tr('file in')} <span className="mono">data/</span> {tr('and run')} <span className="mono">make ingest</span>.
+                </>
+              )}
             </div>
           </Panel>
         ) : (
           <QueryState query={report}>
             {r && (
               <>
+                {r.info.obdlink ? (
+                <div className="grid cols-4">
+                  <Stat label={tr('Check-engine light')} value={s?.mil_on ? tr('on') : tr('off')} sub={tr('{n} confirmed codes', { n: fmtNum(s?.confirmed_codes) })} alert={!!s?.mil_on} />
+                  <Stat label={tr('Since codes were cleared')} value={fmtDistance(s?.codes_cleared_km, 0, false)} unit={distanceLabel()} sub={tr('{n} warm-ups', { n: fmtNum(s?.warmups) })} />
+                  <Stat label={tr('Engine unit voltage')} value={fmtNum(s?.module_voltage, 2)} unit="V" sub={tr('{n} ignition cycles', { n: fmtNum(s?.ignition_cycles) })} />
+                  <Stat label={tr('On-board tests')} value={`${r.obd_tests.length - failed}/${r.obd_tests.length}`} unit={tr('pass')} sub={tr('Mode 6, limits set by the car')} alert={failed > 0} />
+                </div>
+                ) : (
                 <div className="grid cols-4">
                   <Stat label={tr('Lifetime economy')} value={fmtConsumption(s?.lifetime_l_per_100km, 2)} unit={consumptionLabel()} sub={tr('{litres} l over {distance}', { litres: fmtNum(s?.lifetime_fuel_l, 0), distance: `${fmtDistance(s?.lifetime_km, 0, false)} ${distanceLabel()}` })} />
                   <Stat label={tr('Since last reset')} value={fmtConsumption(s?.recent_l_per_100km, 2)} unit={consumptionLabel()} sub={tr('{litres} l over {distance}', { litres: fmtNum(s?.recent_fuel_l, 1), distance: `${fmtDistance(s?.recent_km, 0, false)} ${distanceLabel()}` })} />
                   <Stat label={tr('Engine running')} value={fmtNum(s?.engine_hours, 0)} unit="h" sub={tr('{n} ignition cycles', { n: fmtNum(s?.ignition_cycles) })} />
                   <Stat label={tr('Emission monitors')} value={`${r.obd_tests.length - failed}/${r.obd_tests.length}`} unit={tr('pass')} sub={tr('{n} of {total} AES active', { n: activeAes, total: r.aes.length })} alert={failed > 0} />
                 </div>
+                )}
 
                 <ReportHistory
                   query={history}
@@ -179,8 +220,9 @@ export default function Diagnostics() {
                   <Panel title={tr('Emission monitors')} hint={tr('Mode 6 results; a value outside its limits is a failed test')}>
                     <DataTable rows={r.obd_tests} columns={obdCols} rowKey={(t) => `${t.ecu}|${t.obdmid}|${t.test}`} />
                   </Panel>
-                  <Panel title={tr('Stored fault lists')} hint={tr('from the tool, per control unit')}>
+                  <Panel title={tr('Stored fault lists')} hint={r.info.obdlink ? tr('pending, stored and permanent codes, from the OBDLink report') : tr('from the tool, per control unit')}>
                     <div className="stack">
+                      {r.dtc_lists.length === 0 && <div className="muted">{tr('No trouble code listed.')}</div>}
                       {r.dtc_lists.map((g) => (
                         <div key={`${g.list_name}-${g.ecu}`}>
                           <div className="muted" style={{ marginBottom: 6 }}>
@@ -189,7 +231,7 @@ export default function Diagnostics() {
                           <div className="chips">
                             {g.dtcs.map((d) => (
                               <span key={d.dtc_code + d.failure_type} className="chip" title={d.title ?? tr('no description yet')}>
-                                {d.dtc_code}:{d.failure_type}
+                                {faultCode(d.dtc_code, d.failure_type)}
                               </span>
                             ))}
                           </div>
@@ -199,12 +241,12 @@ export default function Diagnostics() {
                   </Panel>
                 </div>
 
-                <Panel title={tr('Counters')} hint={tr('engine and driving data stored in the engine control unit')}>
+                <Panel title={tr('Counters')} hint={r.info.obdlink ? tr('what the OBDLink report read from the engine control unit') : tr('engine and driving data stored in the engine control unit')}>
                   <div className="sections">
                     {r.sections
                       .filter((sec) => sec.items.length > 0)
                       .map((sec, i) => (
-                        <details key={`${sec.ecu}-${sec.name}`} open={i === 2 || i === 3}>
+                        <details key={`${sec.ecu}-${sec.name}`} open={r.info.obdlink ? sec.name === 'Monitor status' || sec.name === 'Mode 01' : i === 2 || i === 3}>
                           <summary>
                             {sec.name} <span className="muted mono">{sec.ecu} · {sec.items.length}</span>
                           </summary>
@@ -221,13 +263,13 @@ export default function Diagnostics() {
                   </div>
                 </Panel>
 
-                <Panel title={tr('Freeze frames recorded by the tool')} hint={tr('state of the car when each fault was set')}>
+                <Panel title={r.info.obdlink ? tr('Freeze frame in the report') : tr('Freeze frames recorded by the tool')} hint={tr('state of the car when each fault was set')}>
                   <QueryState query={frames}>
                     <div className="sections">
                       {(frames.data ?? []).map((f) => (
                         <details key={`${f.ecu}-${f.dtc_code}-${f.record_number}`}>
                           <summary>
-                            <span className="mono">{f.dtc_code}:{f.failure_type}</span> {tr('on {unit}', { unit: f.ecu ?? '' })}{' '}
+                            <span className="mono">{faultCode(f.dtc_code ?? '', f.failure_type)}</span> {tr('on {unit}', { unit: f.ecu ?? '' })}{' '}
                             <span className="muted mono">{tr('record {n}', { n: f.record_number ?? '' })}</span>
                           </summary>
                           <dl className="kv">

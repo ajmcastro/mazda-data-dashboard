@@ -4,7 +4,7 @@ import { useState } from 'react'
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
-import { useCarWarnings, useFuelMonthly, useOdometerDaily, useOilService, useOverview, useRefuels, useImports, useSignalValues, useWritable } from '../api/hooks'
+import { useCarWarnings, useDiagReports, useFuelMonthly, useOdometerDaily, useOilService, useOverview, useRefuels, useImports, useSignalValues, useWritable } from '../api/hooks'
 import { alarmText, meanings } from '../signals'
 import { AheadPanel } from '../components/AheadPanel'
 import { SEEN_KEY, changedAnything, headline } from '../imports'
@@ -47,7 +47,10 @@ export default function OverviewPage() {
   const carWarning = carWarningHeadline(useCarWarnings().data?.flags)
   const o = overview.data
   const tireNote = tireMeasuredNote(o?.status)
-  const fromLogs = fedByTripLogs(useCurrentModel().model) // M80: no fault read-out or warning code to speak of
+  const fromLogs = fedByTripLogs(useCurrentModel().model) // M80: no warning code to speak of
+  // M81: its fault read-outs are the OBDLink app's reports; without one there is no read-out to speak of
+  const diagReports = useDiagReports().data
+  const readOut = !fromLogs || (diagReports ?? []).some((r) => r.obdlink)
 
   return (
     <>
@@ -86,7 +89,7 @@ export default function OverviewPage() {
                   <b>{trn('{n} fault still listed in the latest read-out', '{n} faults still listed in the latest read-out', o.active_faults)}</b>
                   <span className="muted">{tr('Open the fault explorer')}</span>
                 </RangeLink>
-              ) : fromLogs ? null : (
+              ) : !readOut ? null : (
                 <div className="alert-row ok"><b>{tr('No active faults in the latest read-out')}</b></div>
               )}
               {carWarning && (

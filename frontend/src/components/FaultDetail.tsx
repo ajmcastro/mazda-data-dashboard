@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { useDtcEvents, useFaultContext, useFreezeFrames, useSignalValues } from '../api/hooks'
 import { meanings, valueText } from '../signals'
 import type { DtcEvent, DtcFrequency, FreezeFrame } from '../api/types'
-import { fmtDateTime, fmtDateTimeSec, fmtNum, signalLabel, signalValue } from '../lib'
+import { faultCode, fmtDateTime, fmtDateTimeSec, fmtNum, signalLabel, signalValue } from '../lib'
 import { fmtDistance } from '../units'
 import { FrameSummary } from './FrameSummary'
 import { ComebackPanel } from './ComebackPanel'
@@ -62,7 +62,7 @@ export function FaultDetail({ fault }: { fault: DtcFrequency }) {
         <ComebackPanel fault={fault} />
       </div>
       <div className="grid cols-2" style={{ marginTop: 14 }}>
-        <Panel title={`${fault.ecu} · ${fault.dtc_code}:${fault.failure_type}`} hint={tr('click a read-out to see what surrounded it')}>
+        <Panel title={`${fault.ecu} · ${faultCode(fault.dtc_code, fault.failure_type)}`} hint={tr('click a read-out to see what surrounded it')}>
           <QueryState query={events}>
             <DataTable
               rows={events.data ?? []}

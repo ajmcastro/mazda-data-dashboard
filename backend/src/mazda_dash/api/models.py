@@ -371,6 +371,7 @@ class DiagReportInfo(BaseModel):
     values: int
     dtcs: int
     obd_tests: int
+    obdlink: bool = False  # the OBDLink app's report (M81), not the diagnostic tool's
 
 
 class DiagSummary(BaseModel):
@@ -382,6 +383,13 @@ class DiagSummary(BaseModel):
     recent_l_per_100km: float | None = None
     engine_hours: float | None = None
     ignition_cycles: float | None = None
+    # M81, from an OBDLink report (None for the diagnostic tool's)
+    mil_on: bool | None = None
+    confirmed_codes: float | None = None
+    codes_cleared_km: float | None = None
+    warmups: float | None = None
+    mil_km: float | None = None
+    module_voltage: float | None = None
 
 
 class DiagValue(BaseModel):
@@ -1364,6 +1372,9 @@ class DiagHistoryPoint(BaseModel):
     monitors_total: int
     monitors_passed: int
     dtcs_listed: int
+    obdlink: bool = False
+    mil_on: bool | None = None
+    codes_cleared_km: float | None = None
 
 
 # ------------------------------------------------------------ trip logs of an OBD adapter (M74)

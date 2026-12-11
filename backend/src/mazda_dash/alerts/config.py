@@ -148,6 +148,10 @@ class Rules(_Strict):
     # M80: from the trip logs of an OBD adapter (any car that has them)
     check_engine_distance: Rule = Rule()
     codes_cleared: Rule = Rule(severity="info")
+    mil_on: Rule = Rule()  # M81: an OBDLink report with the check-engine light on
+    obd_test_failed: Rule = (
+        Rule()
+    )  # M81: an OBDLink report's on-board test outside its own limits
     new_warning_flag: NewWarningFlag = NewWarningFlag()
 
 

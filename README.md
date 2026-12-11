@@ -887,8 +887,9 @@ route marks the moment on every chart.
 Some Mazdas cannot share data with Mazda at all (the author's 2016 MX-5). If you log **every** drive of such a car,
 its trip logs can feed the pages Mazda's downloads feed for the other cars:
 
-1. In its `config/models/<id>/model.yaml` add `data_source: trip_logs`, and hide the pages no trip log can fill:
-   `pages: [warnings, faults, diagnostics]`.
+1. In its `config/models/<id>/model.yaml` add `data_source: trip_logs`, and hide the page no trip log can fill:
+   `pages: [warnings]` (add `faults, diagnostics` too if you will not export the OBDLink app's diagnostic reports,
+   below).
 2. In its `settings.yaml` note the odometer once, with the date and time you read it (the car's local time), before
    the first drive you log after it: `odometer: {km: 48314, at: "2026-12-01 11:13"}`. Also set `tank_litres` (for
    fill-ups in litres) and a fuel price (for the cost).
@@ -913,9 +914,24 @@ work for that car, from its drives:
   **diagnostic codes were cleared** between two drives.
 - Every page of such a car says where its figures come from; **Compare** marks a figure with care when one car is
   fed by Mazda and the other by trip logs, and **All cars** tags its card *from trip logs*.
-- Not available from a trip log: the warning codes, faults and freeze frames, the diagnostic report, tire
-  pressures, doors and locks, the alarm, seat belts and the oil countdown. (The OBDLink app can share a diagnostics
-  report of its own; reading it is for a later version.)
+- **The OBDLink app's diagnostic report** (share it from the app's diagnostics screen, an HTML file named
+  `Diagnostic Report <date> <time>.html`; put it anywhere under `data/<id>/`, or drop it on the Import page) fills
+  the **Diagnostics** page (the check-engine light, the confirmed codes, the monitors, the live values, the on-board
+  tests with the car's own limits, the in-use counters; history and comparison of two reports) and, for a car fed by
+  its trip logs, the **Faults** page: each report is a read-out of the engine unit, so a new code, a code that keeps
+  coming back and the fault comeback work as for the other cars. Its odometer is worked out from PID `01.31` as a
+  drive's. Two more alerts come from it: the **check-engine light on** in a report, and an **on-board test outside
+  its own limits** (the limits are the car's). Taking a report before and after a drive also shows that nothing was
+  driven between two logs. Pending codes are listed as pending, never as confirmed. How the app lists a code has
+  not been seen yet (the author's reports had none): a report whose code list cannot be read is refused at
+  `make ingest`, not skipped, so keep the file and report it.
+- **A trip log in CSV.** When the app cannot export a drive as `.dlg`, it can write `CSVLog_<date>_<time>.csv`; put
+  it with the other logs and it loads as a `.dlg` would: the columns this car answers (in its `.dlg` logs or its
+  reports), named by their PID; the zeros the app writes for PIDs the car does not answer are dropped. Its GPS
+  columns are never loaded; the drive's map on the Mac reads them when opened, as for a `.dlg`. If the `.dlg` of
+  the same drive turns up later, the `.dlg` replaces it.
+- Not available from a trip log or the OBDLink report: the warning codes, Mazda's freeze frames, tire pressures,
+  doors and locks, the alarm, seat belts and the oil countdown.
 
 The CX-5 and the CX-60 are not affected: a car without `data_source: trip_logs` takes every figure from Mazda's
 downloads, and its trip logs are never added to them. The demo's MX-5 is such a car too: a summer of synthetic
@@ -924,7 +940,8 @@ drives, every one logged.
   PIDs each car's logs carry.
 - The times in a file are taken as the car's local time; this is still to be checked on a log made in summer time.
 - Your logs are private like the rest: each `.dlg` holds the VIN and, if you allowed it, the GPS track of the
-  drive. `data/` is git-ignored and `make audit` refuses a trip log anywhere git would publish it.
+  drive (a CSV log the track in plain columns; a diagnostic report the VIN). `data/` is git-ignored and `make audit`
+  refuses a trip log, a CSV log or a diagnostic report anywhere git would publish it (the synthetic samples aside).
 
 ## Use it on your iPhone (offline, with your data on the phone)
 

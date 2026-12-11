@@ -17,14 +17,14 @@ T0 = datetime(2026, 6, 1, 10)
 
 
 def fake_db(readouts):
-    """``readouts``: one list per read-out (a week apart) of (ecu, kind, code); stand-ins for the two tables and
+    """``readouts``: one list per read-out (a week apart) of (ecu, kind, code); stand-ins for the two views (M81) and
     for v_dtc_events (titles)."""
     con = duckdb.connect()
     con.execute(
-        "CREATE TABLE dtc_headers (transaction_id VARCHAR, triggered_at TIMESTAMP, copied_at TIMESTAMP)"
+        "CREATE TABLE v_dtc_headers (transaction_id VARCHAR, triggered_at TIMESTAMP, copied_at TIMESTAMP)"
     )
     con.execute(
-        "CREATE TABLE dtc_readings (transaction_id VARCHAR, ecu VARCHAR, kind VARCHAR, dtc_code VARCHAR)"
+        "CREATE TABLE v_dtc_readings (transaction_id VARCHAR, ecu VARCHAR, kind VARCHAR, dtc_code VARCHAR)"
     )
     con.execute(
         "CREATE TABLE v_dtc_events (ecu VARCHAR, dtc_code VARCHAR, title VARCHAR, known BOOLEAN)"
@@ -32,12 +32,12 @@ def fake_db(readouts):
     for i, units in enumerate(readouts):
         tx = f"t{i}"
         con.execute(
-            "INSERT INTO dtc_headers VALUES (?, ?, NULL)",
+            "INSERT INTO v_dtc_headers VALUES (?, ?, NULL)",
             [tx, T0 + timedelta(days=7 * i)],
         )
         for ecu, kind, code in units:
             con.execute(
-                "INSERT INTO dtc_readings VALUES (?, ?, ?, ?)", [tx, ecu, kind, code]
+                "INSERT INTO v_dtc_readings VALUES (?, ?, ?, ?)", [tx, ecu, kind, code]
             )
             if kind == "fault":
                 con.execute(

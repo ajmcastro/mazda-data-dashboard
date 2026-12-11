@@ -305,6 +305,8 @@ export const ALERT_PART: Record<string, (key: string[]) => PartId | null> = {
   data_gap: () => null, // about the exports, not the car
   check_engine_distance: () => 'dash', // the check-engine light (M80)
   codes_cleared: () => null, // about the car's diagnostic memory, not a part
+  mil_on: () => 'dash', // the check-engine light, as an OBDLink report read it (M81)
+  obd_test_failed: () => 'engine', // an engine unit's on-board test (M81)
 }
 
 /** The part an alert is about; null for a rule that is not about the car, or one this app does not know. */

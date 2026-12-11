@@ -12,12 +12,19 @@ from ..model import build_model
 from ..models import add_model_option, resolve
 from .csv_loaders import LOADERS, ORDER
 from .diag_parser import parse_diag_file
+from .obd_csv import is_csv_log, load_obd_csv
 from .obd_loader import load_obd
+from .obdlink_report import is_report, parse_report_file
 from .schema import init_schema
 
 
+def parse_any_report(path: Path):
+    """The diagnostic tool's text dump (M10) or the OBDLink app's HTML report (M81): the same tables."""
+    return parse_report_file(path) if is_report(path.name) else parse_diag_file(path)
+
+
 def load_diag(con: duckdb.DuckDBPyConnection, path: Path) -> tuple[int, int]:
-    report = parse_diag_file(path)
+    report = parse_any_report(path)
     rows_read = (
         len(report.values)
         + len(report.dtcs)
@@ -53,8 +60,13 @@ def find_files(data_dir: Path) -> list[tuple[str, Path]]:
     for kind in ORDER:
         found += [(kind, p) for p in sorted(data_dir.glob(f"*_{kind}-*.csv"))]
     found += [("diag", p) for p in sorted(data_dir.glob("*diag-tool*.txt"))]
-    # trip logs of an OBD adapter (M74), in any folder under the model's (the owner keeps them apart)
+    # the OBDLink app's diagnostic reports (M81) and trip logs (M74; in its CSV format, M82, after the .dlg files so a
+    # drive exported both ways keeps its .dlg), in any folder under the model's (the owner keeps them apart)
+    found += [
+        ("diag", p) for p in sorted(data_dir.rglob("*.html")) if is_report(p.name)
+    ]
     found += [("obd", p) for p in sorted(data_dir.rglob("*.dlg"))]
+    found += [("obd", p) for p in sorted(data_dir.rglob("*.csv")) if is_csv_log(p.name)]
     return found
 
 
@@ -98,7 +110,10 @@ def ingest(
     results = []
     now = datetime.now(UTC).replace(tzinfo=None)
     for kind, path in find_files(data_dir):
-        loader = {"diag": load_diag, "obd": load_obd}.get(kind) or LOADERS[kind]
+        if kind == "obd" and is_csv_log(path.name):
+            loader = load_obd_csv
+        else:
+            loader = {"diag": load_diag, "obd": load_obd}.get(kind) or LOADERS[kind]
         rows_read, rows_new = loader(con, path)
         con.execute(
             "INSERT INTO ingest_runs VALUES (?, ?, ?, ?, ?)",

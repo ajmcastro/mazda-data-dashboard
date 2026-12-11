@@ -80,16 +80,18 @@ export const UNMAPPED_CODE = ['kind', 'code', 'occurrences']
 export const ALERT = [
   'alert_id', 'dedup_key', 'rule', 'severity', 'title', 'detail', 'link', 'occurred_at', 'created_at', 'status', 'acknowledged_at',
 ]
-export const DIAG_REPORT_INFO = ['report_id', 'source_file', 'vin', 'taken_at', 'odometer_km', 'values', 'dtcs', 'obd_tests']
+export const DIAG_REPORT_INFO = ['report_id', 'source_file', 'vin', 'taken_at', 'odometer_km', 'values', 'dtcs', 'obd_tests', 'obdlink']
 export const DIAG_SUMMARY = [
   'lifetime_km', 'lifetime_fuel_l', 'lifetime_l_per_100km', 'recent_km', 'recent_fuel_l', 'recent_l_per_100km',
-  'engine_hours', 'ignition_cycles',
+  'engine_hours', 'ignition_cycles', 'mil_on', 'confirmed_codes', 'codes_cleared_km', 'warmups', 'mil_km',
+  'module_voltage',
 ]
 export const OBD_TEST = ['ecu', 'obdmid', 'test', 'min_value', 'max_value', 'value', 'unit', 'in_range', 'position']
 export const AES_STATE = ['aes_id', 'state']
 export const DIAG_HISTORY = [
   'report_id', 'source_file', 'taken_at', 'odometer_km', 'lifetime_km', 'lifetime_fuel_l', 'lifetime_l_per_100km',
   'engine_hours', 'ignition_cycles', 'monitors_total', 'monitors_passed', 'dtcs_listed',
+  'obdlink', 'mil_on', 'codes_cleared_km',
 ]
 export const DIAG_DELTA = ['ecu', 'section', 'key', 'unit', 'a', 'b', 'delta']
 export const CONTEXT_WARNING = ['triggered_at', 'code', 'title', 'severity']

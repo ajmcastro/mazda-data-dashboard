@@ -4,9 +4,10 @@ id: mx5
 name: Mazda MX-5
 # platform: ...       # optional: the platform code that appears in Mazda's file names (none known for this car)
 # The MX-5 (2016) cannot share data with Mazda, so its figures come from its trip logs (M80): every drive is logged
-# with the OBDLink adapter. The pages that need Mazda's export (warning codes, faults, the diagnostic report) are hidden.
+# with the OBDLink adapter. The warning codes need Mazda's export and are hidden; faults and diagnostics come from the
+# OBDLink app's diagnostic reports (M81: put the `Diagnostic Report *.html` files in data/mx5/).
 data_source: trip_logs
-pages: [warnings, faults, diagnostics]
+pages: [warnings]
 # Optional: the car's outer dimensions (millimetres) and steering side, for the 3D drawing on the Status page.
 # Published figures of the MX-5 roadster (ND, soft top), looked up, not taken from a manual; the wheel diameter is
 # approximate (195/50 R16 or 205/45 R17 tires). Check them against your owner's manual.

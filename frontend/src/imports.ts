@@ -14,6 +14,9 @@ export function looksImportable(name: string): boolean {
   const low = name.toLowerCase()
   if (low.endsWith('.zip') || low.endsWith('.dlg')) return true
   if (low.endsWith('.txt')) return name.includes('diag-tool')
+  // the OBDLink app's diagnostic report (M81) and its trip log in CSV (M82)
+  if (low.endsWith('.html')) return low.startsWith('diagnostic report')
+  if (low.startsWith('csvlog_') && low.endsWith('.csv')) return true
   return low.endsWith('.csv') && ['_war-', '_dtc-h-', '_dtc-d-', '_dtc-ssr-', '_rts-', '_vis-', '_alt-'].some((k) => name.includes(k))
 }
 

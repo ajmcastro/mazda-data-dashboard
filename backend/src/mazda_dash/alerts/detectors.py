@@ -41,6 +41,11 @@ def _km(v: float | None) -> str:
     return f"{v:,.0f} km" if v is not None else "unknown odometer"
 
 
+def _code(code: str, failure_type: str | None) -> str:
+    """``U2701:89`` as Mazda's faults are written; an OBD-II code of an OBDLink report (M81) has no failure type."""
+    return code if failure_type is None else f"{code}:{failure_type}"
+
+
 def new_dtc(ctx: Context) -> list[Candidate]:
     rule = ctx.cfg.rules.new_dtc
     rows = ctx.con.execute(
@@ -60,9 +65,9 @@ def new_dtc(ctx: Context) -> list[Candidate]:
         out.append(
             Candidate(
                 "new_dtc",
-                f"new_dtc:{ecu}:{code}:{ft}",
+                f"new_dtc:{ecu}:{code}:{ft or ''}",
                 sev if sev in ("info", "warning", "critical") else rule.severity,
-                f"New fault {code}:{ft} on {ecu}",
+                f"New fault {_code(code, ft)} on {ecu}",
                 f"{title}. First reported {_fmt(first)} at {_km(odo)}.{hint}",
                 first,
                 "/faults",
@@ -82,9 +87,9 @@ def recurring_dtc(ctx: Context) -> list[Candidate]:
     return [
         Candidate(
             "recurring_dtc",
-            f"recurring_dtc:{ecu}:{code}:{ft}",
+            f"recurring_dtc:{ecu}:{code}:{ft or ''}",
             rule.severity,
-            f"Recurring fault {code}:{ft} on {ecu}",
+            f"Recurring fault {_code(code, ft)} on {ecu}",
             f"{title}. Listed in {n} read-outs since {_fmt(first)}; still present in the latest one.",
             last,
             "/faults",
@@ -574,34 +579,120 @@ def check_engine_distance(ctx: Context) -> list[Candidate]:
     ]
 
 
+# M81: the points at which the car's diagnostic counters were read: every logged drive (its first and last reading of
+# PID 01.31) and every OBDLink diagnostic report (one reading), in time order, each with the car's local time.
+COUNTER_POINTS_SQL = """
+    SELECT 'drive' AS kind, t.trip_id AS id, t.start_utc AS at_utc,
+           strftime(t.started_local, '%Y-%m-%d %H:%M') AS local,
+           arg_min(r.value, r.t_s) AS c_start, arg_max(r.value, r.t_s) AS c_end
+    FROM v_obd_trips t JOIN obd_readings r ON r.trip_id = t.trip_id AND r.pid = '01.31'
+    GROUP BY ALL
+    UNION ALL
+    SELECT 'report', d.report_id, d.taken_at, strftime(x.taken_at, '%Y-%m-%d %H:%M'), d.counter_km, d.counter_km
+    FROM v_diag_reports d JOIN diag_reports x USING (report_id)
+    WHERE d.obdlink AND d.counter_km IS NOT NULL
+"""
+
+
 def codes_cleared(ctx: Context) -> list[Candidate]:
     """M80: the distance since the diagnostic codes were cleared (PID 01.31) fell between two logged drives, so the
-    codes were cleared in between (a workshop, a battery disconnected)."""
+    codes were cleared in between (a workshop, a battery disconnected). M81: the OBDLink reports are read too."""
     rule = ctx.cfg.rules.codes_cleared
     rows = ctx.con.execute(
-        """WITH d AS (
-               SELECT t.trip_id, t.start_utc, strftime(t.started_local, '%Y-%m-%d %H:%M') AS local,
-                      arg_min(r.value, r.t_s) AS c_start, arg_max(r.value, r.t_s) AS c_end
-               FROM v_obd_trips t JOIN obd_readings r ON r.trip_id = t.trip_id AND r.pid = '01.31'
-               GROUP BY ALL
-           ), x AS (SELECT *, lag(c_end) OVER (ORDER BY start_utc, trip_id) AS before FROM d)
-           SELECT trip_id, start_utc, local, before, c_start FROM x
-           WHERE c_start < before - 1 AND start_utc >= ?  -- a whole-km counter can read 1 lower; a reset falls far
-           ORDER BY start_utc, trip_id""",
+        f"""WITH d AS ({COUNTER_POINTS_SQL}),
+               x AS (SELECT *, lag(c_end) OVER (ORDER BY at_utc, kind, id) AS before FROM d)
+           SELECT kind, id, at_utc, local, before, c_start FROM x
+           WHERE c_start < before - 1 AND at_utc >= ?  -- a whole-km counter can read 1 lower; a reset falls far
+           ORDER BY at_utc, kind, id""",
+        [ctx.since],
+    ).fetchall()
+    out = []
+    for kind, ident, at, local, before, after in rows:
+        if kind == "drive":
+            title = "Diagnostic codes cleared between two logged drives"
+            where = f"before the drive of {local} (car's local time)."
+            key, link = f"codes_cleared:{ident}", "/trips"
+        else:
+            title = "Diagnostic codes cleared before a diagnostic report"
+            where = f"before the diagnostic report of {local} (car's local time)."
+            key, link = f"codes_cleared:report:{ident}", f"/diagnostics?report={ident}"
+        out.append(
+            Candidate(
+                "codes_cleared",
+                key,
+                rule.severity,
+                title,
+                f"The distance since the codes were cleared (PID 01.31) went from {_g(before)} km to {_g(after)} km "
+                + where,
+                at,
+                link,
+            )
+        )
+    return out
+
+
+def mil_on(ctx: Context) -> list[Candidate]:
+    """M81: an OBDLink diagnostic report says the check-engine light (MIL) is on, when the report before it said off
+    (or there was none): once per time the light came on."""
+    rule = ctx.cfg.rules.mil_on
+    rows = ctx.con.execute(
+        """WITH r AS (
+               SELECT d.report_id, d.taken_at, strftime(x.taken_at, '%Y-%m-%d %H:%M') AS local, d.odometer_km,
+                      (SELECT max(v.value_num) FROM diag_values v WHERE v.report_id = d.report_id
+                       AND v.section = 'Monitor status' AND v.key = 'MIL') AS mil,
+                      (SELECT max(v.value_num) FROM diag_values v WHERE v.report_id = d.report_id
+                       AND v.section = 'Monitor status' AND v.key = 'Number of Confirmed Codes') AS codes
+               FROM v_diag_reports d JOIN diag_reports x USING (report_id) WHERE d.obdlink
+           ), y AS (SELECT *, lag(mil) OVER (ORDER BY taken_at, report_id) AS before FROM r)
+           SELECT report_id, taken_at, local, odometer_km, codes FROM y
+           WHERE mil = 1 AND coalesce(before, 0) = 0 AND taken_at >= ?
+           ORDER BY taken_at, report_id""",
         [ctx.since],
     ).fetchall()
     return [
         Candidate(
-            "codes_cleared",
-            f"codes_cleared:{trip_id}",
+            "mil_on",
+            f"mil_on:{rid}",
             rule.severity,
-            "Diagnostic codes cleared between two logged drives",
-            f"The distance since the codes were cleared (PID 01.31) went from {_g(before)} km to {_g(after)} km "
-            f"before the drive of {local} (car's local time).",
+            "Check-engine light on in a diagnostic report",
+            f"The diagnostic report of {local} (car's local time) says the check-engine light is on, with "
+            f"{_g(codes)} confirmed codes, at {_km(odo)}.",
             at,
-            "/trips",
+            f"/diagnostics?report={rid}",
         )
-        for trip_id, at, local, before, after in rows
+        for rid, at, local, odo, codes in rows
+    ]
+
+
+def obd_test_failed(ctx: Context) -> list[Candidate]:
+    """M81: an on-board test (Mode 06) of an OBDLink diagnostic report outside its own limits, when the same test
+    was inside them in the report before (or there was none). The limits are the car's, none of ours."""
+    rule = ctx.cfg.rules.obd_test_failed
+    rows = ctx.con.execute(
+        """WITH t AS (
+               SELECT o.report_id, o.taken_at, strftime(x.taken_at, '%Y-%m-%d %H:%M') AS local,
+                      o.obdmid, o.test, o.value, o.min_value, o.max_value, o.unit, o.in_range
+               FROM v_diag_obd o JOIN v_diag_reports d USING (report_id) JOIN diag_reports x USING (report_id)
+               WHERE d.obdlink
+           ), y AS (SELECT *, lag(in_range) OVER (PARTITION BY obdmid, test ORDER BY taken_at, report_id) AS before
+                    FROM t)
+           SELECT report_id, taken_at, local, obdmid, test, value, min_value, max_value, unit FROM y
+           WHERE NOT in_range AND coalesce(before, true) AND taken_at >= ?
+           ORDER BY taken_at, obdmid, test""",
+        [ctx.since],
+    ).fetchall()
+    return [
+        Candidate(
+            "obd_test_failed",
+            f"obd_test_failed:{mid}:{test}:{rid}",
+            rule.severity,
+            f"On-board test outside its limits: {mid}",
+            f"In the diagnostic report of {local} (car's local time) the test {test} read {_g(value)}"
+            f"{' ' + unit if unit else ''}, outside its limits {_g(lo)} to {_g(hi)}.",
+            at,
+            f"/diagnostics?report={rid}",
+        )
+        for rid, at, local, mid, test, value, lo, hi, unit in rows
     ]
 
 
@@ -623,4 +714,6 @@ DETECTORS: dict[str, Callable[[Context], list[Candidate]]] = {
     "new_warning_flag": new_warning_flag,
     "check_engine_distance": check_engine_distance,
     "codes_cleared": codes_cleared,
+    "mil_on": mil_on,
+    "obd_test_failed": obd_test_failed,
 }

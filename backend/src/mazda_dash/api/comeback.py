@@ -22,7 +22,7 @@ DAYS = (7, 30, 90)
 
 READINGS_SQL = (
     "SELECT d.ecu, coalesce(h.triggered_at, h.copied_at) AS read_at, d.transaction_id, d.kind, d.dtc_code "
-    "FROM dtc_readings d JOIN dtc_headers h USING (transaction_id) "
+    "FROM v_dtc_readings d JOIN v_dtc_headers h USING (transaction_id) "
     "WHERE d.kind IN ('none', 'fault') AND coalesce(h.triggered_at, h.copied_at) IS NOT NULL "
     "ORDER BY d.ecu, read_at, d.transaction_id, d.dtc_code"
 )

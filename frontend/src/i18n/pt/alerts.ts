@@ -76,6 +76,17 @@ export const ALERTS: Record<string, string> = {
   'Diagnostic codes cleared between two logged drives': 'Códigos de diagnóstico apagados entre duas viagens registadas',
   'In the drive of {when} (car\'s local time) the car reported {distance} driven with the check-engine light on (PID 01.21).': 'Na viagem de {when} (hora local do carro) o carro indicou {distance} percorridos com a luz de verificação do motor acesa (PID 01.21).',
   'The distance since the codes were cleared (PID 01.31) went from {before} to {after} before the drive of {when} (car\'s local time).': 'A distância desde que os códigos foram apagados (PID 01.31) passou de {before} para {after} antes da viagem de {when} (hora local do carro).',
+  'Diagnostic codes cleared before a diagnostic report': 'Códigos de diagnóstico apagados antes de um relatório de diagnóstico',
+  'Check-engine light on in a diagnostic report': 'Luz de verificação do motor acesa num relatório de diagnóstico',
+  'On-board test outside its limits: {test}': 'Teste de bordo fora dos seus limites: {test}',
+  "The distance since the codes were cleared (PID 01.31) went from {before} to {after} before the diagnostic report of {when} (car's local time).":
+    'A distância desde que os códigos foram apagados (PID 01.31) passou de {before} para {after} antes do relatório de diagnóstico de {when} (hora local do carro).',
+  "The diagnostic report of {when} (car's local time) says the check-engine light is on, with {n} confirmed codes, at {distance}.":
+    'O relatório de diagnóstico de {when} (hora local do carro) indica a luz de verificação do motor acesa, com {n} códigos confirmados, aos {distance}.',
+  "In the diagnostic report of {when} (car's local time) the test {test} read {value}, outside its limits {low} to {high}.":
+    'No relatório de diagnóstico de {when} (hora local do carro) o teste {test} leu {value}, fora dos seus limites de {low} a {high}.',
+  'check-engine light (report)': 'luz de verificação do motor (relatório)',
+  'on-board test': 'teste de bordo',
   'check-engine light': 'luz de verificação do motor',
   'codes cleared': 'códigos apagados',
 }

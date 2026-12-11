@@ -40,7 +40,7 @@ export default function ImportPage() {
     const done: Result[] = []
     for (const file of list) {
       if (!looksImportable(file.name)) {
-        done.push({ name: file.name, error: tr("This is not one of Mazda's export files (the zip, the CSV files or the diagnostic report) nor a trip log (.dlg).") })
+        done.push({ name: file.name, error: tr("This is not one of Mazda's export files (the zip, the CSV files or the diagnostic report) nor one of the OBDLink app's (a trip log .dlg or CSVLog_*.csv, a Diagnostic Report *.html).") })
         continue
       }
       setBusy(file.name)
@@ -91,7 +91,7 @@ export default function ImportPage() {
               ref={input}
               type="file"
               multiple
-              accept=".zip,.csv,.txt,.dlg"
+              accept=".zip,.csv,.txt,.dlg,.html"
               hidden
               onChange={(e) => {
                 if (e.target.files) void take(e.target.files)

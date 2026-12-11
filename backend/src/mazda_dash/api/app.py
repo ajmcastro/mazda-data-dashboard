@@ -464,12 +464,14 @@ def obd_route(
     trip_id: str, model: Model = Selected, con: duckdb.DuckDBPyConnection = Con
 ):
     """The route of one logged drive for its map (M79), **on the Mac only**: the phone's GPS rows read from the
-    drive's own ``.dlg`` in the model's data folder now, never stored. The first and last ``route_privacy_m``
+    drive's own ``.dlg`` (or the app's CSV log, M82) in the model's data folder now, never stored. The first and last ``route_privacy_m``
     metres are left out, and fixes less accurate than 50 m. 404 when the file is not there or has no position."""
-    found = one(con, "SELECT source_file FROM obd_trips WHERE trip_id = ?", [trip_id])
+    found = one(
+        con, "SELECT source_file, vin FROM obd_trips WHERE trip_id = ?", [trip_id]
+    )
     if not found:
         raise HTTPException(404, f"No trip {trip_id}")
-    path = find_log(model.data_dir, trip_id, found["source_file"])
+    path = find_log(model.data_dir, trip_id, found["source_file"], found["vin"])
     fixes = read_fixes(path) if path else []
     if not fixes:
         raise HTTPException(404, NO_ROUTE)
@@ -840,7 +842,7 @@ def dtc_frequency(rng: DateRange = Range, con: duckdb.DuckDBPyConnection = Con):
                        any_value(title) AS title, any_value(severity) AS severity,
                        min(event_at) AS first_seen, max(event_at) AS last_seen,
                        min(odometer_km) AS first_odometer_km, max(odometer_km) AS last_odometer_km,
-                       bool_or(transaction_id = (SELECT transaction_id FROM dtc_headers
+                       bool_or(transaction_id = (SELECT transaction_id FROM v_dtc_headers
                                                  ORDER BY copied_at DESC LIMIT 1)) AS active
                 FROM v_dtc_events GROUP BY ecu, dtc_code, failure_type),
             inside AS (
@@ -1165,8 +1167,8 @@ def _report_or_404(con: duckdb.DuckDBPyConnection, report_id: str) -> dict:
         "SELECT r.report_id, r.source_file, r.vin, r.taken_at, r.odometer_km, "
         "(SELECT count(*) FROM diag_values v WHERE v.report_id = r.report_id) AS values, "
         "(SELECT count(*) FROM diag_dtcs d WHERE d.report_id = r.report_id) AS dtcs, "
-        "(SELECT count(*) FROM diag_obd_tests t WHERE t.report_id = r.report_id) AS obd_tests "
-        "FROM diag_reports r WHERE r.report_id = ?",
+        "(SELECT count(*) FROM diag_obd_tests t WHERE t.report_id = r.report_id) AS obd_tests, r.obdlink "
+        "FROM v_diag_reports r WHERE r.report_id = ?",
         [report_id],
     )
     if not info:
@@ -1181,8 +1183,8 @@ def diag_reports(con: duckdb.DuckDBPyConnection = Con):
         "SELECT r.report_id, r.source_file, r.vin, r.taken_at, r.odometer_km, "
         "(SELECT count(*) FROM diag_values v WHERE v.report_id = r.report_id) AS values, "
         "(SELECT count(*) FROM diag_dtcs d WHERE d.report_id = r.report_id) AS dtcs, "
-        "(SELECT count(*) FROM diag_obd_tests t WHERE t.report_id = r.report_id) AS obd_tests "
-        "FROM diag_reports r ORDER BY r.taken_at DESC, r.source_file, r.report_id",
+        "(SELECT count(*) FROM diag_obd_tests t WHERE t.report_id = r.report_id) AS obd_tests, r.obdlink "
+        "FROM v_diag_reports r ORDER BY r.taken_at DESC, r.source_file, r.report_id",
     )
 
 
@@ -1196,8 +1198,9 @@ def diag_history(con: duckdb.DuckDBPyConnection = Con):
         "(SELECT count(*) FROM v_diag_obd o WHERE o.report_id = r.report_id) AS monitors_total, "
         "(SELECT count(*) FROM v_diag_obd o WHERE o.report_id = r.report_id AND o.in_range) "
         "AS monitors_passed, "
-        "(SELECT count(*) FROM diag_dtcs d WHERE d.report_id = r.report_id) AS dtcs_listed "
-        "FROM diag_reports r LEFT JOIN v_diag_summary s USING (report_id) "
+        "(SELECT count(*) FROM diag_dtcs d WHERE d.report_id = r.report_id) AS dtcs_listed, "
+        "r.obdlink, s.mil_on, s.codes_cleared_km "
+        "FROM v_diag_reports r LEFT JOIN v_diag_summary s USING (report_id) "
         "ORDER BY r.taken_at, r.source_file, r.report_id",
     )
 
@@ -1208,7 +1211,8 @@ def diag_report(report_id: str, con: duckdb.DuckDBPyConnection = Con):
     summary = one(
         con,
         "SELECT lifetime_km, lifetime_fuel_l, lifetime_l_per_100km, recent_km, recent_fuel_l, "
-        "recent_l_per_100km, engine_hours, ignition_cycles FROM v_diag_summary WHERE report_id = ?",
+        "recent_l_per_100km, engine_hours, ignition_cycles, mil_on, confirmed_codes, codes_cleared_km, warmups, "
+        "mil_km, module_voltage FROM v_diag_summary WHERE report_id = ?",
         [report_id],
     )
     sections: dict[tuple, list[dict]] = {}
@@ -1438,7 +1442,7 @@ def fault_context(
     the same read-out and the closest vehicle-status snapshot."""
     head = one(
         con,
-        "SELECT coalesce(triggered_at, copied_at) AS event_at, odometer_km FROM dtc_headers "
+        "SELECT coalesce(triggered_at, copied_at) AS event_at, odometer_km FROM v_dtc_headers "
         "WHERE transaction_id = ?",
         [transaction_id],
     )

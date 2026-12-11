@@ -174,12 +174,26 @@ def read_dlg(path: Path) -> DlgTrip:
 
 
 def load_obd(con: duckdb.DuckDBPyConnection, path: Path) -> tuple[int, int]:
-    """Load one trip log; a drive already loaded (same car, same start) is skipped. Returns (read, new)."""
+    """Load one trip log; a drive already loaded (same car, same start) is skipped. Returns (read, new).
+    The same drive loaded earlier from the app's CSV log (M82, starting within a minute) is replaced: the .dlg wins."""
     trip = read_dlg(path)
     if con.execute(
         "SELECT 1 FROM obd_trips WHERE trip_id = ?", [trip.trip_id]
     ).fetchone():
         return trip.rows_read, 0
+    for (old,) in con.execute(
+        "SELECT trip_id FROM obd_trips WHERE lower(source_file) LIKE '%.csv' "
+        "AND abs(epoch(started_local) - epoch(CAST(? AS TIMESTAMP))) <= 60",
+        [trip.started_local],
+    ).fetchall():
+        con.execute("DELETE FROM obd_readings WHERE trip_id = ?", [old])
+        con.execute("DELETE FROM obd_trips WHERE trip_id = ?", [old])
+    insert_trip(con, trip)
+    return trip.rows_read, len(trip.readings)
+
+
+def insert_trip(con: duckdb.DuckDBPyConnection, trip: DlgTrip) -> None:
+    """Write one drive into obd_trips, obd_pids (PIDs not seen before) and obd_readings."""
     con.execute(
         "INSERT INTO obd_trips VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         [
@@ -208,4 +222,3 @@ def load_obd(con: duckdb.DuckDBPyConnection, path: Path) -> tuple[int, int]:
             "columns = {'pid': 'VARCHAR', 'frame': 'INTEGER', 't_s': 'DOUBLE', 'value': 'DOUBLE'})",
             [trip.trip_id, str(csv_path)],
         )
-    return trip.rows_read, len(trip.readings)
