@@ -746,7 +746,7 @@ no Mazda download for at all can be followed with trip logs alone.
 
 <table>
   <tr>
-    <td><img src="docs/screenshots/trip-cx60.png" alt="More from a drive of the diesel demo car: fuel standing and moving, no fuel going in while slowing down, power, boost, the hybrid battery's current and the particulate filter"></td>
+    <td><img src="docs/screenshots/trip-cx60.png" alt="More from a drive of the diesel demo car: fuel standing and moving, no fuel going in while slowing down, power, boost, the hybrid battery's current, the particulate filter, and the exhaust charts with the four temperature sensors and the two NOx sensors"></td>
     <td><img src="docs/screenshots/trip-mx5.png" alt="A drive of the roadster demo car by speed band, with the engine speed and load map"></td>
   </tr>
 </table>
@@ -765,7 +765,10 @@ no Mazda download for at all can be followed with trip logs alone.
 2. Choose what the app logs. The more values (PIDs) it asks the car for, the less often each one is read: the
    adapter reads them in turn, so with about 90 PIDs each fast one is read about every 4 seconds and the slow ones
    (coolant, odometer, fuel level) about every 40 seconds. Logging everything the car answers is fine; the
-   dashboard uses what is there.
+   dashboard uses what is there. On the author's CX-60 these add nothing to the dashboard and can be left out, so
+   the rest is read more often: `01.88` and `01.8F` (always zero there), `01.4D`, `01.A1` (a copy of the second NOx
+   sensor) and the phone's accelerometer. For the charts below keep `01.78` (exhaust temperatures), `01.83` (NOx),
+   `01.70` (the boost asked for), `01.5C` (oil), `01.46` and `01.77` (air).
 3. Start logging before you drive off and stop it when you park: one log is one drive.
 4. The app also records the phone's location (GPS) and motion sensors in the log if you let it. The dashboard
    never loads them into its database, a phone pack or git; on the Mac it reads the GPS only to draw a drive's
@@ -819,7 +822,11 @@ For each drive, every figure only when your car sends what it needs:
   charging.
 - **Diesel:** how far the particulate filter is towards its next regeneration, as the car counts it (100 % = it
   starts one), whether one ran during the drive, and the pressure across the filter.
-- **Charts**, in groups (Driving, Engine, Fuel, Battery and voltage, Exhaust), all on the drive's own time axis; the
+- **Charts**, in groups (Driving, Engine, Fuel, Battery and voltage, Exhaust), all on the drive's own time axis. Values
+  that belong together share a chart: coolant and oil temperature; the boost the engine asked for and the actual one;
+  the air outside, at the intake and after the intercooler; the exhaust temperature sensors; the two NOx sensors
+  (without the zeros before a sensor is ready and the spike it starts with); the EGR valve, commanded and actual. A
+  chart has the lines your car sent. Then the
   drive **by speed band** (time, distance, litres and consumption standing, under 30, 30–60, 60–90 and over
   90 km/h); an **engine speed × load map** of where the engine spent its time; the **accelerator pedal**; the
   **time in each gear** for a car that reports it, and for one that does not (the MX-5) the gears **estimated**

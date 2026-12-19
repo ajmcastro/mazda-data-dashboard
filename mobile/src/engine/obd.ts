@@ -12,27 +12,36 @@ import { OBD_BAND, OBD_GEAR, OBD_GEAR_GROUP, OBD_MAP_CELL, OBD_PEDAL_BIN, OBD_PI
 /** The series drawn as charts, in this order (CHART_PIDS in api/obd.py; M78: grouped on the page). */
 const CHART_PIDS = [
   '01.0D', '01.0C', '01.49',
-  '01.05', '01.04', 'power_kw', 'boost_kpa', '01.0F', '01.0E',
+  '01.05', '01.5C', '01.04', 'power_kw', 'boost_asked_kpa', 'boost_kpa', '01.46', '01.0F', '01.77.1', '01.0E',
   '01.5E', 'fuel_lh', '01.06', '01.07',
   '01.5B', '01.9A.4', '01.42', 'adapter_voltage',
-  '01.3C', '01.8B.6', '01.7A.1', '01.69.1', '01.69.2',
+  '01.3C', '01.78.1', '01.78.2', '01.78.3', '01.78.4', '01.83.1', '01.83.2',
+  '01.8B.6', '01.7A.1', '01.69.1', '01.69.2',
 ]
-const DERIVED = ['power_kw', 'boost_kpa', 'fuel_lh']
+const DERIVED = ['power_kw', 'boost_asked_kpa', 'boost_kpa', 'fuel_lh']
 const READ_PIDS = CHART_PIDS.filter((p) => !DERIVED.includes(p)).map((p) => `'${p}'`).join(', ')
 
-/** Every point of one drive's charts, the trip id bound four times: the text of SERIES_SQL in api/obd.py. */
+/** Every point of one drive's charts, the trip id bound five times: the text of SERIES_SQL in api/obd.py. */
 const SERIES_SQL = `
-WITH pts AS (
+WITH raw AS (
     SELECT r.pid, r.t_s, r.frame, r.value FROM obd_readings r WHERE r.trip_id = ? AND r.pid IN (${READ_PIDS})
     UNION ALL
     SELECT 'power_kw', t_s, frame, round(power_kw, 2) FROM v_obd_frame_values WHERE trip_id = ? AND power_kw IS NOT NULL
     UNION ALL
     SELECT 'boost_kpa', t_s, frame, round(boost_kpa, 1) FROM v_obd_frame_values WHERE trip_id = ? AND boost_kpa IS NOT NULL
     UNION ALL
+    SELECT 'boost_asked_kpa', t_s, frame, round(boost_asked_kpa, 1) FROM v_obd_frame_values
+    WHERE trip_id = ? AND boost_asked_kpa IS NOT NULL
+    UNION ALL
     SELECT 'fuel_lh', t_s, frame, round(fuel_lh, 3) FROM v_obd_frame_values
     WHERE trip_id = ? AND fuel_lh IS NOT NULL AND NOT has_rate
+), pts AS (
+    SELECT pid, t_s, frame, value FROM (
+        SELECT *, min(t_s) FILTER (WHERE value > 0) OVER (PARTITION BY pid) AS woke,
+               min(t_s) OVER (PARTITION BY pid) AS began FROM raw)
+    WHERE pid NOT IN ('01.83.1', '01.83.2') OR t_s > woke OR woke = began
 ), moving AS (
-    SELECT pid FROM pts GROUP BY pid HAVING min(value) < max(value) AND (pid <> 'boost_kpa' OR max(value) > 5)
+    SELECT pid FROM pts GROUP BY pid HAVING min(value) < max(value) AND (pid NOT IN ('boost_kpa', 'boost_asked_kpa') OR max(value) > 5)
 )
 SELECT pts.pid, p.name, p.unit, pts.t_s, pts.value FROM pts LEFT JOIN obd_pids p ON p.pid = pts.pid
 WHERE pts.pid IN (SELECT pid FROM moving) ORDER BY pts.pid, pts.t_s, pts.frame
@@ -54,7 +63,7 @@ export const obdTrip: Handler = async ({ con, q }) => {
   const tripId = q.required('trip_id')
   const found = await con.rows(TRIP + 'WHERE s.trip_id = ?', [tripId])
   if (!found.length) throw new HttpError(404, `No trip ${tripId}`)
-  const points = await con.rows(SERIES_SQL, [tripId, tripId, tripId, tripId])
+  const points = await con.rows(SERIES_SQL, [tripId, tripId, tripId, tripId, tripId])
   const series = new Map<string, { pid: string; name: unknown; unit: unknown; points: { t_s: unknown; value: unknown }[] }>()
   for (const p of points) {
     const pid = p.pid as string

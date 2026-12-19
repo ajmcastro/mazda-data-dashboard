@@ -2,7 +2,7 @@
 
 Personal dashboard to analyse the data Mazda exported for my cars (a CX-5, and a CX-60 and an MX-5 set up the same way), with alerts for relevant events. The files in `data/` are described in [docs/data-dictionary.md](docs/data-dictionary.md); how to use the app is in [README.md](README.md); [CLAUDE.md](CLAUDE.md) is the tour of the code. The repo is meant to be open-sourced, so privacy and reproducibility were designed in from the start.
 
-**Status: M1–M83 are done except M28** (adapting to a real CX-60 export: on hold until there is one): the Mac dashboard (M1–M11), the offline iPhone app (M12–M16, live on GitHub Pages and tested on a real iPhone), four features built from the car's own signals (M17 next oil change, M18 the car's own warnings, M19 tire reading time, M20 warning-lamp flags), several car models (M21–M27), comparing cars and periods and the estimated fuel cost (M29–M34), more from the data already loaded (M35 when the car is used, M36 fault context, M37 who rides), the car in 3D (M38–M41 the status view on the Mac and the phone, M42–M44 each car's own shape traced from the owner's photos), eighteen milestones of "more value from the same data" (M45–M62: units, data health, fill-ups, the driving pattern, the day page, a service log, the tire leak and maintenance forecasts, import from the dashboard, a report for the workshop, six follow-ups of the 3D car, code description packs, and Portuguese as a second language), and nine milestones that learn from the data (**M63–M71**: warning episodes, unusual status reports, consumption change points, driving routines, fault comeback, battery voltage in the freeze frames, tire pressure by time of day (checked; no adjustment needed), fill-up matching, and a monthly forecast with ranges; "Learning from the data"). **M74** added trip logs from an OBD adapter ("Trip logs from an OBD adapter"); **M75–M77** a car known only from its logs (the CX-60's first logs), the MX-5 as a third model and the MX-5 in 3D ("Cars known from their trip logs, and the MX-5"). Other ideas are under "Ideas not built". This file keeps the design decisions and the plan each milestone was built from, with an "as built" note where the result differs; it is a design log, so some sections describe the plan in the future tense before the "as built" note that follows them.
+**Status: M1–M84 are done except M28** (adapting to a real CX-60 export: on hold until there is one): the Mac dashboard (M1–M11), the offline iPhone app (M12–M16, live on GitHub Pages and tested on a real iPhone), four features built from the car's own signals (M17 next oil change, M18 the car's own warnings, M19 tire reading time, M20 warning-lamp flags), several car models (M21–M27), comparing cars and periods and the estimated fuel cost (M29–M34), more from the data already loaded (M35 when the car is used, M36 fault context, M37 who rides), the car in 3D (M38–M41 the status view on the Mac and the phone, M42–M44 each car's own shape traced from the owner's photos), eighteen milestones of "more value from the same data" (M45–M62: units, data health, fill-ups, the driving pattern, the day page, a service log, the tire leak and maintenance forecasts, import from the dashboard, a report for the workshop, six follow-ups of the 3D car, code description packs, and Portuguese as a second language), and nine milestones that learn from the data (**M63–M71**: warning episodes, unusual status reports, consumption change points, driving routines, fault comeback, battery voltage in the freeze frames, tire pressure by time of day (checked; no adjustment needed), fill-up matching, and a monthly forecast with ranges; "Learning from the data"). **M74** added trip logs from an OBD adapter ("Trip logs from an OBD adapter"); **M75–M77** a car known only from its logs (the CX-60's first logs), the MX-5 as a third model and the MX-5 in 3D ("Cars known from their trip logs, and the MX-5"). Other ideas are under "Ideas not built". This file keeps the design decisions and the plan each milestone was built from, with an "as built" note where the result differs; it is a design log, so some sections describe the plan in the future tense before the "as built" note that follows them.
 
 > **Correction (8 Dec 2026, M78):** the owner's CX-60 is a **diesel mild hybrid** (e-Skyactiv D, 48 V battery), not a plug-in. Lines in this file written earlier that call it a plug-in hybrid or a PHEV are kept as written (this file is a design log); the app's cautions were reworded in M78.
 
@@ -127,6 +127,7 @@ The README has a one-line description of each: `setup`, `models`, `migrate-model
 | M79 | A map of each drive (the Mac only) ✅ | the route of a logged drive on a map, from the GPS in its trip log read on demand on the Mac (never into the database, a phone pack or git), coloured by speed or a charted value, drawn on an offline map file the owner downloads once, with the start and end hidden near home. Details under "A map of each drive" |
 | M80 | The MX-5 fed by its trip logs ✅ | a car that will never have a Mazda export (the 2016 MX-5) gets the Overview, Trends, Compare, All cars, the forecasts, fill-ups, the driving panels and Data health from its trip logs, through the same views and pages; an odometer from PID 01.31 anchored once by the owner; the CX-5 and CX-60 unchanged. Details under "The MX-5 fed by its trip logs" |
 | M83 | Diagnostics for a car known from its logs ✅ | the CX-60's OBDLink reports on its Diagnostics page before its Mazda export exists, and both kinds of report side by side without touching Mazda's figures. Details under "Diagnostics for a car known from its logs, next to Mazda's data" |
+| M84 | More charts from the trip logs ✅ | exhaust temperatures, NOx, requested and actual boost, oil and air temperatures on Trips, with several lines on one chart. Details under "More charts from the trip logs" |
 
 M28 (a real CX-60 export) is on hold; it has no row because there is nothing to show yet.
 
@@ -2258,6 +2259,65 @@ trip_logs`**, which would feed the same totals from both sources. Decisions (the
 ### M83 — Diagnostics for a logs-only car ✅ done
 - **Done when:** the CX-60's five reports are on its Diagnostics page on the Mac and the phone, and a test loads a
   Mazda export and OBDLink reports together and finds Mazda's figures unchanged.
+
+## More charts from the trip logs (M84)
+
+Since 14 Dec 2026 the owner logs more PIDs on the CX-60: 94 signals on 19 Dec against 60 on 13 Dec, all of the
+earlier ones still there. The readings are already in `obd_readings` (the loader keeps every PID); Trips charts
+almost none of the new ones. Asked for and agreed by the owner on 19 Dec 2026.
+
+**The charts** (figures from the return drive of 19 Dec, 15:21, and the cold start at 14:42):
+
+| Chart | Lines | Group | Seen in the data |
+|---|---|---|---|
+| Exhaust temperatures | `01.78.1` to `01.78.4` | exhaust | the first sensor passes 250 °C minutes before the last after a cold start; about 275–330 °C on the motorway |
+| NOx | `01.83.1`, `01.83.2` | exhaust | medians 35 and 21 ppm |
+| Boost, requested and actual | `01.70.1`, `01.87.1`, both less `01.33` | engine | usually within about 5 kPa |
+| Coolant and oil temperature | `01.05`, `01.5C` | engine | oil 51 °C when the coolant is at 63 °C; oil is also in the log of 13 Dec |
+| Air temperatures | `01.46` outside, `01.0F` intake, `01.77.1` after the intercooler | engine | about 13 °C outside, 47 °C after the intercooler |
+| EGR valve, commanded and actual | `01.69.1`, `01.69.2` | exhaust | today two charts |
+
+**Decisions:**
+1. **A chart may have several lines.** Today one PID is one chart (`SERIES`, `seriesGroups` in `frontend/src/obd.ts`,
+   `SeriesChart` in `pages/Trips.tsx`). A chart becomes a list of series with one unit and one axis, its lines told
+   apart by colour and dash and named in a legend and in the tooltip. Neutral colours: never red or amber. Which
+   PIDs share a chart is pure and tested in `obd.ts`; a PID is in one chart only.
+2. **A chart shows the lines the drive has.** One line left = a plain chart, as today; none = no chart. So the CX-5
+   gains the merged EGR chart and the MX-5 nothing until they log more; the CX-60's drive of 13 Dec gains the oil
+   line and part of the air chart.
+3. **The API stays a list of series.** The new PIDs join `CHART_PIDS`, plus one worked-out series for the requested
+   boost; grouping is the frontend's. `SERIES_SQL` stays the same text in `api/obd.py` and `mobile/src/engine/obd.ts`.
+   No table or pack format change: the pack already carries every reading. A line that never changes in a drive is
+   still left out.
+4. **NOx needs care.** Before the sensors are ready they read 0, and each one's first value on 19 Dec was 1,650 ppm
+   at one moment (probably the top of its scale, not a measurement). Decide from the data how to leave these out
+   without hiding a real peak, and say so under the chart. No "share removed" figure and no limit: the car gives none.
+5. **Wording as elsewhere:** "the log recorded", never a verdict. Sensor positions are the car's numbers (sensor 1 to
+   4); which part of the exhaust each sits in is not documented here, so it is not named.
+6. **The drive map** lets the reader colour the route by any charted value, so it gains the new lines: each one has to
+   stay selectable there by its own name.
+7. **Left out:** exhaust pressure (`01.73.1`), the turbo vanes (`01.71`), lambda (`01.8C`), injection timing
+   (`01.5D`), and the AdBlue level (`01.85.3`: it jumps between 15 and 50 %).
+8. **README tip:** more PIDs mean fewer readings of each (a pass every 2.7 s on 19 Dec, 1.3 s on 13 Dec). On the
+   CX-60 `01.88`, `01.8F`, `01.4D`, `01.A1` and the phone's accelerometer add nothing to the dashboard.
+
+### M84 — More charts from the trip logs ✅ done
+- The multi-line chart, the six charts above, on the Mac and the phone, in English and Portuguese.
+- The CX-60 sample's trip logs get the new PIDs, derived from what is already simulated (**no new random numbers**;
+  every other sample file keeps its bytes), so the demo, the phone's contract and the tests cover them.
+- Tests: the grouping (one line, several, none), the series in both apps, the NOx start-up values, and the CX-5 and
+  MX-5 unchanged apart from the EGR chart.
+- **Done when:** the drive of 19 Dec shows the six charts on the Mac and the phone, the drive of 13 Dec only the lines
+  it has, `make test`, `make lint` and `make mobile-test` pass, and the README, its CX-60 trip screenshot and the data
+  dictionary are up to date.
+
+**M84 as built.** As decided, with these choices:
+- **NOx (decision 4):** on every drive that starts with a cold sensor it reads 0, then one spike (481, 1,650 and 1,650
+  ppm) that falls within seconds. The charts leave out, per sensor, the zeros up to its first value above zero and
+  that value; later zeros and peaks (944 ppm on 19 Dec) stay, and a sensor already ready when the log starts loses
+  nothing. The note is under the chart. `obd_readings` and the PID table keep every value.
+- **Tooltip:** each line's last reading at that moment, because the lines of a chart are read at different instants.
+- The words are "asked for" and "actual" for the boost; the series keep their own names in the map's list.
 
 ## Open questions
 

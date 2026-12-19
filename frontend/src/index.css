@@ -562,6 +562,8 @@ fieldset.presets:disabled .preset { opacity: 0.5; cursor: default; }
 .trip-figures dd { margin: 2px 0 0; }
 .trip-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
 .trip-charts .panel { margin: 0; }
+.line-legend { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted); }
+.line-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .gear-bars { display: grid; gap: 6px; }
 .gear-bar { display: grid; grid-template-columns: 24px 1fr 52px; gap: 10px; align-items: center; }
 .gear-track { position: relative; height: 10px; border-radius: 3px; background: var(--grid); }

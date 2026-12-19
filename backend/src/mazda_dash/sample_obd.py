@@ -108,6 +108,17 @@ DIESEL = [
     (1, "87.1", "IntakeManifoldAbsolutePressureA", "kPa"),
     (1, "69.1", "CommandedEGRADutyCyclePosition", "%"),
     (1, "69.2", "ActualEGRADutyCyclePosition", "%"),
+    # M84: what the owner's CX-60 logs since 14 Dec 2026
+    (1, "70.1", "CommandedBoostPressureA", "kPa"),
+    (1, "83.1", "NOxSensorConcentrationBank1Sensor1", "ppm"),
+    (1, "83.2", "NOxSensorConcentrationBank1Sensor2", "ppm"),
+    (1, "5C", "EngineOilTemperature", "°C"),
+    (1, "46", "AmbientAirTemp", "°C"),
+    (1, "77.1", "ChargeAirCoolerTemperatureBank1Sensor1", "°C"),
+    (1, "78.1", "ExhaustGasTemperatureBank1Sensor1", "°C"),
+    (1, "78.2", "ExhaustGasTemperatureBank1Sensor2", "°C"),
+    (1, "78.3", "ExhaustGasTemperatureBank1Sensor3", "°C"),
+    (1, "78.4", "ExhaustGasTemperatureBank1Sensor4", "°C"),
 ]
 # km/h per 1000 rpm of each gear of a manual gearbox, by the speed it is used up to (M78, the MX-5 sample)
 MANUAL = ((15, 7.5), (30, 12.4), (45, 18.5), (65, 24.0), (85, 30.0), (999, 38.0))
@@ -147,6 +158,18 @@ def _speed(t: float, duration: float, peak: float) -> float:
     if t < 60 or t > duration - 30:
         return 0.0
     return round(peak * min(1.0, 1 - math.cos(2 * math.pi * (t - 60) / 240)), 1)
+
+
+def _nox(t: float, ready: int, level: float) -> float:
+    """A NOx sensor: 0 until it is ready, then one spike at the top of its scale, then its reading (M84)."""
+    return (
+        0.0 if t < ready else (1650.0 if t < ready + FRAME_S else float(round(level)))
+    )
+
+
+def _warming(t: float, cold: float, warm: float, delay: float, pace: float) -> float:
+    """A temperature that starts to rise after ``delay`` seconds and closes in on ``warm``."""
+    return round(cold + (warm - cold) * (1 - math.exp(-max(0.0, t - delay) / pace)), 1)
 
 
 def drive_rows(
@@ -249,7 +272,20 @@ def drive_rows(
                     "87.1": round(100 + load * 1.2, 1),
                     "69.1": egr,
                     "69.2": max(0.0, egr - 2),
+                    "70.1": round(102 + load * 1.2 + (5 if speeding else 0), 1),
+                    "83.1": _nox(t, 240, 0 if off else 30 + v / 3),
+                    "83.2": _nox(t, 320, 0 if off else 12 + v / 10),
                 }
+                if frame % SLOW == 0:
+                    values |= {
+                        "5C": float(round(_warming(t, cold, 92, 60, 600))),
+                        "46": float(cold + t // 600),
+                        "77.1": float(round(_warming(t, cold, cold + 32, 60, 300))),
+                        "78.1": _warming(t, cold, 330, 60, 150),
+                        "78.2": _warming(t, cold, 300, 120, 200),
+                        "78.3": _warming(t, cold, 292, 200, 240),
+                        "78.4": _warming(t, cold, 280, 320, 280),
+                    }
         if gear:
             values["A4.1"] = 0.0 if v == 0 else float(min(6, 1 + int(v // 22)))
         if hybrid:

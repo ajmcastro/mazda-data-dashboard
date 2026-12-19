@@ -152,16 +152,20 @@ export const CHART_GROUPS: { id: ChartGroup; label: string }[] = [
 type Kind = 'speed' | 'pressure' | 'plain'
 
 /** A charted series: its name, group and how its values are shown (speed and pressures in the reader's units,
- * the rest as read). The three worked out from others (power, boost, fuel from the air flow) say so. */
+ * the rest as read). Those worked out from others (power, boost, fuel from the air flow) say so. */
 export const SERIES: Record<string, { label: string; unit: string; digits: number; group: ChartGroup; kind?: Kind }> = {
   '01.0D': { label: msg('Speed'), unit: '', digits: 0, group: 'drive', kind: 'speed' },
   '01.0C': { label: msg('Engine speed'), unit: 'rpm', digits: 0, group: 'drive' },
   '01.49': { label: msg('Accelerator pedal, as the car reports it'), unit: '%', digits: 0, group: 'drive' },
   '01.05': { label: msg('Coolant temperature'), unit: '°C', digits: 0, group: 'engine' },
+  '01.5C': { label: msg('Engine oil temperature'), unit: '°C', digits: 0, group: 'engine' },
   '01.04': { label: msg('Engine load'), unit: '%', digits: 0, group: 'engine' },
   power_kw: { label: msg('Engine power, from the car\'s torque values'), unit: 'kW', digits: 0, group: 'engine' },
+  boost_asked_kpa: { label: msg('Boost the engine asked for (above the outside pressure)'), unit: '', digits: 0, group: 'engine', kind: 'pressure' },
   boost_kpa: { label: msg('Boost (above the outside pressure)'), unit: '', digits: 0, group: 'engine', kind: 'pressure' },
+  '01.46': { label: msg('Outside air temperature'), unit: '°C', digits: 0, group: 'engine' },
   '01.0F': { label: msg('Intake air temperature'), unit: '°C', digits: 0, group: 'engine' },
+  '01.77.1': { label: msg('Air temperature after the intercooler'), unit: '°C', digits: 0, group: 'engine' },
   '01.0E': { label: msg('Ignition timing advance'), unit: '°', digits: 0, group: 'engine' },
   '01.5E': { label: msg('Fuel rate'), unit: 'l/h', digits: 1, group: 'fuel' },
   fuel_lh: { label: msg('Fuel rate, estimated from the air flow'), unit: 'l/h', digits: 1, group: 'fuel' },
@@ -172,10 +176,78 @@ export const SERIES: Record<string, { label: string; unit: string; digits: numbe
   '01.42': { label: msg('Engine module voltage'), unit: 'V', digits: 2, group: 'hybrid' },
   adapter_voltage: { label: msg('Voltage at the OBD port'), unit: 'V', digits: 1, group: 'hybrid' },
   '01.3C': { label: msg('Catalyst temperature'), unit: '°C', digits: 0, group: 'exhaust' },
+  '01.78.1': { label: msg('Exhaust temperature, sensor 1'), unit: '°C', digits: 0, group: 'exhaust' },
+  '01.78.2': { label: msg('Exhaust temperature, sensor 2'), unit: '°C', digits: 0, group: 'exhaust' },
+  '01.78.3': { label: msg('Exhaust temperature, sensor 3'), unit: '°C', digits: 0, group: 'exhaust' },
+  '01.78.4': { label: msg('Exhaust temperature, sensor 4'), unit: '°C', digits: 0, group: 'exhaust' },
+  '01.83.1': { label: msg('NOx, sensor 1'), unit: 'ppm', digits: 0, group: 'exhaust' },
+  '01.83.2': { label: msg('NOx, sensor 2'), unit: 'ppm', digits: 0, group: 'exhaust' },
   '01.8B.6': { label: msg('Particulate filter: the car\'s trigger for a regeneration'), unit: '%', digits: 1, group: 'exhaust' },
   '01.7A.1': { label: msg('Particulate filter: pressure across it'), unit: '', digits: 1, group: 'exhaust', kind: 'pressure' },
   '01.69.1': { label: msg('EGR valve, commanded'), unit: '%', digits: 0, group: 'exhaust' },
   '01.69.2': { label: msg('EGR valve, actual'), unit: '%', digits: 0, group: 'exhaust' },
+}
+
+export const NOX_NOTE = msg(
+  'Left out: the zeros before a sensor is ready and its first value after them, a spike that can be the top of its scale.',
+)
+
+/** The charts that hold several lines (M84): what they are called and each line's short name. The lines of one chart
+ * share a unit; a PID is in one chart only. A drive that has one of the lines shows it as a chart of its own. */
+export const SHARED_CHARTS: { id: string; label: string; lines: Record<string, string>; note?: string }[] = [
+  { id: 'fluids', label: msg('Coolant and oil temperature'), lines: { '01.05': msg('Coolant'), '01.5C': msg('Engine oil') } },
+  { id: 'boost', label: msg('Boost, asked for and actual (above the outside pressure)'), lines: { boost_asked_kpa: msg('asked for'), boost_kpa: msg('actual') } },
+  {
+    id: 'air',
+    label: msg('Air temperatures'),
+    lines: { '01.46': msg('outside air'), '01.0F': msg('intake'), '01.77.1': msg('after the intercooler') },
+  },
+  {
+    id: 'exhaust-temperature',
+    label: msg('Exhaust temperatures'),
+    lines: { '01.78.1': msg('sensor 1'), '01.78.2': msg('sensor 2'), '01.78.3': msg('sensor 3'), '01.78.4': msg('sensor 4') },
+  },
+  { id: 'nox', label: msg('NOx'), lines: { '01.83.1': msg('sensor 1'), '01.83.2': msg('sensor 2') }, note: NOX_NOTE },
+  { id: 'egr', label: msg('EGR valve, commanded and actual'), lines: { '01.69.1': msg('commanded'), '01.69.2': msg('actual') } },
+]
+
+/** One chart of a drive: its lines, each with the name the legend gives it. */
+export interface TripChart {
+  id: string
+  label: string
+  lines: { name: string; series: ObdSeries }[]
+  note: string | null
+}
+
+/** The charts a list of series makes, each where its first line is: shared ones together, the rest one each. */
+export function chartsOf(series: readonly ObdSeries[]): TripChart[] {
+  const out: TripChart[] = []
+  for (const s of series) {
+    const shared = SHARED_CHARTS.find((c) => s.pid in c.lines)
+    const members = shared ? series.filter((x) => x.pid in shared.lines) : [s]
+    if (members[0] !== s) continue // drawn with the first of its chart
+    const note = shared?.note ? tr(shared.note) : null
+    if (shared && members.length > 1) {
+      out.push({ id: shared.id, label: tr(shared.label), lines: members.map((x) => ({ name: tr(shared.lines[x.pid]), series: x })), note })
+    } else {
+      out.push({ id: s.pid, label: seriesLabel(s), lines: [{ name: seriesLabel(s), series: s }], note })
+    }
+  }
+  return out
+}
+
+/** A chart's rows: one per moment any line has a reading, each line's value under its PID (the lines are read at
+ * slightly different moments of a pass, so a row often holds only some of them). */
+export function chartRows(chart: TripChart): Record<string, number>[] {
+  const rows = new Map<number, Record<string, number>>()
+  for (const { series } of chart.lines) {
+    for (const p of chartPoints(series)) {
+      const row = rows.get(p.minute) ?? { minute: p.minute }
+      row[series.pid] = p.value
+      rows.set(p.minute, row)
+    }
+  }
+  return [...rows.values()].sort((a, b) => a.minute - b.minute)
 }
 
 const kindOf = (s: ObdSeries): Kind => SERIES[s.pid]?.kind ?? 'plain'
@@ -187,8 +259,8 @@ export function seriesUnit(s: ObdSeries): string {
 }
 
 /** The groups that have a chart in this drive, each with its charts, in the switch's order. */
-export function seriesGroups(series: readonly ObdSeries[]): { id: ChartGroup; label: string; series: ObdSeries[] }[] {
-  return CHART_GROUPS.map((g) => ({ id: g.id, label: tr(g.label), series: series.filter((s) => SERIES[s.pid]?.group === g.id) })).filter((g) => g.series.length > 0)
+export function seriesGroups(series: readonly ObdSeries[]): { id: ChartGroup; label: string; charts: TripChart[] }[] {
+  return CHART_GROUPS.map((g) => ({ id: g.id, label: tr(g.label), charts: chartsOf(series.filter((s) => SERIES[s.pid]?.group === g.id)) })).filter((g) => g.charts.length > 0)
 }
 
 /** A chart's points: minutes from the start, the value in the unit shown. */

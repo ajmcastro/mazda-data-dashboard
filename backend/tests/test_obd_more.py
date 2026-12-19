@@ -37,6 +37,10 @@ NAMES = {
     "10": "MassAirFlowRate",
     "03": "FuelSystem1Status",
     "adV1": "AdapterVoltage",
+    "70.1": "CommandedBoostPressureA",
+    "83.1": "NOxSensorConcentrationBank1Sensor1",
+    "83.2": "NOxSensorConcentrationBank1Sensor2",
+    "5C": "EngineOilTemperature",
 }
 
 
@@ -256,3 +260,65 @@ def test_a_constant_pid_is_neither_charted_nor_a_figure(tmp_path, monkeypatch):
         "01.0D"
     ]  # the engine speed holds 1500 too
     assert set(d) >= {"more", "bands", "engine_map", "pedal", "gear_estimate"}
+
+
+def series_of(tmp_path, monkeypatch, frames) -> dict[str, list[float]]:
+    monkeypatch.setenv("MAZDA_DB", str(load(tmp_path, frames)))
+    client = TestClient(app)
+    trip = client.get("/api/obd/trips").json()["trips"][0]
+    d = client.get("/api/obd/trip", params={"trip_id": trip["trip_id"]}).json()
+    return {s["pid"]: [p["value"] for p in s["points"]] for s in d["series"]}
+
+
+def test_a_nox_sensor_starts_where_it_is_ready(tmp_path, monkeypatch):
+    """M84: the zeros before a sensor is ready and its first value (a spike) are left out; a later zero (no fuel
+    going in) and a later peak stay. A sensor ready when the log starts loses nothing."""
+    first = [0, 0, 0, 1650, 124, 60, 0, 944, 135, 40]
+    second = [21, 0, 22, 25, 20, 18, 0, 57, 30, 12]
+    frames = [
+        {**f, "83.1": float(first[i]), "83.2": float(second[i])}
+        for i, f in enumerate(drive(10, lambda i: 10 + i))
+    ]
+    got = series_of(tmp_path, monkeypatch, frames)
+    assert got["01.83.1"] == [124, 60, 0, 944, 135, 40]
+    assert got["01.83.2"] == second
+
+
+def test_a_nox_sensor_that_never_gets_ready_has_no_chart(tmp_path, monkeypatch):
+    frames = [{**f, "83.1": 0.0} for f in drive(10, lambda i: 10 + i)]
+    assert "01.83.1" not in series_of(tmp_path, monkeypatch, frames)
+
+
+def test_the_boost_asked_for_is_above_the_outside_pressure(tmp_path, monkeypatch):
+    frames = [
+        {
+            **f,
+            "33": 100.0,
+            "70.1": 110.0 + 10 * i,
+            "87.1": 105.0 + 10 * i,
+            "5C": 20.0 + i,
+        }
+        for i, f in enumerate(drive(5, lambda i: 10 + i))
+    ]
+    got = series_of(tmp_path, monkeypatch, frames)
+    assert got["boost_asked_kpa"] == [10, 20, 30, 40, 50]
+    assert got["boost_kpa"] == [5, 15, 25, 35, 45]
+    assert got["01.5C"] == [20, 21, 22, 23, 24]
+
+
+def test_the_diesel_sample_has_every_line_of_the_shared_charts(tmp_path, monkeypatch):
+    """The demo, and so the phone's contract, covers M84: each new series moves in the CX-60's sample drives."""
+    root = REPO / "sample_data" / "cx60"
+    db = tmp_path / "cx60.duckdb"
+    codes = REPO / "config" / "models" / "cx60" / "codes"
+    ingest(root, db, codes, root / "settings.yaml")
+    monkeypatch.setenv("MAZDA_DB", str(db))
+    client = TestClient(app)
+    for trip in client.get("/api/obd/trips").json()["trips"]:
+        d = client.get("/api/obd/trip", params={"trip_id": trip["trip_id"]}).json()
+        got = {s["pid"]: [p["value"] for p in s["points"]] for s in d["series"]}
+        assert set(got) >= {
+            "01.05", "01.5C", "boost_asked_kpa", "boost_kpa", "01.46", "01.0F", "01.77.1",
+            "01.78.1", "01.78.2", "01.78.3", "01.78.4", "01.83.1", "01.83.2", "01.69.1", "01.69.2",
+        }  # fmt: skip
+        assert max(got["01.83.1"]) < 1650 and got["01.83.1"][0] > 0

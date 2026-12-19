@@ -179,7 +179,9 @@ await shoot60('voltage-cx60.png', '/faults?model=cx60', (p) => scrollToHeading(p
 // more from a trip log (M78): the second demo car is a diesel mild hybrid, so its drive has the particulate filter,
 // boost and the hybrid battery's current
 await shoot60('trip-cx60.png', '/trips?model=cx60', async (p) => {
-  await p.waitForSelector('.trip-figures', { timeout: 15000 }).catch(() => null)
+  await p.waitForSelector('.trip-groups', { timeout: 15000 }).catch(() => null)
+  // the exhaust charts: several lines on one chart (M84)
+  await p.evaluate(() => [...document.querySelectorAll('.trip-groups button')].find((b) => b.textContent === 'Exhaust')?.click())
   await sleep(800)
   await scrollToHeading(p, 'More from this drive')
 })

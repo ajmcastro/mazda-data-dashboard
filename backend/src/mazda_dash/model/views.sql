@@ -292,6 +292,7 @@ WITH f AS (
            max(value) FILTER (WHERE pid = '01.9A.4') AS current,
            max(value) FILTER (WHERE pid = '01.87.1') AS map_a,
            max(value) FILTER (WHERE pid = '01.0B') AS map_b,
+           max(value) FILTER (WHERE pid = '01.70.1') AS map_asked,
            max(value) FILTER (WHERE pid = '01.33') AS baro
     FROM obd_readings GROUP BY trip_id, frame
 ), c AS (
@@ -309,6 +310,7 @@ WITH f AS (
            last_value(f.ref_torque IGNORE NULLS) OVER w AS ref_torque,
            last_value(f.current IGNORE NULLS) OVER w AS current_a,
            last_value(coalesce(f.map_a, f.map_b) IGNORE NULLS) OVER w AS map_kpa,
+           last_value(f.map_asked IGNORE NULLS) OVER w AS map_asked_kpa,
            last_value(f.baro IGNORE NULLS) OVER w AS baro_kpa
     FROM v_obd_frames v JOIN f ON f.trip_id = v.trip_id AND f.frame = v.frame
     WINDOW w AS (PARTITION BY v.trip_id ORDER BY v.t_s, v.frame ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW),
@@ -322,7 +324,8 @@ SELECT trip_id, frame, t_s, speed_kmh, rpm, dt, next_speed, load, pedal, fuel_st
        CASE WHEN torque IS NOT NULL AND ref_torque > 0 AND rpm IS NOT NULL
             THEN greatest(0, (torque - coalesce(friction, 0)) / 100 * ref_torque * rpm * 2 * pi() / 60 / 1000) END
            AS power_kw,
-       CASE WHEN map_kpa IS NOT NULL AND baro_kpa IS NOT NULL THEN map_kpa - baro_kpa END AS boost_kpa
+       CASE WHEN map_kpa IS NOT NULL AND baro_kpa IS NOT NULL THEN map_kpa - baro_kpa END AS boost_kpa,
+       CASE WHEN map_asked_kpa IS NOT NULL AND baro_kpa IS NOT NULL THEN map_asked_kpa - baro_kpa END AS boost_asked_kpa
 FROM c;
 
 -- The drive by speed band: time, distance and litres (from the passes, so a band's litres may differ from the

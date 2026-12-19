@@ -1,9 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ObdSeries, ObdTrip, ObdTripMore } from './api/types'
 import { describe as describeEntry } from './day'
 import { tr } from './i18n'
 import { ENGLISH_LEFT, PT_VERDICT, inPortuguese } from './i18n/testing'
-import { GEAR_ESTIMATE_NOTE, TRIPS_NOTE, bandRows, chartPoints, duration, engineGrid, estimatedGears, figures, fuelText, gearShares, localText, moreFigures, pedalShares, seriesGroups, seriesUnit, stretchText, tripLine, tripTitle, warmUp } from './obd'
+import { GEAR_ESTIMATE_NOTE, NOX_NOTE, SERIES, SHARED_CHARTS, TRIPS_NOTE, bandRows, chartPoints, chartRows, chartsOf, duration, engineGrid, estimatedGears, figures, fuelText, gearShares, localText, moreFigures, pedalShares, seriesGroups, seriesUnit, stretchText, tripLine, tripTitle, warmUp } from './obd'
 import { DEFAULT_UNITS, setUnits } from './units'
 
 afterEach(() => setUnits(DEFAULT_UNITS))
@@ -139,12 +140,48 @@ describe('more from the drive (M78)', () => {
     expect(grid.share(1500, 20)).toBe(0.75)
     expect(grid.share(1500, 40)).toBe(0)
     const s = (pid: string): ObdSeries => ({ pid, name: null, unit: null, points: [{ t_s: 0, value: 150 }] })
-    expect(seriesGroups([s('01.0D'), s('01.8B.6'), s('boost_kpa'), s('unknown')]).map((g) => [g.id, g.series.map((x) => x.pid)])).toEqual([
+    expect(seriesGroups([s('01.0D'), s('01.8B.6'), s('boost_kpa'), s('unknown')]).map((g) => [g.id, g.charts.map((x) => x.id)])).toEqual([
       ['drive', ['01.0D']], ['engine', ['boost_kpa']], ['exhaust', ['01.8B.6']],
     ])
     setUnits({ ...DEFAULT_UNITS, pressure: 'bar' })
     expect(chartPoints(s('boost_kpa'))[0].value).toBe(1.5)
     expect(seriesUnit(s('boost_kpa'))).toBe('bar')
+  })
+
+  it('puts the lines that share a unit on one chart, only those the drive has (M84)', () => {
+    const s = (pid: string, points = [{ t_s: 0, value: 150 }]): ObdSeries => ({ pid, name: null, unit: null, points })
+    const shape = (pids: string[]) => chartsOf(pids.map((p) => s(p))).map((c) => [c.id, c.lines.map((l) => l.name)])
+    // several lines: one chart where its first line is, the others left in their order
+    expect(shape(['01.05', '01.5C', '01.04', 'boost_asked_kpa', 'boost_kpa'])).toEqual([
+      ['fluids', ['Coolant', 'Engine oil']], ['01.04', ['Engine load']], ['boost', ['asked for', 'actual']],
+    ])
+    expect(shape(['01.78.1', '01.78.2', '01.78.3', '01.78.4'])).toEqual([['exhaust-temperature', ['sensor 1', 'sensor 2', 'sensor 3', 'sensor 4']]])
+    // one line left: a plain chart under its own name (a car that logs no oil temperature), none: no chart
+    expect(chartsOf([s('01.05')])[0]).toMatchObject({ id: '01.05', label: 'Coolant temperature', note: null })
+    expect(chartsOf([])).toEqual([])
+    // what is left out of the NOx lines is said, with one sensor too
+    expect(chartsOf([s('01.83.1'), s('01.83.2')])[0].note).toBe(NOX_NOTE)
+    expect(chartsOf([s('01.83.2')])[0].note).toBe(NOX_NOTE)
+    // the lines of a chart share a unit and a group, and no PID is in two charts
+    const all = SHARED_CHARTS.flatMap((c) => Object.keys(c.lines))
+    expect(new Set(all).size).toBe(all.length)
+    for (const c of SHARED_CHARTS) {
+      const kinds = new Set(Object.keys(c.lines).map((p) => `${SERIES[p].group}|${SERIES[p].unit}|${SERIES[p].kind}`))
+      expect(kinds.size, c.id).toBe(1)
+    }
+    // rows: one per moment, in order, each line under its PID, in the reader's units
+    setUnits({ ...DEFAULT_UNITS, pressure: 'bar' })
+    const [boost] = chartsOf([s('boost_asked_kpa', [{ t_s: 0, value: 100 }, { t_s: 60, value: 50 }]), s('boost_kpa', [{ t_s: 30, value: 80 }, { t_s: 60, value: 40 }])])
+    expect(chartRows(boost)).toEqual([
+      { minute: 0, boost_asked_kpa: 1 }, { minute: 0.5, boost_kpa: 0.8 }, { minute: 1, boost_asked_kpa: 0.5, boost_kpa: 0.4 },
+    ])
+  })
+
+  it('charts every PID the engines send (M84)', () => {
+    const python = readFileSync(new URL('../../backend/src/mazda_dash/api/obd.py', import.meta.url), 'utf8')
+    const sent = [...python.match(/CHART_PIDS = \(([\s\S]*?)\n\)/)![1].matchAll(/"([^"]+)"/g)].map((m) => m[1])
+    expect(sent.length).toBeGreaterThan(20)
+    expect([...sent].sort()).toEqual(Object.keys(SERIES).sort())
   })
 
   it('shows estimated gears only when the groups are clear', () => {
@@ -160,7 +197,7 @@ describe('more from the drive (M78)', () => {
 describe('the words stay neutral', () => {
   const VERDICT = /\b(good|bad|better|worse|healthy|unhealthy|problem|fault|wrong|should|must|because|caused?|wear|damage|waste|efficient|aggressive)\b/i
   const all = () => [
-    tr(TRIPS_NOTE), tripTitle(trip()), stretchText(trip()), stretchText(matched), tripLine(trip()),
+    tr(TRIPS_NOTE), tr(NOX_NOTE), ...SHARED_CHARTS.flatMap((c) => [tr(c.label), ...Object.values(c.lines).map((l) => tr(l))]), tripTitle(trip()), stretchText(trip()), stretchText(matched), tripLine(trip()),
     ...figures(trip()).flatMap((f) => [f.label, f.value]), warmUp(trip({ coolant_start_c: 85, warm_after_s: null }))!,
     warmUp(trip({ coolant_start_c: 12, coolant_end_c: 58, warm_after_s: null }))!,
     ...moreFigures({ ...MORE, dpf_regen: true, catalyst_max_c: 640 }).flatMap((f) => [f.label, f.value]), tr(GEAR_ESTIMATE_NOTE),

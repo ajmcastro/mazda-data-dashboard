@@ -1,15 +1,16 @@
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { t, tr } from '../i18n'
 import { useObdTrip, useObdTrips } from '../api/hooks'
-import type { ObdMapCell, ObdPidStats, ObdSeries, ObdTrip } from '../api/types'
+import type { ObdMapCell, ObdPidStats, ObdTrip } from '../api/types'
 import { RouteMapBox } from '../components/RouteMapBox'
 import { ChartTip, DataTable, Panel, QueryState, type Column } from '../components/ui'
 import { ANIMATE, fmtNum, isLogsOnly } from '../lib'
 import { useCurrentModel } from '../model'
 import { useDayHref } from '../range'
-import { GEAR_ESTIMATE_NOTE, LOGS_ONLY_NOTE, TRIPS_NOTE, bandRows, chartPoints, engineGrid, estimatedGears, figures, fuelText, gearShares, localText, moreFigures, pedalShares, seriesDigits, seriesGroups, seriesLabel, seriesUnit, stretchText, tripTitle, warmUp, type ChartGroup, type Figure } from '../obd'
+import { GEAR_ESTIMATE_NOTE, LOGS_ONLY_NOTE, TRIPS_NOTE, bandRows, chartPoints, chartRows, engineGrid, estimatedGears, figures, fuelText, gearShares, localText, moreFigures, pedalShares, seriesDigits, seriesGroups, seriesUnit, stretchText, tripTitle, warmUp, type ChartGroup, type Figure, type TripChart } from '../obd'
+import { valueAt } from '../route'
 import { consumptionLabel, distanceText, fmtConsumption } from '../units'
 
 const axis = { stroke: 'var(--muted)', fontSize: 11, fontFamily: 'var(--mono)' }
@@ -108,7 +109,7 @@ function TripDetail({ trip }: { trip: ObdTrip }) {
     { key: 'max', header: tr('Highest'), num: true, render: (p) => fmtNum(p.max, 2) },
   ]
   const d = query.data
-  const groups = d ? seriesGroups(d.series) : []
+  const groups = useMemo(() => (d ? seriesGroups(d.series) : []), [d])
   const shown = groups.find((g) => g.id === group) ?? groups[0]
   const more = d ? moreFigures(d.more) : []
   const bands = d ? bandRows(d.bands) : []
@@ -139,8 +140,8 @@ function TripDetail({ trip }: { trip: ObdTrip }) {
                   ))}
                 </div>
                 <div className="trip-charts mt">
-                  {shown.series.map((s) => (
-                    <SeriesChart key={s.pid} series={s} minutes={trip.duration_s / 60} hoverT={hoverT} onHover={setHoverT} />
+                  {shown.charts.map((c) => (
+                    <TripLines key={c.id} chart={c} minutes={trip.duration_s / 60} hoverT={hoverT} onHover={setHoverT} />
                   ))}
                 </div>
               </>
@@ -224,14 +225,26 @@ function EngineMap({ cells }: { cells: ObdMapCell[] }) {
   )
 }
 
-function SeriesChart({ series, minutes, hoverT, onHover }: { series: ObdSeries; minutes: number; hoverT: number | null; onHover: (t: number | null) => void }) {
-  const unit = seriesUnit(series)
-  const data = chartPoints(series)
+/** How the lines of one chart differ: colour and dash, neutral tones only (red and amber mean something here). */
+const LINES = [
+  { stroke: 'var(--teal)', dash: undefined },
+  { stroke: 'var(--steel)', dash: '6 3' },
+  { stroke: 'var(--text)', dash: '2 3' },
+  { stroke: 'var(--muted)', dash: undefined },
+]
+
+/** One chart of the drive, with one line or several that share a unit (M84). */
+function TripLines({ chart, minutes, hoverT, onHover }: { chart: TripChart; minutes: number; hoverT: number | null; onHover: (t: number | null) => void }) {
+  const first = chart.lines[0].series
+  const digits = seriesDigits(first)
+  const lines = chart.lines.map((l, i) => ({ ...l, ...LINES[i % LINES.length] }))
+  const rows = useMemo(() => chartRows(chart), [chart])
+  const points = useMemo(() => chart.lines.map((l) => chartPoints(l.series).map((p) => ({ t_s: p.minute, value: p.value }))), [chart])
   return (
-    <Panel title={seriesLabel(series)} hint={unit}>
+    <Panel title={chart.label} hint={seriesUnit(first)}>
       <ResponsiveContainer width="100%" height={160}>
         <LineChart
-          data={data}
+          data={rows}
           margin={{ top: 6, right: 18, bottom: 0, left: 0 }}
           onMouseMove={(state) => {
             const label = state?.activeLabel
@@ -241,12 +254,37 @@ function SeriesChart({ series, minutes, hoverT, onHover }: { series: ObdSeries; 
         >
           <CartesianGrid vertical={false} />
           <XAxis dataKey="minute" type="number" domain={[0, Math.ceil(minutes)]} tickFormatter={(v: number) => tr('{n} min', { n: Math.round(v) })} minTickGap={30} {...axis} />
-          <YAxis dataKey="value" type="number" domain={['auto', 'auto']} width={48} tickFormatter={(v: number) => fmtNum(v, seriesDigits(series))} {...axis} />
-          <Tooltip content={<ChartTip fmtLabel={(v) => tr('{n} min', { n: fmtNum(Number(v), 1) })} />} />
+          <YAxis type="number" domain={['auto', 'auto']} width={48} tickFormatter={(v: number) => fmtNum(v, digits)} {...axis} />
+          <Tooltip
+            content={({ active, label }) => (
+              <ChartTip
+                active={active}
+                label={label}
+                fmtLabel={(v) => tr('{n} min', { n: fmtNum(Number(v), 1) })}
+                // every line's value at that moment: its last reading, as the lines are not read at the same instant
+                payload={lines.flatMap((l, i) =>
+                  points[i].length && Number(label) >= points[i][0].t_s ? [{ name: l.name, color: l.stroke, value: valueAt(points[i], Number(label)) ?? undefined }] : [],
+                )}
+              />
+            )}
+          />
           {hoverT !== null && <ReferenceLine x={Math.round((hoverT / 60) * 100) / 100} stroke="var(--muted)" strokeDasharray="3 3" />}
-          <Line type="linear" dataKey="value" name={seriesLabel(series)} stroke="var(--teal)" strokeWidth={1.5} dot={false} isAnimationActive={ANIMATE} />
+          {lines.map((l) => (
+            <Line key={l.series.pid} type="linear" dataKey={(row: Record<string, number>) => row[l.series.pid]} name={l.name} stroke={l.stroke} strokeDasharray={l.dash} strokeWidth={1.5} dot={false} connectNulls isAnimationActive={ANIMATE} />
+          ))}
         </LineChart>
       </ResponsiveContainer>
+      {lines.length > 1 && (
+        <ul className="line-legend">
+          {lines.map((l) => (
+            <li key={l.series.pid}>
+              <svg width="22" height="4" aria-hidden="true"><line x1="0" x2="22" y1="2" y2="2" stroke={l.stroke} strokeWidth="2" strokeDasharray={l.dash} /></svg>
+              {l.name}
+            </li>
+          ))}
+        </ul>
+      )}
+      {chart.note && <p className="muted note">{chart.note}</p>}
     </Panel>
   )
 }
