@@ -358,8 +358,12 @@ export function isLogsOnly(m: { has_data: boolean; first_day?: string | null; tr
   return !!m && m.has_data && !m.first_day && !!m.trip_logs
 }
 
-/** Is this page off for this car: hidden by its model.yaml, or one a car known only from its logs has nothing on? */
-export function isPageOff(path: string, hidden: readonly string[] | undefined, logsOnly: boolean): boolean {
+/**
+ * Is this page off for this car: hidden by its model.yaml, or one a car known only from its logs has nothing on?
+ * Such a car has Diagnostics once a diagnostic report of it is loaded (`reports`, M83).
+ */
+export function isPageOff(path: string, hidden: readonly string[] | undefined, logsOnly: boolean, reports = false): boolean {
+  if (logsOnly && reports && path === '/diagnostics') return isPageHidden(path, hidden)
   return logsOnly ? !LOGS_ONLY_PATHS.includes(path) : isPageHidden(path, hidden)
 }
 

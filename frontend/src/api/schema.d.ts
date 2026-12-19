@@ -2492,6 +2492,11 @@ export interface components {
              */
             trip_logs: boolean;
             /**
+             * Diag Reports
+             * @default false
+             */
+            diag_reports: boolean;
+            /**
              * Data Source
              * @default mazda
              */

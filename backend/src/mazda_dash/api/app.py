@@ -85,6 +85,12 @@ def _span(path: Path) -> dict:
             )
         except duckdb.Error:  # a database made before M74 has no trip logs
             span["trip_logs"] = False
+        try:
+            span["diag_reports"] = bool(
+                con.execute("SELECT count(*) FROM diag_reports").fetchone()[0]
+            )
+        except duckdb.Error:
+            span["diag_reports"] = False
         return span
     except duckdb.Error:
         return {}
@@ -276,7 +282,9 @@ def overview(rng: DateRange = Range, con: duckdb.DuckDBPyConnection = Con):
     )
     diag = one(
         con,
-        "SELECT lifetime_l_per_100km FROM v_diag_summary ORDER BY taken_at DESC, report_id LIMIT 1",
+        # the newest report that has one: an OBDLink report does not (M83)
+        "SELECT lifetime_l_per_100km FROM v_diag_summary WHERE lifetime_l_per_100km IS NOT NULL "
+        "ORDER BY taken_at DESC, report_id LIMIT 1",
     )
     seg_where, seg_params = rng.clause("end_at")
     economy = one(

@@ -410,6 +410,10 @@ describe('car models', () => {
       expect(isPageOff(path, undefined, true)).toBe(true)
     }
     for (const path of LOGS_ONLY_PATHS) expect(isPageOff(path, ['trends'], true)).toBe(false)
+    // with a diagnostic report loaded (M83) it has Diagnostics too, and nothing else more
+    expect(isPageOff('/diagnostics', undefined, true, true)).toBe(false)
+    expect(isPageOff('/diagnostics', ['diagnostics'], true, true)).toBe(true)
+    for (const path of ['/', '/alerts', '/faults', '/status']) expect(isPageOff(path, undefined, true, true)).toBe(true)
     expect(isPageOff('/trends', ['trends'], false)).toBe(true) // otherwise the model's own list decides
     expect(isPageOff('/', ['trends'], false)).toBe(false)
     expect([homePath(true), homePath(false)]).toEqual(['/trips', '/'])

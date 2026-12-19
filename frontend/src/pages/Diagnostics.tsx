@@ -5,9 +5,10 @@ import { useDiagCompare, useDiagFrames, useDiagHistory, useDiagReport, useDiagRe
 import type { DiagDelta, ObdTest } from '../api/types'
 import { ReportHistory } from '../components/ReportHistory'
 import { Badge, DataTable, Panel, QueryState, Stat, type Column } from '../components/ui'
-import { faultCode, fmtDateTime, fmtNum, pickReport, reportLabel } from '../lib'
+import { faultCode, fmtDateTime, fmtNum, isLogsOnly, pickReport, reportLabel } from '../lib'
 import { useCurrentModel } from '../model'
 import { fedByTripLogs } from '../obd'
+import { DIFFERENT_KINDS } from '../reports'
 import { consumptionLabel, distanceLabel, fmtConsumption, fmtDistance } from '../units'
 
 function RangeBar({ t }: { t: ObdTest }) {
@@ -21,8 +22,9 @@ function RangeBar({ t }: { t: ObdTest }) {
 
 export default function Diagnostics() {
   const reports = useDiagReports()
-  // a car fed by its trip logs has the OBDLink app's reports (M81), not the diagnostic tool's
-  const obdlinkCar = fedByTripLogs(useCurrentModel().model)
+  // a car fed by its trip logs (M81), or known only from them (M83), has the OBDLink app's reports, not the tool's
+  const { model } = useCurrentModel()
+  const obdlinkCar = fedByTripLogs(model) || isLogsOnly(model)
   const history = useDiagHistory()
   const [params, setParams] = useSearchParams()
   const [onlyChanged, setOnlyChanged] = useState(true)
@@ -99,7 +101,9 @@ export default function Diagnostics() {
           <p>
             {r
               ? r.info.obdlink
-                ? tr('OBDLink report from {date} at {distance}', { date: fmtDateTime(r.info.taken_at), distance: fmtDistance(r.info.odometer_km) })
+                ? r.info.odometer_km == null // a car known only from its logs has no odometer (M83)
+                  ? tr('OBDLink report from {date}', { date: fmtDateTime(r.info.taken_at) })
+                  : tr('OBDLink report from {date} at {distance}', { date: fmtDateTime(r.info.taken_at), distance: fmtDistance(r.info.odometer_km) })
                 : tr('Diagnostic tool report from {date} at {distance}', { date: fmtDateTime(r.info.taken_at), distance: fmtDistance(r.info.odometer_km) })
               : obdlinkCar
                 ? tr("The OBDLink app's diagnostic reports of this car.")
@@ -211,7 +215,11 @@ export default function Diagnostics() {
                     </label>
                   }>
                     <QueryState query={compare}>
-                      <DataTable rows={deltas} columns={deltaCols} rowKey={(d) => `${d.section}|${d.key}`} empty="No numeric value changed" />
+                      {!!earlierInfo?.obdlink !== !!laterInfo?.obdlink ? (
+                        <div className="state">{tr(DIFFERENT_KINDS)}</div>
+                      ) : (
+                        <DataTable rows={deltas} columns={deltaCols} rowKey={(d) => `${d.section}|${d.key}`} empty="No numeric value changed" />
+                      )}
                     </QueryState>
                   </Panel>
                 )}

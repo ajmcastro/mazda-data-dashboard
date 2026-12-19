@@ -115,6 +115,9 @@ export const PAGES: Record<string, string> = {
   'Compare with': 'Comparar com',
   'Counters': 'Contadores',
   'Diagnostic tool report from {date} at {distance}': 'Relatório da ferramenta de diagnóstico de {date}, aos {distance}',
+  'These are two kinds of report (the diagnostic tool and the OBDLink app), with no value in common: compare two of the same kind.':
+    'São dois tipos de relatório (o da ferramenta de diagnóstico e o da aplicação OBDLink), sem valores em comum: compare dois do mesmo tipo.',
+  'OBDLink report from {date}': 'Relatório da OBDLink de {date}',
   'OBDLink report from {date} at {distance}': 'Relatório da OBDLink de {date}, aos {distance}',
   "The OBDLink app's diagnostic reports of this car.": 'Os relatórios de diagnóstico da aplicação OBDLink deste carro.',
   'Put more OBDLink reports': 'Ponha mais relatórios da OBDLink',

@@ -2,7 +2,7 @@
 
 Personal dashboard to analyse the data Mazda exported for my cars (a CX-5, and a CX-60 and an MX-5 set up the same way), with alerts for relevant events. The files in `data/` are described in [docs/data-dictionary.md](docs/data-dictionary.md); how to use the app is in [README.md](README.md); [CLAUDE.md](CLAUDE.md) is the tour of the code. The repo is meant to be open-sourced, so privacy and reproducibility were designed in from the start.
 
-**Status: M1–M80 are done except M28** (adapting to a real CX-60 export: on hold until there is one): the Mac dashboard (M1–M11), the offline iPhone app (M12–M16, live on GitHub Pages and tested on a real iPhone), four features built from the car's own signals (M17 next oil change, M18 the car's own warnings, M19 tire reading time, M20 warning-lamp flags), several car models (M21–M27), comparing cars and periods and the estimated fuel cost (M29–M34), more from the data already loaded (M35 when the car is used, M36 fault context, M37 who rides), the car in 3D (M38–M41 the status view on the Mac and the phone, M42–M44 each car's own shape traced from the owner's photos), eighteen milestones of "more value from the same data" (M45–M62: units, data health, fill-ups, the driving pattern, the day page, a service log, the tire leak and maintenance forecasts, import from the dashboard, a report for the workshop, six follow-ups of the 3D car, code description packs, and Portuguese as a second language), and nine milestones that learn from the data (**M63–M71**: warning episodes, unusual status reports, consumption change points, driving routines, fault comeback, battery voltage in the freeze frames, tire pressure by time of day (checked; no adjustment needed), fill-up matching, and a monthly forecast with ranges; "Learning from the data"). **M74** added trip logs from an OBD adapter ("Trip logs from an OBD adapter"); **M75–M77** a car known only from its logs (the CX-60's first logs), the MX-5 as a third model and the MX-5 in 3D ("Cars known from their trip logs, and the MX-5"). Other ideas are under "Ideas not built". This file keeps the design decisions and the plan each milestone was built from, with an "as built" note where the result differs; it is a design log, so some sections describe the plan in the future tense before the "as built" note that follows them.
+**Status: M1–M83 are done except M28** (adapting to a real CX-60 export: on hold until there is one): the Mac dashboard (M1–M11), the offline iPhone app (M12–M16, live on GitHub Pages and tested on a real iPhone), four features built from the car's own signals (M17 next oil change, M18 the car's own warnings, M19 tire reading time, M20 warning-lamp flags), several car models (M21–M27), comparing cars and periods and the estimated fuel cost (M29–M34), more from the data already loaded (M35 when the car is used, M36 fault context, M37 who rides), the car in 3D (M38–M41 the status view on the Mac and the phone, M42–M44 each car's own shape traced from the owner's photos), eighteen milestones of "more value from the same data" (M45–M62: units, data health, fill-ups, the driving pattern, the day page, a service log, the tire leak and maintenance forecasts, import from the dashboard, a report for the workshop, six follow-ups of the 3D car, code description packs, and Portuguese as a second language), and nine milestones that learn from the data (**M63–M71**: warning episodes, unusual status reports, consumption change points, driving routines, fault comeback, battery voltage in the freeze frames, tire pressure by time of day (checked; no adjustment needed), fill-up matching, and a monthly forecast with ranges; "Learning from the data"). **M74** added trip logs from an OBD adapter ("Trip logs from an OBD adapter"); **M75–M77** a car known only from its logs (the CX-60's first logs), the MX-5 as a third model and the MX-5 in 3D ("Cars known from their trip logs, and the MX-5"). Other ideas are under "Ideas not built". This file keeps the design decisions and the plan each milestone was built from, with an "as built" note where the result differs; it is a design log, so some sections describe the plan in the future tense before the "as built" note that follows them.
 
 > **Correction (8 Dec 2026, M78):** the owner's CX-60 is a **diesel mild hybrid** (e-Skyactiv D, 48 V battery), not a plug-in. Lines in this file written earlier that call it a plug-in hybrid or a PHEV are kept as written (this file is a design log); the app's cautions were reworded in M78.
 
@@ -126,6 +126,7 @@ The README has a one-line description of each: `setup`, `models`, `migrate-model
 | M78 | More from the trip logs ✅ | per drive: consumption by speed, fuel cut while slowing down, an engine map, pedal use, power, the mild-hybrid battery's current, the CX-60's particulate filter and boost, the petrol cars' catalyst and fuel trims, the MX-5's gear estimated; fixes found on the way (a fixed adapter voltage, `MESH=1` and a car without a 3D model, the CX-60 called a plug-in). Details under "More from the trip logs" |
 | M79 | A map of each drive (the Mac only) ✅ | the route of a logged drive on a map, from the GPS in its trip log read on demand on the Mac (never into the database, a phone pack or git), coloured by speed or a charted value, drawn on an offline map file the owner downloads once, with the start and end hidden near home. Details under "A map of each drive" |
 | M80 | The MX-5 fed by its trip logs ✅ | a car that will never have a Mazda export (the 2016 MX-5) gets the Overview, Trends, Compare, All cars, the forecasts, fill-ups, the driving panels and Data health from its trip logs, through the same views and pages; an odometer from PID 01.31 anchored once by the owner; the CX-5 and CX-60 unchanged. Details under "The MX-5 fed by its trip logs" |
+| M83 | Diagnostics for a car known from its logs ✅ | the CX-60's OBDLink reports on its Diagnostics page before its Mazda export exists, and both kinds of report side by side without touching Mazda's figures. Details under "Diagnostics for a car known from its logs, next to Mazda's data" |
 
 M28 (a real CX-60 export) is on hold; it has no row because there is nothing to show yet.
 
@@ -2235,6 +2236,28 @@ Diagnostics page (report picker, history, comparison of two reports) would show 
 - **Tests:** `tests/test_obdlink_report.py` (parser, dates, a refused code list, read-outs and odometer, alerts,
   a car without the switch, the CSV reader, `.dlg` replacing a CSV, the CSV map, the audit), the MX-5 sample test,
   the comeback test's stand-ins renamed, the frontend's alert wording and import names; the phone's contract.
+
+## Diagnostics for a car known from its logs, next to Mazda's data (M83)
+
+On 19 Dec 2026 the owner's CX-60 got its first five OBDLink reports (M81), but a car known only from its trip logs
+(M75) has no Diagnostics page, so they showed only on the Day page. The owner asked for the page "like the MX-5",
+and whether a later Mazda export (M28) would then conflict. Checked in a throwaway database (the synthetic CX-60
+export plus the real reports and two logs): no Mazda row changes **as long as the car is not `data_source:
+trip_logs`**, which would feed the same totals from both sources. Decisions (the owner's go-ahead, 19 Dec 2026):
+
+1. The CX-60 stays a Mazda-data car. `GET /api/models` says `diag_reports` (the database holds a diagnostic
+   report); a logs-only car that has one gets Diagnostics, and still no other page. Once a Mazda export is loaded
+   the car is no longer logs-only and every page is there, as before.
+2. Three things an OBDLink report next to the diagnostic tool's got wrong: the Overview's lifetime consumption comes
+   from the newest report **that has one**; an OBDLink report (taken by the owner, at home) is **not** suggested as
+   a service visit; the ignition cycles of the two kinds are two counters (1,232 and 1,333 on the same day on the
+   CX-60), so each kind has its own chart.
+3. Two reports of different kinds share no value: the comparison says so instead of "no value changed".
+4. Unchanged: an OBDLink report's codes reach the Faults page only for a car fed by its trip logs (M81).
+
+### M83 — Diagnostics for a logs-only car ✅ done
+- **Done when:** the CX-60's five reports are on its Diagnostics page on the Mac and the phone, and a test loads a
+  Mazda export and OBDLink reports together and finds Mazda's figures unchanged.
 
 ## Open questions
 

@@ -59,14 +59,14 @@ export default function App() {
   const comparable = models.filter((m) => m.has_data && !isLogsOnly(m) && !isPageHidden('/trends', m.hidden_pages)).length
   const withData = models.filter((m) => m.has_data).length
   const nav = (to: string, label: ReactNode) =>
-    isPageOff(to, hidden, logsOnly) ? null : (
+    isPageOff(to, hidden, logsOnly, model?.diag_reports) ? null : (
       <NavLink to={to} end={to === '/'}>{label}</NavLink>
     )
   // a page the model hides sends you to the overview (Trips for a car known only from its logs) instead of showing nothing
   const page = (path: string, element: ReactNode) => (
     <Route
       path={path}
-      element={isPageOff(path, hidden, logsOnly) ? <Navigate to={{ pathname: homePath(logsOnly), search }} replace /> : element}
+      element={isPageOff(path, hidden, logsOnly, model?.diag_reports) ? <Navigate to={{ pathname: homePath(logsOnly), search }} replace /> : element}
     />
   )
   const [units] = useUnits()

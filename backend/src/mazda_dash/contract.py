@@ -24,9 +24,11 @@ from fastapi.testclient import TestClient
 
 from .alerts import evaluate
 from .api.app import app
-from .ingest import ingest
+from .ingest import ingest, load_diag
 from .models import load_registry
 from .pack import build_pack
+from .sample import MAZDA_PROFILES
+from .sample_report import Report, file_name, report_html
 
 REPO = Path(__file__).resolve().parents[3]
 
@@ -319,6 +321,16 @@ def record(client: TestClient) -> list[dict]:
     return rec.cases
 
 
+def add_obdlink_report(con, model_id: str, folder: Path) -> None:
+    """M83: an OBDLink report next to the diagnostic tool's, the newest of the car's reports. Only in the recorded
+    database, never in the sample files: both apps must then give Mazda's figures from the tool's report."""
+    profile = MAZDA_PROFILES[model_id]
+    r = Report(datetime(2026, 12, 19, 14, 48), 6491, 150, 60.0, 16.0, 12.0)
+    path = folder / file_name(r, profile.timezone)
+    path.write_text(report_html(r, profile.vin, profile.timezone), encoding="utf-8")
+    load_diag(con, path)
+
+
 def generate(out: Path, source_db: Path | None = None, model_id: str = "cx5") -> dict:
     """Record the goldens of one model into ``out``. With ``source_db`` (e.g. your real database) that
     database is used instead of the model's sample data; it is copied first because the alert requests
@@ -338,6 +350,8 @@ def generate(out: Path, source_db: Path | None = None, model_id: str = "cx5") ->
         add_tire_clock_snapshots(
             edge, TIRE_CLOCK_EDGE_CASES, datetime(2026, 4, 2, 3, 0, 0)
         )
+        if not source_db and model.id in MAZDA_PROFILES:
+            add_obdlink_report(edge, model.id, Path(tmp))
         edge.close()
         build_pack(db, out / "sample.cx5pack", model=model)
         previous = os.environ.get("MAZDA_DB")

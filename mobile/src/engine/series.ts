@@ -45,7 +45,11 @@ export const overview: Handler = async ({ con, range }) => {
       `WHERE s.fuel_level_pct IS NOT NULL ${st.sql} ORDER BY s.created_at DESC LIMIT 1`,
     st.params,
   )
-  const diag = await con.one('SELECT lifetime_l_per_100km FROM v_diag_summary ORDER BY taken_at DESC, report_id LIMIT 1')
+  // the newest report that has one: an OBDLink report does not (M83)
+  const diag = await con.one(
+    'SELECT lifetime_l_per_100km FROM v_diag_summary WHERE lifetime_l_per_100km IS NOT NULL ' +
+      'ORDER BY taken_at DESC, report_id LIMIT 1',
+  )
   const seg = rng.clause('end_at')
   const economy = await con.one(
     'SELECT 100 * sum(fuel_l) / nullif(sum(km), 0) AS v, 100 * sum(fuel_l * per_l) / nullif(sum(km), 0) AS cost, ' +

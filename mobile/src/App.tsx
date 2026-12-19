@@ -33,8 +33,8 @@ import { applyUpdate, usePwa } from './pwa'
 // Pages about a period get the date-range bar (same list as the Mac app)
 const PERIOD_PAGES = ['/', '/trends', '/warnings', '/faults', '/status', '/health', '/report']
 
-function More({ hidden, logsOnly, canCompare, severalCars, trips }: { hidden: readonly string[] | undefined; logsOnly: boolean; canCompare: boolean; severalCars: boolean; trips: boolean }) {
-  const link = (to: string, label: string) => (isPageOff(to, hidden, logsOnly) ? null : <RangeNavLink to={to}>{label}</RangeNavLink>)
+function More({ hidden, logsOnly, reports, canCompare, severalCars, trips }: { hidden: readonly string[] | undefined; logsOnly: boolean; reports: boolean; canCompare: boolean; severalCars: boolean; trips: boolean }) {
+  const link = (to: string, label: string) => (isPageOff(to, hidden, logsOnly, reports) ? null : <RangeNavLink to={to}>{label}</RangeNavLink>)
   return (
     <>
       <div className="page-head"><h1>{t('page.more')}</h1></div>
@@ -66,11 +66,12 @@ function Ready() {
   const o = overview.data
   const hidden = model?.hidden_pages
   const logsOnly = isLogsOnly(model) // a car known only from its trip logs (M75): Trips takes the first tab
+  const reports = !!model?.diag_reports // ... and Diagnostics is there once a report is loaded (M83)
   const tab = (to: string, label: ReactNode) =>
-    isPageOff(to, hidden, logsOnly) ? null : <RangeNavLink to={to} end={to === '/'}>{label}</RangeNavLink>
+    isPageOff(to, hidden, logsOnly, reports) ? null : <RangeNavLink to={to} end={to === '/'}>{label}</RangeNavLink>
   // a page the model hides sends you to the overview (Trips for a car known only from its logs) instead of showing nothing
   const page = (path: string, element: ReactNode) => (
-    <Route path={path} element={isPageOff(path, hidden, logsOnly) ? <Navigate to={{ pathname: homePath(logsOnly), search }} replace /> : element} />
+    <Route path={path} element={isPageOff(path, hidden, logsOnly, reports) ? <Navigate to={{ pathname: homePath(logsOnly), search }} replace /> : element} />
   )
   const moreActive = ['/more', '/warnings', '/status', '/diagnostics', '/compare', '/garage', '/health', '/day', ...(logsOnly ? [] : ['/trips']), '/report', '/data'].includes(pathname)
   const [units] = useUnits() // pages are drawn again when the units change
@@ -97,7 +98,7 @@ function Ready() {
             {page('/report', <ReportPage />)}
             <Route path="/health" element={<DataHealth />} />
             <Route path="/data" element={<DataScreen />} />
-            <Route path="/more" element={<More hidden={hidden} logsOnly={logsOnly} canCompare={canCompare} severalCars={models.filter((m) => m.has_data).length >= 1} trips={(trips.data?.trips.length ?? 0) > 0} />} />
+            <Route path="/more" element={<More hidden={hidden} logsOnly={logsOnly} reports={reports} canCompare={canCompare} severalCars={models.filter((m) => m.has_data).length >= 1} trips={(trips.data?.trips.length ?? 0) > 0} />} />
             <Route path="*" element={<div className="state">{t('page.notFound')}</div>} />
           </Routes>
         </ModelGate>

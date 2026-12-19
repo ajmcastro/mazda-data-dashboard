@@ -878,7 +878,8 @@ route marks the moment on every chart.
 - **A car you only have trip logs for** (no Mazda download of it yet): set the model up as in
   [How to add a model](#how-to-add-a-model), put its logs in `data/<id>/` and run `make ingest MODEL=<id>`. It
   appears in the model selector and opens on **Trips**; it also has **Day**, **Data health**, **Import** and a card
-  on **All cars** with its logged drives. The pages built from Mazda's downloads (Overview, Trends, Warnings,
+  on **All cars** with its logged drives, and **Diagnostics** once you add a diagnostic report of the OBDLink app
+  (see the next section). The pages built from Mazda's downloads (Overview, Trends, Warnings,
   Faults, Status, ...) appear once a download of that car is loaded, or right away for a car that will never have
   one: see the next section.
 
@@ -930,6 +931,11 @@ work for that car, from its drives:
   reports), named by their PID; the zeros the app writes for PIDs the car does not answer are dropped. Its GPS
   columns are never loaded; the drive's map on the Mac reads them when opened, as for a `.dlg`. If the `.dlg` of
   the same drive turns up later, the `.dlg` replaces it.
+- **OBDLink reports next to Mazda's data.** A car with Mazda downloads can have them too, before or after the first
+  download: they are listed on Diagnostics with the diagnostic tool's and change none of Mazda's figures. The two
+  kinds share no value, so compare two of the same kind; each counts ignition cycles its own way and has its own
+  chart. For such a car the codes of an OBDLink report stay on Diagnostics (Faults is Mazda's). Do not set
+  `data_source: trip_logs` for a car you will load Mazda downloads for: its drives would be counted twice.
 - Not available from a trip log or the OBDLink report: the warning codes, Mazda's freeze frames, tire pressures,
   doors and locks, the alarm, seat belts and the oil countdown.
 
@@ -1241,7 +1247,7 @@ data.
 - **A drive's map has no streets**: there is no offline map file yet; run `make map-download` and restart
   `make dev`. **No place names**: the label fonts are missing; run `make map-fonts`. **A drive has no map at all**: its `.dlg` is no longer under the car's `data/<id>/`, or the phone
   recorded no position (location permission off).
-- **A car shows only Trips, Day and Data health**: it has trip logs but no Mazda download yet; the other pages
+- **A car shows only Trips, Day and Data health** (and Diagnostics, if it has an OBDLink report): it has trip logs but no Mazda download yet; the other pages
   appear once one is loaded.
 - **Port 8000 or 5173 already in use**: stop the other program using it, then run `make dev`
   again.

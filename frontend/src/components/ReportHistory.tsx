@@ -3,6 +3,7 @@ import { CartesianGrid, Line, LineChart, ReferenceDot, ResponsiveContainer, Tool
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { DiagHistoryPoint } from '../api/types'
 import { ANIMATE, fmtDate, fmtNum, fmtTick, ts } from '../lib'
+import { ignitionSeries, isMixed, reportKind } from '../reports'
 import { consumptionDigits, consumptionLabel, distanceLabel, fmtConsumption, fmtDistance, toConsumption } from '../units'
 import { ChartTip, DataTable, Panel, QueryState, type Column } from './ui'
 
@@ -20,6 +21,7 @@ function Trend({ title, data, field, digits, selected }: {
     t: ts(p.taken_at!),
     v: p[field] as number,
   }))
+  if (points.length === 0) return null // an OBDLink report has no lifetime economy
   const picked = points.find((p) => p.id === selected)
   return (
     <div>
@@ -38,15 +40,17 @@ function Trend({ title, data, field, digits, selected }: {
   )
 }
 
-/** One row per diagnostic-tool report (oldest to newest in the charts, newest first in the table). */
+/** One row per diagnostic report (oldest to newest in the charts, newest first in the table). */
 export function ReportHistory({ query, selected, onSelect }: {
   query: UseQueryResult<DiagHistoryPoint[], Error>
   selected?: string
   onSelect: (reportId: string) => void
 }) {
   const data = query.data ?? []
+  const mixed = isMixed(data)
   const columns: Column<DiagHistoryPoint>[] = [
     { key: 'at', header: tr('Report'), sort: (p) => p.taken_at ?? '', render: (p) => <span title={p.source_file}>{fmtDate(p.taken_at)}</span> },
+    ...(mixed ? [{ key: 'kind', header: tr('Source'), sort: reportKind, render: (p: DiagHistoryPoint) => tr(reportKind(p)) }] : []),
     { key: 'odo', header: tr('Odometer'), num: true, sort: (p) => p.odometer_km ?? 0, render: (p) => fmtDistance(p.odometer_km) },
     { key: 'km', header: `Lifetime ${distanceLabel()}`, num: true, sort: (p) => p.lifetime_km ?? 0, render: (p) => fmtDistance(p.lifetime_km, 0, false) },
     { key: 'eco', header: consumptionLabel(), num: true, sort: (p) => p.lifetime_l_per_100km ?? 0, render: (p) => fmtConsumption(p.lifetime_l_per_100km, 2) },
@@ -74,7 +78,16 @@ export function ReportHistory({ query, selected, onSelect }: {
               digits={consumptionDigits(2)}
               selected={selected}
             />
-            <Trend title={tr('Ignition cycles')} data={data} field="ignition_cycles" digits={0} selected={selected} />
+            {ignitionSeries(data).map((s) => (
+              <Trend
+                key={s.kind ?? 'all'}
+                title={s.kind ? `${tr('Ignition cycles')} · ${tr(s.kind)}` : tr('Ignition cycles')}
+                data={s.data}
+                field="ignition_cycles"
+                digits={0}
+                selected={selected}
+              />
+            ))}
           </div>
         )}
       </QueryState>

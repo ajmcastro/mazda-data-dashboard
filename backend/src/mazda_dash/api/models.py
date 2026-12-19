@@ -55,6 +55,7 @@ class ModelInfo(BaseModel):
     )
     last_day: date | None = None
     trip_logs: bool = False  # the database holds trip logs of an OBD adapter (M74); with no first_day: logs only (M75)
+    diag_reports: bool = False  # the database holds a diagnostic report (M83): a logs-only car then has Diagnostics
     data_source: str = "mazda"  # M80: "trip_logs" when the shared views' figures come from the trip logs
 
 

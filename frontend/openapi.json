@@ -8566,6 +8566,11 @@
             "title": "Trip Logs",
             "default": false
           },
+          "diag_reports": {
+            "type": "boolean",
+            "title": "Diag Reports",
+            "default": false
+          },
           "data_source": {
             "type": "string",
             "title": "Data Source",
