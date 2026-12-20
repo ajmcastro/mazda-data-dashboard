@@ -101,6 +101,17 @@
         }
       }
     },
+    "At nine in the morning of the day: the oil change and the end of the mileage year at your recent pace, a tire reaching your limit, and data a month old. Made on this device from the data on it.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Às nove da manhã do dia: a mudança de óleo e o fim do ano de quilometragem ao seu ritmo recente, um pneu a chegar ao seu limite, e dados com um mês. Feitos neste dispositivo a partir dos dados que tem."
+          }
+        }
+      }
+    },
     "Automatic": {
       "extractionState": "manual",
       "localizations": {
@@ -163,6 +174,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escolha Mazda Data quando o iOS perguntar. Cada carro tem o seu ficheiro."
+          }
+        }
+      }
+    },
+    "Choose a car": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher um carro"
           }
         }
       }
@@ -354,6 +376,17 @@
         }
       }
     },
+    "How is my car": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Como está o meu carro"
+          }
+        }
+      }
+    },
     "How the car is drawn": {
       "extractionState": "manual",
       "localizations": {
@@ -442,6 +475,28 @@
         }
       }
     },
+    "Next oil change": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próxima mudança de óleo"
+          }
+        }
+      }
+    },
+    "Notifications are off for Mazda Data: turn them on in the iOS settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As notificações da Mazda Data estão desligadas: ligue-as nas definições do iOS."
+          }
+        }
+      }
+    },
     "OK": {
       "extractionState": "manual",
       "localizations": {
@@ -482,6 +537,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abrir %@"
+          }
+        }
+      }
+    },
+    "Open a car": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abrir um carro"
           }
         }
       }
@@ -581,6 +647,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Traseira"
+          }
+        }
+      }
+    },
+    "Reminders": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lembretes"
           }
         }
       }
@@ -728,6 +805,17 @@
         }
       }
     },
+    "The car this widget shows.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O carro que este widget mostra."
+          }
+        }
+      }
+    },
     "The car, part by part": {
       "extractionState": "manual",
       "localizations": {
@@ -735,6 +823,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "O carro, peça a peça"
+          }
+        }
+      }
+    },
+    "The newest figures of a car, as of its newest data.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os valores mais recentes de um carro, à data dos seus dados mais recentes."
+          }
+        }
+      }
+    },
+    "There is no car in Mazda Data yet.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda não há nenhum carro na Mazda Data."
           }
         }
       }
@@ -823,6 +933,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avisos"
+          }
+        }
+      }
+    },
+    "What is left on the car's oil countdown, and when that falls at the recent pace.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que falta na contagem do carro até à mudança de óleo, e quando isso calha ao ritmo recente."
           }
         }
       }

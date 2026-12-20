@@ -1,0 +1,71 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "How is my car in ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Como está o meu carro na ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Car status in ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Estado do carro na ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "When is the next oil change in ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Quando é a próxima mudança de óleo na ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Oil change in ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Mudança de óleo na ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Open ${car} in ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Abrir ${car} na ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

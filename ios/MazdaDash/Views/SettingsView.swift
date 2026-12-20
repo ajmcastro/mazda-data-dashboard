@@ -40,6 +40,13 @@ struct SettingsView: View {
             ForEach(Units.Pressure.allCases, id: \.self) { Text(verbatim: $0.rawValue) }
           }
         }
+        Section {
+          Toggle("Reminders", isOn: Binding(get: { model.remindersOn }, set: { on in Task { await model.remind(on) } }))
+        } header: {
+          Text("Reminders")
+        } footer: {
+          Text("At nine in the morning of the day: the oil change and the end of the mileage year at your recent pace, a tire reaching your limit, and data a month old. Made on this device from the data on it.")
+        }
         Section("Appearance") {
           Picker("Appearance", selection: $appearance) {
             Text("Automatic").tag(Appearance.auto)

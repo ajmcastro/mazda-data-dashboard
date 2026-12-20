@@ -4,16 +4,31 @@ import SwiftUI
 struct MazdaDashApp: App {
   @State private var model = AppModel()
   @AppStorage("appearance") private var appearance = Appearance.auto
+  @Environment(\.scenePhase) private var phase
 
   var body: some Scene {
     WindowGroup {
       RootView()
+        .onChange(of: phase) { _, now in
+          // Siri asked to open a car
+          if now == .active, let id = OpenRequest.car {
+            OpenRequest.car = nil
+            Task { await model.show(id) }
+          }
+        }
         .environment(model)
         .tint(.soul)
         // numbers and dates that SwiftUI writes look like the ones the shared engine writes
         .environment(\.locale, Locale(identifier: model.reader.lang == "pt" ? "pt_PT" : "en_GB"))
         .preferredColorScheme(appearance.scheme)
-        .onOpenURL { url in Task { await model.importPack(at: url) } }
+        .onOpenURL { url in
+          // a widget opens its car (mazdadata://car/<id>); anything else is a data pack handed over
+          if url.scheme == "mazdadata" {
+            if url.host() == "car", let id = url.pathComponents.last { Task { await model.show(id) } }
+          } else {
+            Task { await model.importPack(at: url) }
+          }
+        }
         .task {
           // `make ios-measure`: print how fast this device is and quit
           if CommandLine.arguments.contains("--measure") { await Measurement.report() }

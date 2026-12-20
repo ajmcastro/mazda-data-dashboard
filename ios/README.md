@@ -34,5 +34,9 @@ BUNDLE_ID_PREFIX = com.yourname
   no Swift copy of the API to keep in step.
 - `../mobile/native/`: bundles that engine, and composes each screen (`screens.ts`) with the web pages' own words.
 - `MazdaDash/`: the app, which draws those screens. `MazdaDashTests/`: the contract tests and the app's own.
+- `MazdaWidgets/`: the Home and Lock Screen widgets. They read the summaries the app writes to its app group
+  (`cars.json`, no VIN) and never run the engine. `Shared/` is compiled into the app and the widgets.
+- Reminders (Settings, off by default) and Siri ("How is my car", "Next oil change", "Open a car") come from the same
+  summaries. The app group is registered by Xcode's automatic signing on the first device build.
 
 The app makes no network request, and only the synthetic demo packs are inside it.

@@ -1,6 +1,7 @@
 import CarEngine
 import Foundation
 import Observation
+import WidgetKit
 
 /// The app's state: which cars are on the device, which one is shown, for which days, and the screens made of it.
 @MainActor @Observable
@@ -44,7 +45,13 @@ final class AppModel {
   var problem: String?
 
   private(set) var period: Period { didSet { remember(period, "period") } }
-  var units: Units { didSet { remember(units, "units"); redraw() } }
+  var units: Units {
+    didSet {
+      remember(units, "units")
+      redraw()
+      Task { await makeCards() }
+    }
+  }
 
   /// Draw the owner's own 3D model when the pack has one (otherwise the built-in shape).
   var wantsOwnModel: Bool {
@@ -73,7 +80,12 @@ final class AppModel {
   private struct CardsKey: Equatable {
     let packs: [PackStore.Entry]
     let reader: Reader
+    let version: Int
+    let reminders: Bool
   }
+  private var garageTail: Task<Void, Never>?
+  /// Counts acknowledgements: the cards and summaries count open alerts.
+  private var acknowledged = 0
 
   init(store: PackStore = PackStore(), defaults: UserDefaults = .standard, acks: URL = AppModel.acksFolder) {
     engine = CarEngine(acks: acks)
@@ -88,6 +100,7 @@ final class AppModel {
     // `-page car` opens a page directly (screenshots)
     page = defaults.string(forKey: "page").flatMap(Page.init) ?? .overview
     wantsOwnModel = saved("own-model") ?? true
+    remindersOn = defaults.bool(forKey: "reminders")
   }
 
   /// The language iOS shows the app in (Settings > Apps > Mazda Data > Language).
@@ -102,8 +115,12 @@ final class AppModel {
     guard phase == .starting else { return }
     packs = store.entries()
     let last = defaults.string(forKey: "car")
-    guard let first = packs.first(where: { $0.id == last }) ?? packs.first else { return phase = .empty }
+    guard let first = packs.first(where: { $0.id == last }) ?? packs.first else {
+      try? SummaryShelf(cars: [], shown: nil).write()
+      return phase = .empty
+    }
     await open(first.id)
+    Task { await makeCards() }
   }
 
   func show(_ id: String) async {
@@ -146,7 +163,7 @@ final class AppModel {
     do { try store.delete(id) } catch { problem = error.localizedDescription }
     packs = store.entries()
     cards.removeAll { $0.car.id == id }
-    cardsMade = nil
+    Task { await makeCards() }
     guard id == current else { return }
     current = nil
     overview = nil
@@ -158,8 +175,17 @@ final class AppModel {
   private func add(_ data: Data, fileName: String?, show: Bool = true) async throws -> Imported {
     importing = true
     defer { importing = false }
+    let (entry, lines) = try await onGarage { [self] in try await check(data, fileName: fileName) }
+    try store.save(data, as: entry)
+    packs = store.entries()
+    if show { await open(entry.id) }
+    Task { await makeCards() }
+    return Imported(car: entry.manifest.model.name, lines: lines)
+  }
+
+  /// Reads a pack in the garage's engine: what it is, and what it brings against the same car's last pack.
+  private func check(_ data: Data, fileName: String?) async throws -> (PackStore.Entry, [String]) {
     // the garage's engine does the checking, so a bad file never disturbs the car on screen
-    cardsMade = nil
     let reader = reader
     let old = packs
     let manifest = try JSONDecoder().decode(Manifest.self, from: await garageEngine.load(pack: data))
@@ -172,11 +198,7 @@ final class AppModel {
     }
     try await garageEngine.load(pack: data)
     let lines: [String] = try await garageEngine.screen("imported", reader: reader, input: before)
-    let entry = PackStore.Entry(manifest: manifest, fileName: fileName, importedAt: .now, bytes: data.count)
-    try store.save(data, as: entry)
-    packs = store.entries()
-    if show { await open(entry.id) }
-    return Imported(car: manifest.model.name, lines: lines)
+    return (PackStore.Entry(manifest: manifest, fileName: fileName, importedAt: .now, bytes: data.count), lines)
   }
 
   // MARK: screens
@@ -193,6 +215,12 @@ final class AppModel {
       meshes = nil
       reportIndex = nil
       defaults.set(id, forKey: "car")
+      var shelf = SummaryShelf.read()
+      if shelf.shown != id {
+        shelf.shown = id
+        try? shelf.write()
+        WidgetCenter.shared.reloadAllTimelines()
+      }
       try await draw()
       phase = .ready
       await makeMeshes(id)
@@ -241,8 +269,9 @@ final class AppModel {
     do {
       let answer = try await engine.request("POST", id.map { "/api/alerts/\($0)/acknowledge" } ?? "/api/alerts/acknowledge-all")
       if answer.status != 200 { throw CarEngine.Failure(message: String(decoding: answer.body, as: UTF8.self)) }
-      cardsMade = nil
+      acknowledged += 1
       redraw()
+      await makeCards()
     } catch {
       problem = error.localizedDescription
     }
@@ -281,23 +310,71 @@ final class AppModel {
     }
   }
 
-  /// One card per car; kept until a pack, the units or the language change.
+  /// The cards of All cars, the summaries of the widgets and Siri, and the reminders: one pass over every car, again
+  /// when a pack, the units, the language, an acknowledgement or the reminders' switch change.
   func makeCards() async {
-    let key = CardsKey(packs: packs, reader: reader)
-    guard key != cardsMade, !importing else { return }
-    var made: [CardScreen] = []
+    let key = CardsKey(packs: packs, reader: reader, version: acknowledged, reminders: remindersOn)
+    guard !importing else { return }
+    // the same pass already started (after an import, say): wait for it rather than return before it is done
+    if key == cardsMade, let running = cardsRun { return await running.value }
+    guard key != cardsMade else { return }
+    cardsMade = key
+    let run = Task { await makeCards(key) }
+    cardsRun = run
+    await run.value
+  }
+
+  private var cardsRun: Task<Void, Never>?
+
+  private func makeCards(_ key: CardsKey) async {
     do {
-      garageNote = try await garageEngine.screen("garage-note", reader: key.reader, input: Nothing())
-      for pack in key.packs {
-        try await garageEngine.load(pack: store.pack(pack.id))
-        made.append(try await garageEngine.screen("card", reader: key.reader, input: Nothing()))
+      let (made, summaries, reminders) = try await onGarage { [self] in
+        var cards: [CardScreen] = []
+        var summaries: [CarSummary] = []
+        var reminders: [Reminder] = []
+        garageNote = try await garageEngine.screen("garage-note", reader: key.reader, input: Nothing())
+        for pack in key.packs {
+          try await garageEngine.load(pack: store.pack(pack.id))
+          cards.append(try await garageEngine.screen("card", reader: key.reader, input: Nothing()))
+          summaries.append(try await garageEngine.screen("summary", reader: key.reader, input: Nothing()))
+          if key.reminders { reminders += try await garageEngine.screen("reminders", reader: key.reader, input: Nothing()) as [Reminder] }
+        }
+        return (cards, summaries, reminders)
       }
+      guard key == cardsMade else { return }
+      cards = made
+      try? SummaryShelf(cars: summaries, shown: current).write()
+      WidgetCenter.shared.reloadAllTimelines()
+      if key.reminders { await Reminders.schedule(reminders) } else { await Reminders.clear() }
     } catch {
+      cardsMade = nil
       problem = error.localizedDescription
     }
-    guard key == CardsKey(packs: packs, reader: reader) else { return }
-    cards = made
-    cardsMade = key
+  }
+
+  /// Reminders of the oil change, the mileage year, a tire losing pressure and data a month old, on this device.
+  var remindersOn: Bool {
+    didSet {
+      defaults.set(remindersOn, forKey: "reminders")
+      Task { await makeCards() }
+    }
+  }
+
+  /// Turns the reminders on, if iOS allows it.
+  func remind(_ on: Bool) async {
+    remindersOn = on ? await Reminders.allow() : false
+    if on, !remindersOn { problem = String(localized: "Notifications are off for Mazda Data: turn them on in the iOS settings.") }
+  }
+
+  /// The engine for every car but the one on screen does one thing at a time: an import and the cards would mix cars.
+  private func onGarage<T: Sendable>(_ work: @escaping @MainActor () async throws -> T) async throws -> T {
+    let before = garageTail
+    let job = Task { @MainActor in
+      _ = await before?.value
+      return try await work()
+    }
+    garageTail = Task { _ = try? await job.value }
+    return try await job.value
   }
 
   private func remember(_ value: some Encodable, _ key: String) {

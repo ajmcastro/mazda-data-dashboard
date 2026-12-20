@@ -1,26 +1,5 @@
 import SwiftUI
 
-/// The look of the web app carried over: graphite and warm paper, Soul Red as the accent, amber for attention.
-/// Red and amber always mean something to look at; what is neutral is never drawn in them.
-extension Color {
-  static let ground = Color(light: 0xEFEBE3, dark: 0x0B0C0E)
-  static let card = Color(light: 0xFCFAF6, dark: 0x16181B)
-  static let hairline = Color(light: 0xD9D3C6, dark: 0x2A2E34)
-  static let soul = Color(light: 0xB3192A, dark: 0xE03545)
-  static let caution = Color(light: 0xA56A00, dark: 0xF2AA2E)
-  static let calm = Color(light: 0x0B7A65, dark: 0x3DBBA0)
-  static let steel = Color(light: 0x3F6E9B, dark: 0x7EA6CC)
-
-  init(light: UInt32, dark: UInt32) {
-    self.init(uiColor: UIColor { traits in
-      let hex = traits.userInterfaceStyle == .dark ? dark : light
-      return UIColor(
-        red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255,
-        alpha: 1)
-    })
-  }
-}
-
 extension Tone {
   var color: Color {
     switch self {
@@ -40,13 +19,6 @@ extension Tone {
     case .info: "questionmark.circle.fill"
     case .neutral: "circle.fill"
     }
-  }
-}
-
-extension Font {
-  /// Figures: narrow and heavy, like the digits of an instrument cluster. They follow the reader's text size.
-  static func figure(_ style: Font.TextStyle) -> Font {
-    .system(style, design: .default, weight: .semibold).width(.condensed).monospacedDigit()
   }
 }
 

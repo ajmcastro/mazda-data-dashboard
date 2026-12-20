@@ -25,8 +25,7 @@ struct GarageView: View {
       .navigationTitle("All cars")
       .toolbarTitleDisplayMode(.inlineLarge)
     }
-    .task(id: model.packs) { await model.makeCards() }
-    .task(id: model.units) { await model.makeCards() }
+    .task { await model.makeCards() }
   }
 }
 

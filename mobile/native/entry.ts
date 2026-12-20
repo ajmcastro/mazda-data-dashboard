@@ -12,6 +12,7 @@ import type { RawDb } from '../src/engine/db'
 import { loadPack, packMesh, type Manifest } from '../src/engine/pack'
 import { bodyOfModel } from '@frontend/car3d/shapes/common'
 import { builtInModel, ownModel } from './model3d'
+import { carReminders, carSummary } from './summary'
 import { phoneText } from '../src/messages'
 import { beforeOf, cardScreen, carScreen, garageNote, importedLines, overviewScreen, setReader, type Before, type Period, type Reader } from './screens'
 
@@ -128,6 +129,8 @@ scope.carEngine = {
         if (name === 'warnings') return warningsPage(api, await rangeOf(api, asked as never), asked as never)
         if (name === 'day') return dayPage(api, asked as never)
         if (name === 'status') return statusPage(api, await rangeOf(api, asked))
+        if (name === 'summary') return carSummary(api, loaded)
+        if (name === 'reminders') return carReminders(api, loaded)
         if (name === 'before') return beforeOf(api)
         if (name === 'imported') return importedLines(api, given as Before | null)
         throw new Error(`No screen ${name}`)

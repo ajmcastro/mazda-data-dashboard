@@ -41,16 +41,6 @@ struct CarInfo: Decodable, Hashable, Sendable {
   let tag: String?
 }
 
-/// The side view in metres, the nose at the left, the ground at `height`.
-struct CarProfile: Decodable, Hashable, Sendable {
-  struct Wheel: Decodable, Hashable, Sendable { let cx, cy, r: Double }
-  let length: Double
-  let height: Double
-  let lower: String
-  let cabin: String
-  let wheels: [Wheel]
-}
-
 struct Notice: Decodable, Identifiable, Sendable {
   let id: String
   let tone: Tone

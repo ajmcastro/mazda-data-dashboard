@@ -1,0 +1,94 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "Car": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carro"
+          }
+        }
+      }
+    },
+    "Choose a car": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolher um carro"
+          }
+        }
+      }
+    },
+    "Fuel level": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nível de combustível"
+          }
+        }
+      }
+    },
+    "Next oil change": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Próxima mudança de óleo"
+          }
+        }
+      }
+    },
+    "Odometer": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta-quilómetros"
+          }
+        }
+      }
+    },
+    "Open Mazda Data once a car is on this device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abra a Mazda Data quando houver um carro neste dispositivo."
+          }
+        }
+      }
+    },
+    "The car this widget shows.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O carro que este widget mostra."
+          }
+        }
+      }
+    },
+    "The newest figures of a car: odometer, fuel, oil change, alerts.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os valores mais recentes de um carro: conta-quilómetros, combustível, mudança de óleo, alertas."
+          }
+        }
+      }
+    }
+  }
+}
