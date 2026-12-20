@@ -2,6 +2,7 @@
 // already have. Pure: no React, no request of its own. The wording keeps the pages' hedges ("no description
 // yet", "tends to", "at this rate", "between two reports") and adds no judgement of its own.
 
+import { stateRank, unconfirmedLine } from './unconfirmed'
 import { msg, tr, trn } from './i18n'
 import type { Alert, CarWarnings, DiagHistoryPoint, DtcFrequency, Forecast, Overview, ServiceLog, TireForecast, WarningFlags } from './api/types'
 import { alertDetail, alertTitle, codeTitle } from './alerttext'
@@ -76,13 +77,14 @@ function car(i: ReportInput): Section {
 
 function faults(i: ReportInput): Section {
   const list = [...(i.faults ?? [])].sort(
-    (a, b) => Number(b.active_in_latest_readout) - Number(a.active_in_latest_readout) || b.last_seen.localeCompare(a.last_seen) || a.dtc_code.localeCompare(b.dtc_code),
+    (a, b) => stateRank(b) - stateRank(a) || b.last_seen.localeCompare(a.last_seen) || a.dtc_code.localeCompare(b.dtc_code),
   )
   const active = list.filter((f) => f.active_in_latest_readout).length
+  const notConfirmed = unconfirmedLine(list)
   return {
     id: 'faults', title: tr(SECTION_TITLE.faults),
     lines: list.length
-      ? [trn('{n} fault is listed in the latest read-out; {total} seen in the period or still listed.', '{n} faults are listed in the latest read-out; {total} seen in the period or still listed.', active, { n: fmtNum(active), total: fmtNum(list.length) })]
+      ? [trn('{n} fault is listed in the latest read-out; {total} seen in the period or still listed.', '{n} faults are listed in the latest read-out; {total} seen in the period or still listed.', active, { n: fmtNum(active), total: fmtNum(list.length) }), ...(notConfirmed ? [`${notConfirmed}.`] : [])]
       : [],
     empty: tr('No fault in the period and none in the latest read-out.'),
     table: list.length
@@ -92,7 +94,7 @@ function faults(i: ReportInput): Section {
             f.failure_type ? `${f.dtc_code}:${f.failure_type}` : f.dtc_code,
             f.ecu_title ? `${f.ecu} (${f.ecu_title})` : f.ecu,
             codeTitle(f.title),
-            f.active_in_latest_readout ? tr('listed') : tr('not listed'),
+            f.active_in_latest_readout ? tr('listed') : f.unconfirmed ? tr('not confirmed') : tr('not listed'),
             fmtNum(f.readouts),
             fmtDate(f.first_seen),
             fmtDate(f.last_seen),

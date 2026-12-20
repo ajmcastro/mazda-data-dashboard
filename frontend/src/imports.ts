@@ -74,7 +74,7 @@ export const SEEN_KEY = 'cx5.importSeen'
 
 /** The names the server gives each kind of export (`KIND_LABEL` in backend/src/mazda_dash/importer.py), so they can be translated. */
 export const KIND_LABELS = [
-  msg('warnings'), msg('fault read-outs'), msg('faults'), msg('freeze frames'), msg('status reports'), msg('door reports'), msg('alarm reports'), msg('diagnostic reports'),
+  msg('warnings'), msg('fault read-outs'), msg('faults'), msg('freeze frames'), msg('status reports'), msg('door reports'), msg('alarm reports'), msg('remote commands'), msg('diagnostic reports'),
   msg('trip logs'),
 ]
 

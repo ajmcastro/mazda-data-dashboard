@@ -378,7 +378,7 @@ describe('trip logs of an OBD adapter (M74)', () => {
   it('has no trips, and the views still work, from a pack made before M74', async () => {
     const { files, manifest } = readPack(packBytes())
     const { zipSync, strToU8 } = await import('fflate')
-    const gone = ['obd_trips', 'obd_readings', 'obd_pids']
+    const gone = ['obd_trips', 'obd_readings', 'obd_pids', 'remote_commands']
     const tables = Object.fromEntries(Object.entries(manifest.tables).filter(([name]) => !gone.includes(name)))
     const rest = Object.fromEntries(Object.entries(files).filter(([name]) => !gone.some((t) => name === `tables/${t}.parquet`)))
     const old = zipSync({ ...rest, 'manifest.json': strToU8(JSON.stringify({ ...manifest, tables })) }, { level: 0 })

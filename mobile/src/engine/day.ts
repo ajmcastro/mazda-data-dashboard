@@ -93,6 +93,10 @@ const SOURCES = [
   select('obd_trip', 10, 'start_utc', 'start_utc', 'v_obd_trip_summary', {
     until_utc: 'end_utc', km: 'round(km, 1)', l_per_100km: 'l_per_100km', litres: 'round(litres, 2)', ref: 'trip_id',
   }),
+  // a command sent from the MyMazda app (M85); doubtful = only the time Mazda registered it is known
+  select('remote', 11, 'at_utc', 'at_utc', 'v_remote_commands WHERE at_utc IS NOT NULL', {
+    code: 'request_type', text: 'request_status', ref: 'result_code', doubtful: 'approximate',
+  }),
   select('diag', 8, 'taken_at', 'taken_at', 'v_diag_reports WHERE taken_at IS NOT NULL', { odometer_km: 'odometer_km', ref: 'report_id' }),
 ]
 const ALERTS = select('alert', 9, 'occurred_at', 'occurred_at', 'alerts WHERE occurred_at IS NOT NULL', {

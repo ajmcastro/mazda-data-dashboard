@@ -87,6 +87,7 @@ class Garage(BaseModel):
     oil_date_last: str | None = None
     alerts_new: int = 0
     active_faults: int = 0
+    unconfirmed_faults: int = 0  # listed at its last answer by a unit that did not answer the latest read-out (M85)
     car_warnings_on: list[
         str
     ] = []  # labels of the car's own warning flags that are on now
@@ -143,6 +144,7 @@ class Overview(BaseModel):
     warnings_total: int
     warnings_in_range: int
     active_faults: int
+    unconfirmed_faults: int = 0  # listed at its last answer by a unit that did not answer the latest read-out (M85), never counted as active
     faults_seen: int
     unmapped_codes: int
     alerts_new: int = 0
@@ -299,6 +301,10 @@ class DtcFrequency(BaseModel):
     first_odometer_km: float | None = None
     last_odometer_km: float | None = None
     active_in_latest_readout: bool
+    unconfirmed: bool = False  # listed at its last answer by a unit that did not answer the latest read-out (M85)
+    last_answer_at: datetime | None = (
+        None  # the unit's newest read-out that was not a read error
+    )
 
 
 class DtcEvent(BaseModel):
@@ -751,7 +757,8 @@ class ServiceAdded(BaseModel):
 class DayEntry(BaseModel):
     """One thing that happened on a day. `kind` says which fields are filled: drive, status, doors, warning,
     readout, alarm, fill_up, diag, alert, service, obd_trip (a drive logged with an OBD adapter, M74: `ref` is
-    its trip id, `litres` what its log measured)."""
+    its trip id, `litres` what its log measured), remote (a command of the MyMazda app, M85: `code` its type,
+    `text` its status, `ref` its result code, `doubtful` when only its registration time is known)."""
 
     kind: str
     at: datetime | None = None  # UTC; a drive's or a fill-up's EARLIER report

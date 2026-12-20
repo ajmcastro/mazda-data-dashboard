@@ -231,6 +231,7 @@ def garage(con: duckdb.DuckDBPyConnection = Con):
         oil_date_last=ahead.oil_date_last,
         alerts_new=ov.alerts_new,
         active_faults=ov.active_faults,
+        unconfirmed_faults=ov.unconfirmed_faults,
         car_warnings_on=[f.label for f in flags.flags if f.is_on],
         **{k: v for k, v in trips.items() if k != "vin"},
     )
@@ -309,10 +310,11 @@ def overview(rng: DateRange = Range, con: duckdb.DuckDBPyConnection = Con):
         f"FROM v_dtc_events {ev_where})",
         ev_params,
     )["n"]
-    active = one(
+    now = one(
         con,
-        "SELECT count(*) FILTER (WHERE active_in_latest_readout) AS n FROM v_dtc_frequency",
-    )["n"]
+        "SELECT count(*) FILTER (WHERE active_in_latest_readout) AS active, "
+        "count(*) FILTER (WHERE unconfirmed) AS unconfirmed FROM v_dtc_frequency",
+    )
     al_where, al_params = rng.clause("created_at", "AND")
     alarm = one(
         con,
@@ -339,7 +341,8 @@ def overview(rng: DateRange = Range, con: duckdb.DuckDBPyConnection = Con):
         status=m.LatestStatus(**status),
         warnings_total=warnings["total"],
         warnings_in_range=warnings["in_range"],
-        active_faults=active or 0,
+        active_faults=now["active"] or 0,
+        unconfirmed_faults=now["unconfirmed"] or 0,
         faults_seen=faults_seen,
         unmapped_codes=one(con, "SELECT count(*) AS n FROM v_unmapped_codes")["n"],
         alerts_new=(
@@ -841,19 +844,11 @@ def warning_events(
 def dtc_frequency(rng: DateRange = Range, con: duckdb.DuckDBPyConnection = Con):
     """Per fault: read-outs and first/last seen *within the range*. Faults still active in the
     latest read-out are always listed (that is a state), with all-time dates if they were not
-    reported inside the range."""
+    reported inside the range. So are those not confirmed: their unit did not answer that read-out (M85)."""
     where, params = rng.clause("event_at")
     return rows(
         con,
-        f"""WITH everything AS (
-                SELECT ecu, dtc_code, failure_type, any_value(ecu_title) AS ecu_title,
-                       any_value(title) AS title, any_value(severity) AS severity,
-                       min(event_at) AS first_seen, max(event_at) AS last_seen,
-                       min(odometer_km) AS first_odometer_km, max(odometer_km) AS last_odometer_km,
-                       bool_or(transaction_id = (SELECT transaction_id FROM v_dtc_headers
-                                                 ORDER BY copied_at DESC LIMIT 1)) AS active
-                FROM v_dtc_events GROUP BY ecu, dtc_code, failure_type),
-            inside AS (
+        f"""WITH inside AS (
                 SELECT ecu, dtc_code, failure_type, count(DISTINCT transaction_id) AS readouts,
                        min(event_at) AS first_seen, max(event_at) AS last_seen,
                        min(odometer_km) AS first_odometer_km, max(odometer_km) AS last_odometer_km
@@ -864,10 +859,10 @@ def dtc_frequency(rng: DateRange = Range, con: duckdb.DuckDBPyConnection = Con):
                    coalesce(i.last_seen, e.last_seen) AS last_seen,
                    coalesce(i.first_odometer_km, e.first_odometer_km) AS first_odometer_km,
                    coalesce(i.last_odometer_km, e.last_odometer_km) AS last_odometer_km,
-                   e.active AS active_in_latest_readout
-            FROM everything e LEFT JOIN inside i USING (ecu, dtc_code, failure_type)
-            WHERE i.readouts > 0 OR e.active
-            ORDER BY e.active DESC, last_seen DESC, e.ecu, e.dtc_code, e.failure_type""",
+                   e.active_in_latest_readout, e.unconfirmed, e.last_answer_at
+            FROM v_dtc_frequency e LEFT JOIN inside i USING (ecu, dtc_code, failure_type)
+            WHERE i.readouts > 0 OR e.active_in_latest_readout OR e.unconfirmed
+            ORDER BY e.active_in_latest_readout DESC, e.unconfirmed DESC, last_seen DESC, e.ecu, e.dtc_code, e.failure_type""",
         params,
     )
 

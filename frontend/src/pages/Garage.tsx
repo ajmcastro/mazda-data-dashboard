@@ -6,6 +6,7 @@ import { CarProfileBox } from '../components/CarProfileBox'
 import { Panel } from '../components/ui'
 import { FUEL_CAUTION, LOGS_ONLY_CARD, alertsLabel, tripsBlock, costBlock, faultsLabel, fuelBlock, oilLine, staleNote } from '../garage'
 import { oilWhen } from '../forecast'
+import { unconfirmedLabel } from '../unconfirmed'
 import { fmtAgo, fmtDate, fmtNum } from '../lib'
 import { distanceLabel, fmtDistance } from '../units'
 import { useCurrentModel, useSwitchModel } from '../model'
@@ -62,6 +63,7 @@ function Card({ car, shown }: { car: Car; shown: boolean }) {
           <div className="garage-badges">
             <span className={`badge ${g.alerts_new > 0 ? 'warning' : 'info'}`}>{alertsLabel(g.alerts_new)}</span>
             <span className={`badge ${g.active_faults > 0 ? 'critical' : 'info'}`}>{faultsLabel(g.active_faults)}</span>
+            {g.unconfirmed_faults > 0 && <span className="badge dim">{unconfirmedLabel(g.unconfirmed_faults)}</span>}
             {g.car_warnings_on.map((label) => (
               <span key={label} className="badge critical" title={tr('One of the car\'s own warning flags is on')}>
                 {tr('car warning: {label}', { label: tr(label) })}

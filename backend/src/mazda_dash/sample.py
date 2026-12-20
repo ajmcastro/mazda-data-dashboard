@@ -108,6 +108,9 @@ class Profile:
     obd_engine: str = "petrol-hybrid"
     # M76: a two-door car (the MX-5): its door reports carry no rear door
     rear_doors: bool = True
+    # M85: commands sent from the MyMazda app (registered at, type, status, result code), without event times as in
+    # the one real export seen; a model without any has no file
+    remote_commands: tuple[tuple[datetime, str, str, str], ...] = ()
     seed: int = 7
 
 
@@ -135,6 +138,11 @@ CX5 = Profile(
     start=datetime(2026, 3, 1),
     end=datetime(2026, 6, 30),
     mileage_limit_km=15000,
+    remote_commands=(
+        (datetime(2026, 6, 20, 8, 12, 5), "Doors", "ResponseSuccess", "0001"),
+        (datetime(2026, 6, 20, 8, 12, 40), "HeadLights", "ResponseTimeout", "0101"),
+        (datetime(2026, 6, 27, 18, 30, 11), "Doors", "ResponseSuccess", "0002"),
+    ),
     ecus=("BCM", "ECM", "ADU", "DCM", "IC", "EPS", "DSC", "CGW"),
     # Invented codes: the ids only mimic the format of the real ones.
     warning_codes=(
@@ -621,6 +629,27 @@ def write_alarms(out: Path, p: Profile) -> None:
     _write(out / f"all-alt-{p.platform}_alt-{p.platform}.csv", header, body)
 
 
+def write_remote(out: Path, p: Profile) -> None:
+    header = [
+        "vin",
+        "fileid_datetime",
+        "requesttype",
+        "requeststatus",
+        "resultcode",
+        "isinservicemode",
+        "centertimestamp",
+        "requestreceptiontime",
+        "operationendtime",
+        "datacreationtime",
+    ]
+    body = [
+        [p.vin, _n(t), kind, status, code, "", "", "", "", ""]
+        for t, kind, status, code in p.remote_commands
+    ]
+    if body:
+        _write(out / f"all-rcr-{p.platform}_rcr-{p.platform}.csv", header, body)
+
+
 def _tx(rng: random.Random) -> str:
     return str(uuid.UUID(int=rng.getrandbits(128), version=4))
 
@@ -1053,6 +1082,7 @@ def generate(out: Path, seed: int | None = None, profile: Profile = CX5) -> None
     write_status(out, status, profile)
     write_doors(out, rng, status, profile)
     write_alarms(out, profile)
+    write_remote(out, profile)
     write_warnings(out, rng, car, profile)
     write_dtcs(out, rng, car, profile)
     write_diag(out, car, profile)

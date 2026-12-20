@@ -31,6 +31,12 @@ describe('the fault map', () => {
   it('marks a unit past when its faults are not in the latest read-out', () => {
     expect(faultMap([unit('DCM')], faults).units[0].state).toBe('past')
   })
+  it('marks a unit not confirmed when it did not answer the latest read-out (M85)', () => {
+    const silent = { ...fault('ECM', false, 'P1200'), unconfirmed: true }
+    const [u] = faultMap([unit('ECM')], [silent]).units
+    expect([u.state, u.active, u.unconfirmed, u.past, faultsText(u)]).toEqual(['unconfirmed', 0, 1, 0, '1 not confirmed fault'])
+    expect(faultMap([], [...faults, silent]).unplaced.map((x) => x.ecu)).toEqual(['ADU', 'BCM', 'ECM', 'DCM'])
+  })
   it('uses a position when the owner gave one, kept inside the car', () => {
     const [u] = faultMap([unit('BCM', { zone: null, at: [0.3, 0.2, 0.4] }), unit('X', { zone: null, at: [1.4, -1, 0] })], faults).units
     expect([u.along, u.across, u.where]).toEqual([0.3, 0.2, 'placed by position'])

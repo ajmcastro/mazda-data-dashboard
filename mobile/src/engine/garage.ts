@@ -44,7 +44,7 @@ async function garageTrips(ctx: Ctx): Promise<Record<string, unknown>> {
 export const garage: Handler = async (ctx) => {
   const s = (await span(ctx)) as { first_day: string | null; last_day: string | null }
   const trips = await garageTrips(ctx)
-  if (!s.last_day) return pick({ has_data: false, alerts_new: 0, active_faults: 0, car_warnings_on: [], trips: 0, ...trips }, GARAGE)
+  if (!s.last_day) return pick({ has_data: false, alerts_new: 0, active_faults: 0, unconfirmed_faults: 0, car_warnings_on: [], trips: 0, ...trips }, GARAGE)
   // the 30 days up to the newest day with data, never before the first day
   const back = addDays(s.last_day, -29)
   const first = s.first_day && s.first_day > back ? s.first_day : back
@@ -71,6 +71,7 @@ export const garage: Handler = async (ctx) => {
       oil_date_last: ahead.oil_date_last,
       alerts_new: ov.alerts_new,
       active_faults: ov.active_faults,
+      unconfirmed_faults: ov.unconfirmed_faults,
       car_warnings_on: flags.flags.filter((f) => f.is_on).map((f) => f.label),
       trips: 0,
       ...trips,

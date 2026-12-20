@@ -63,6 +63,7 @@ TABLES = [
     "obd_trips",
     "obd_readings",
     "obd_pids",
+    "remote_commands",  # M85; optional on the phone (an older pack has none)
 ]
 # The one big signal source; the others (vis, alt) are small and exported whole.
 TRIMMED_SOURCE = "rts"

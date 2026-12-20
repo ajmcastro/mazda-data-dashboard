@@ -176,6 +176,18 @@ SOURCES = [
         litres="round(litres, 2)",
         ref="trip_id",
     ),
+    # a command sent from the MyMazda app (M85); doubtful = only the time Mazda registered it is known
+    _select(
+        "remote",
+        11,
+        "at_utc",
+        "at_utc",
+        "v_remote_commands WHERE at_utc IS NOT NULL",
+        code="request_type",
+        text="request_status",
+        ref="result_code",
+        doubtful="approximate",
+    ),
     _select(
         "diag",
         8,

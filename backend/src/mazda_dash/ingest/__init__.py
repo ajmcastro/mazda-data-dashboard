@@ -76,6 +76,7 @@ VIN_TABLES = (
     "signal_readings",
     "diag_reports",
     "obd_trips",
+    "remote_commands",
 )
 
 

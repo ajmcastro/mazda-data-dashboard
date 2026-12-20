@@ -641,17 +641,43 @@ LEFT JOIN ref_ecus e ON e.ecu = d.ecu
 LEFT JOIN ref_failure_types f ON f.failure_type = d.failure_type
 WHERE d.kind = 'fault';
 
+-- The newest read-out of the whole car (one row). Several can be copied at the same second, hence the tie-breakers.
+CREATE OR REPLACE VIEW v_newest_readout AS
+SELECT transaction_id, coalesce(triggered_at, copied_at) AS event_at
+FROM v_dtc_headers
+ORDER BY copied_at DESC NULLS LAST, event_at DESC NULLS LAST, transaction_id
+LIMIT 1;
+
+-- The last read-out in which each unit ANSWERED (with or without a fault), and whether it failed to answer the
+-- newest one (M85). A unit that is not in the newest read-out at all is not "silent": most read-outs leave some out.
+CREATE OR REPLACE VIEW v_unit_last_answer AS
+WITH answers AS (
+    SELECT d.ecu, d.transaction_id, coalesce(h.triggered_at, h.copied_at) AS event_at,
+           row_number() OVER (PARTITION BY d.ecu ORDER BY h.copied_at DESC NULLS LAST,
+                              coalesce(h.triggered_at, h.copied_at) DESC NULLS LAST, d.transaction_id) AS rk
+    FROM (SELECT DISTINCT ecu, transaction_id FROM v_dtc_readings WHERE kind <> 'read_error') d
+    JOIN v_dtc_headers h USING (transaction_id)
+), newest AS (
+    SELECT d.ecu, bool_and(d.kind = 'read_error') AS silent
+    FROM v_dtc_readings d JOIN v_newest_readout USING (transaction_id) GROUP BY d.ecu
+)
+SELECT a.ecu, a.transaction_id, a.event_at AS last_answer_at, coalesce(n.silent, false) AS silent_now
+FROM answers a LEFT JOIN newest n USING (ecu)
+WHERE a.rk = 1;
+
 -- Occurrence summary per ECU + DTC. `active_in_latest_readout` is true when the
--- most recent read-out of the whole car still lists the DTC.
+-- most recent read-out of the whole car still lists the DTC. `unconfirmed` (M85): its unit did not answer that
+-- read-out and listed the fault the last time it did answer, so nothing says whether it is still there.
 CREATE OR REPLACE VIEW v_dtc_frequency AS
 SELECT ecu, any_value(ecu_title) AS ecu_title, dtc_code, failure_type,
        any_value(title) AS title, any_value(severity) AS severity,
-       count(DISTINCT transaction_id) AS readouts,
+       count(DISTINCT e.transaction_id) AS readouts,
        min(event_at) AS first_seen, max(event_at) AS last_seen,
        min(odometer_km) AS first_odometer_km, max(odometer_km) AS last_odometer_km,
-       bool_or(transaction_id = (SELECT transaction_id FROM v_dtc_headers
-                                 ORDER BY copied_at DESC LIMIT 1)) AS active_in_latest_readout
-FROM v_dtc_events
+       bool_or(e.transaction_id = (SELECT transaction_id FROM v_newest_readout)) AS active_in_latest_readout,
+       coalesce(bool_or(a.silent_now AND e.transaction_id = a.transaction_id), false) AS unconfirmed,
+       max(a.last_answer_at) AS last_answer_at
+FROM v_dtc_events e LEFT JOIN (SELECT ecu, transaction_id, last_answer_at, silent_now FROM v_unit_last_answer) a USING (ecu)
 GROUP BY ecu, dtc_code, failure_type;
 
 -- Read-out health: how often reads failed (raw protocol text instead of a DTC).
@@ -1277,3 +1303,11 @@ LEFT JOIN ref_ecus e ON e.ecu = d.ecu
 WHERE e.title IS NULL GROUP BY d.ecu
 UNION ALL
 SELECT 'warning flag', flag, readings_on FROM v_warning_flags WHERE title IS NULL;
+
+-- The commands sent from the MyMazda app (M85). The time is the first event time the record has; with none it is
+-- when Mazda registered the record, which is only near the moment of the command (`approximate`).
+CREATE OR REPLACE VIEW v_remote_commands AS
+SELECT coalesce(requested_at, created_at, completed_at, pushed_at, registered_at) AS at_utc,
+       coalesce(requested_at, created_at, completed_at, pushed_at) IS NULL AS approximate,
+       request_type, request_status, result_code
+FROM remote_commands;

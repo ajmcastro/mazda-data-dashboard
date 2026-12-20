@@ -2791,7 +2791,7 @@
     "/api/dtcs/frequency": {
       "get": {
         "summary": "Dtc Frequency",
-        "description": "Per fault: read-outs and first/last seen *within the range*. Faults still active in the\nlatest read-out are always listed (that is a state), with all-time dates if they were not\nreported inside the range.",
+        "description": "Per fault: read-outs and first/last seen *within the range*. Faults still active in the\nlatest read-out are always listed (that is a state), with all-time dates if they were not\nreported inside the range. So are those not confirmed: their unit did not answer that read-out (M85).",
         "operationId": "dtc_frequency_api_dtcs_frequency_get",
         "parameters": [
           {
@@ -5465,7 +5465,7 @@
           "kind"
         ],
         "title": "DayEntry",
-        "description": "One thing that happened on a day. `kind` says which fields are filled: drive, status, doors, warning,\nreadout, alarm, fill_up, diag, alert, service, obd_trip (a drive logged with an OBD adapter, M74: `ref` is\nits trip id, `litres` what its log measured)."
+        "description": "One thing that happened on a day. `kind` says which fields are filled: drive, status, doors, warning,\nreadout, alarm, fill_up, diag, alert, service, obd_trip (a drive logged with an OBD adapter, M74: `ref` is\nits trip id, `litres` what its log measured), remote (a command of the MyMazda app, M85: `code` its type,\n`text` its status, `ref` its result code, `doubtful` when only its registration time is known)."
       },
       "DiagDelta": {
         "properties": {
@@ -6786,6 +6786,23 @@
           "active_in_latest_readout": {
             "type": "boolean",
             "title": "Active In Latest Readout"
+          },
+          "unconfirmed": {
+            "type": "boolean",
+            "title": "Unconfirmed",
+            "default": false
+          },
+          "last_answer_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Answer At"
           }
         },
         "type": "object",
@@ -7968,6 +7985,11 @@
           "active_faults": {
             "type": "integer",
             "title": "Active Faults",
+            "default": 0
+          },
+          "unconfirmed_faults": {
+            "type": "integer",
+            "title": "Unconfirmed Faults",
             "default": 0
           },
           "car_warnings_on": {
@@ -10604,6 +10626,11 @@
           "active_faults": {
             "type": "integer",
             "title": "Active Faults"
+          },
+          "unconfirmed_faults": {
+            "type": "integer",
+            "title": "Unconfirmed Faults",
+            "default": 0
           },
           "faults_seen": {
             "type": "integer",

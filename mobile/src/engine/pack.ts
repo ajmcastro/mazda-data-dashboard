@@ -164,6 +164,13 @@ export const OBD_DDL = [
   'CREATE TABLE obd_pids (pid VARCHAR, name VARCHAR, unit VARCHAR)',
 ]
 
+/** The remote control history (REMOTE_DDL there, M85; keep them equal), empty for an older pack. */
+export const REMOTE_DDL = [
+  'CREATE TABLE remote_commands (vin VARCHAR, registered_at TIMESTAMP, request_type VARCHAR, request_status VARCHAR, ' +
+    'result_code VARCHAR, in_service BOOLEAN, requested_at TIMESTAMP, completed_at TIMESTAMP, created_at TIMESTAMP, ' +
+    'pushed_at TIMESTAMP)',
+]
+
 export interface LoadOptions {
   /** Verify each table's SHA-256 against the manifest (skipped where crypto.subtle is unavailable). */
   verify?: boolean
@@ -189,7 +196,7 @@ export async function loadPack(raw: RawDb, bytes: Uint8Array, options: LoadOptio
   }
   // a pack made before M72 has no documented signal values: an empty table, so the views that read it work
   if (!('ref_signal_values' in manifest.tables)) await con.exec(SIGNAL_VALUES_DDL)
-  for (const ddl of OBD_DDL) {
+  for (const ddl of [...OBD_DDL, ...REMOTE_DDL]) {
     const table = ddl.split(' ')[2]
     if (!(table in manifest.tables)) await con.exec(ddl)
   }

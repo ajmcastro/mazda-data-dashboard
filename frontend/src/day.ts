@@ -43,18 +43,35 @@ export function when(e: DayEntry, day: string): string {
   if (e.kind === 'service') return tr('that day')
   if (e.kind === 'drive' || e.kind === 'fill_up') return tr('between {a} and {b}', { a: timeOn(e.local, day), b: timeOn(e.local_until, day) })
   if (e.local_until && e.local_until !== e.local) return `${timeOn(e.local, day)} – ${timeOn(e.local_until, day)}`
-  return timeOn(e.local, day)
+  return roughly(e, timeOn(e.local, day))
 }
+
+/** A MyMazda command without an event time: when Mazda registered it stands in for it, so it is marked (M85). */
+const roughly = (e: DayEntry, text: string) => (e.kind === 'remote' && e.doubtful ? `≈${text}` : text)
 
 /** The time an entry is placed at on the page (a drive and a fill-up: when they were seen). */
 export const placedAt = (e: DayEntry, day: string): string =>
-  e.kind === 'service' ? tr('that day') : timeOn(e.kind === 'drive' || e.kind === 'fill_up' ? e.local_until : e.local, day)
+  e.kind === 'service' ? tr('that day') : roughly(e, timeOn(e.kind === 'drive' || e.kind === 'fill_up' ? e.local_until : e.local, day))
 
 /** What is open comes from the server as English names; an alarm's raw codes as "status N, reason N". */
 export const OPEN_NAMES = [msg('driver door'), msg('passenger door'), msg('rear left door'), msg('rear right door'), msg('trunk'), msg('hood'), msg('entry')]
 const alarmText = (text: string): string => {
   const m = /^status (\S+), reason (\S+)$/.exec(text)
   return m ? tr('status {status}, reason {reason}', { status: m[1], reason: m[2] }) : text
+}
+
+/** The MyMazda commands and their results as Mazda's catalogue names them (M85). It does not say whether "Doors"
+ * locks or unlocks, so neither does the page. */
+export const REMOTE_TYPES: Record<string, string> = {
+  Doors: msg('Doors'), HeadLights: msg('Headlights'), Hazard: msg('Hazard lights'), Horn: msg('Horn'), Buzzer: msg('Buzzer'), ChargeLid: msg('Charge lid'),
+}
+export const REMOTE_STATUS: Record<string, string> = {
+  RequestAck: msg('request received'), ResponseSuccess: msg('done'), ResponseFailure: msg('failed'), ResponseTimeout: msg('no reply in time'),
+}
+const remoteResult = (status: string | null | undefined, code: string | null | undefined): string => {
+  // 0002: the car was already in the state asked for
+  const said = status === 'ResponseSuccess' && code === '0002' ? tr('already so') : tr(REMOTE_STATUS[status ?? ''] ?? status ?? '—')
+  return code ? `${said} (${code})` : said
 }
 
 const signed = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${fmtNum(Math.abs(v), 1)}`
@@ -133,6 +150,12 @@ export function describe(e: DayEntry, m?: Meanings): Line {
         to: '/trips',
         params: e.ref ? { trip: e.ref } : undefined,
       }
+    case 'remote':
+      return {
+        title: tr('MyMazda app, {what}: {result}', { what: tr(REMOTE_TYPES[e.code ?? ''] ?? e.code ?? '—'), result: remoteResult(e.text, e.ref) }),
+        detail: e.doubtful ? tr('around the time Mazda registered it; the export gives no other') : null,
+        to: null,
+      }
     case 'service':
       return {
         title: tr('Service log: {kind}', { kind: tr((e.code ?? 'entry').replace('_', ' ')) }),
@@ -167,6 +190,7 @@ export function summary(d: Day | undefined): string | null {
   count('readout', msg('{n} fault read-out'), msg('{n} fault read-outs'))
   count('diag', msg('{n} diagnostic report'), msg('{n} diagnostic reports'))
   count('alarm', msg('{n} alarm report'), msg('{n} alarm reports'))
+  count('remote', msg('{n} app command'), msg('{n} app commands'))
   count('alert', msg('{n} alert'), msg('{n} alerts'))
   count('service', msg('{n} service-log entry'), msg('{n} service-log entries'))
   return said.join(' · ')
@@ -175,5 +199,5 @@ export function summary(d: Day | undefined): string | null {
 /** The label of each kind, for the mark next to an entry. */
 export const KIND_LABEL: Record<string, string> = {
   drive: msg('drive'), status: msg('status'), doors: msg('doors'), warning: msg('warning'), readout: msg('faults'), alarm: msg('alarm'),
-  fill_up: msg('fuel'), diag: msg('diagnostic'), alert: msg('alert'), service: msg('service'), obd_trip: msg('trip log'),
+  fill_up: msg('fuel'), diag: msg('diagnostic'), alert: msg('alert'), service: msg('service'), obd_trip: msg('trip log'), remote: msg('app'),
 }

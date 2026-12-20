@@ -69,7 +69,10 @@ export const overview: Handler = async ({ con, range }) => {
       ev.params,
     )
   ).n
-  const active = (await con.one('SELECT count(*) FILTER (WHERE active_in_latest_readout) AS n FROM v_dtc_frequency')).n
+  const now = await con.one(
+    'SELECT count(*) FILTER (WHERE active_in_latest_readout) AS active, ' +
+      'count(*) FILTER (WHERE unconfirmed) AS unconfirmed FROM v_dtc_frequency',
+  )
   const al = rng.clause('created_at', 'AND')
   const alarm = await con.one(
     'SELECT created_at, burglar_status, alarm_reason FROM v_alarm_events ' +
@@ -95,7 +98,8 @@ export const overview: Handler = async ({ con, range }) => {
     status: pick(status, LATEST_STATUS),
     warnings_total: warnings.total,
     warnings_in_range: warnings.in_range,
-    active_faults: active || 0,
+    active_faults: now.active || 0,
+    unconfirmed_faults: now.unconfirmed || 0,
     faults_seen: faultsSeen,
     unmapped_codes: (await con.one('SELECT count(*) AS n FROM v_unmapped_codes')).n,
     alerts_new: (await con.hasTable('alerts'))

@@ -1,0 +1,4 @@
+"vin","fileid_datetime","requesttype","requeststatus","resultcode","isinservicemode","centertimestamp","requestreceptiontime","operationendtime","datacreationtime"
+"SAMPLEVIN00000001","2026-06-20 08:12:05","Doors","ResponseSuccess","0001","","","","",""
+"SAMPLEVIN00000001","2026-06-20 08:12:40","HeadLights","ResponseTimeout","0101","","","","",""
+"SAMPLEVIN00000001","2026-06-27 18:30:11","Doors","ResponseSuccess","0002","","","","",""

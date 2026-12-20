@@ -186,6 +186,8 @@ h2 { font-size: 20px; font-weight: 700; color: var(--muted); }
 .alert-row .when { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
 
 /* ---- badges ---- */
+.nav .count.unsure { color: var(--steel); background: transparent; box-shadow: inset 0 0 0 1px var(--steel); }
+.nav .count + .count { margin-left: 6px; }
 .badge { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; border: 1px solid var(--line); color: var(--muted); }
 .badge.critical { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 .badge.warning { color: var(--amber); border-color: var(--amber); }
@@ -487,6 +489,8 @@ fieldset.presets:disabled .preset { opacity: 0.5; cursor: default; }
 .fault-map-unit text { font: 600 9px var(--mono); fill: var(--muted); }
 .fault-map-unit.past rect { stroke: var(--accent); stroke-dasharray: 3 2; }
 .fault-map-unit.past text { fill: var(--text); }
+.fault-map-unit.unconfirmed rect { stroke: var(--steel); stroke-dasharray: 1.5 2; stroke-width: 1.5; }
+.fault-map-unit.unconfirmed text { fill: var(--text); }
 .fault-map-unit.active rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
 .fault-map-unit.active text { fill: var(--accent); }
 .fault-map-unit.selected rect { stroke-width: 2.5; }

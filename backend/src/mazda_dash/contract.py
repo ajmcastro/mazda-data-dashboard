@@ -331,6 +331,35 @@ def add_obdlink_report(con, model_id: str, folder: Path) -> None:
     load_diag(con, path)
 
 
+def add_silent_unit(con) -> None:
+    """M85: one more read-out, a minute after the newest, in which the first unit with a listed fault does not answer
+    and every other unit says what it said before. Only in the recorded database, never in the sample files."""
+    newest = con.execute("SELECT transaction_id FROM v_newest_readout").fetchone()
+    silent = (
+        newest
+        and con.execute(
+            "SELECT min(ecu) FROM dtc_readings WHERE transaction_id = ? AND kind = 'fault'",
+            newest,
+        ).fetchone()
+    )
+    if not silent or silent[0] is None:
+        return
+    con.execute(
+        "INSERT INTO dtc_headers SELECT 'silent-unit', vin, copied_at + INTERVAL 1 MINUTE, acquired_at, "
+        "triggered_at + INTERVAL 1 MINUTE, odometer_km FROM dtc_headers WHERE transaction_id = ?",
+        newest,
+    )
+    con.execute(
+        "INSERT INTO dtc_readings SELECT 'silent-unit', * EXCLUDE (transaction_id) FROM dtc_readings "
+        "WHERE transaction_id = ? AND ecu <> ?",
+        [*newest, *silent],
+    )
+    con.execute(
+        "INSERT INTO dtc_readings VALUES ('silent-unit', ?, 'read_error', '19 02 8F', NULL, NULL, 4, NULL, NULL)",
+        silent,
+    )
+
+
 def generate(out: Path, source_db: Path | None = None, model_id: str = "cx5") -> dict:
     """Record the goldens of one model into ``out``. With ``source_db`` (e.g. your real database) that
     database is used instead of the model's sample data; it is copied first because the alert requests
@@ -352,6 +381,7 @@ def generate(out: Path, source_db: Path | None = None, model_id: str = "cx5") ->
         )
         if not source_db and model.id in MAZDA_PROFILES:
             add_obdlink_report(edge, model.id, Path(tmp))
+            add_silent_unit(edge)
         edge.close()
         build_pack(db, out / "sample.cx5pack", model=model)
         previous = os.environ.get("MAZDA_DB")

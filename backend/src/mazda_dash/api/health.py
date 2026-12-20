@@ -30,6 +30,7 @@ DATA_KINDS = [
     ("rts", _SNAPSHOTS.format("rts"), "created_at"),
     ("vis", _SNAPSHOTS.format("vis"), "created_at"),
     ("alt", _SNAPSHOTS.format("alt"), "created_at"),
+    ("rcr", "v_remote_commands", "at_utc"),  # commands of the MyMazda app (M85)
     ("diag", "v_diag_reports", "taken_at"),
     (
         "obd",

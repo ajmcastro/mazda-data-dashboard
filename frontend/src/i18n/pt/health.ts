@@ -26,4 +26,6 @@ export const HEALTH: Record<string, string> = {
   'The car flagged {n} of {total} readings as Invalid{pct}, in {signals} of {checked} signals. An Invalid reading is never used: it shows as unknown, not as a value.': 'O carro marcou {n} de {total} leituras como Inválidas{pct}, em {signals} de {checked} sinais. Uma leitura Inválida nunca é usada: aparece como desconhecida, não como um valor.',
   'under 0.1': 'menos de 0,1',
   'This page is about the exports, not about the car. A silence means no report was sent or exported for that time; it says nothing about whether the car was driven.': 'Esta página é sobre os ficheiros exportados, não sobre o carro. Um silêncio significa que não foi enviado ou exportado nenhum relatório nesse intervalo; não diz nada sobre se o carro andou.',
+  'MyMazda app commands': 'Comandos da app MyMazda',
+  'commands': 'comandos',
 }

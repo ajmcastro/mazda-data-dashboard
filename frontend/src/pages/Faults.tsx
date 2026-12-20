@@ -7,6 +7,7 @@ import { FaultDetail } from '../components/FaultDetail'
 import { FaultMap } from '../components/FaultMap'
 import { VoltagePanel } from '../components/VoltagePanel'
 import { Badge, ChartTip, DataTable, Panel, QueryState, type Column } from '../components/ui'
+import { faultState, stateRank, unconfirmedLine } from '../unconfirmed'
 import { ANIMATE, SEVERITY_BADGE, faultCode, fmtDateTime, fmtNum, fmtTick, ts } from '../lib'
 
 const axis = { stroke: 'var(--muted)', fontSize: 11, fontFamily: 'var(--mono)' }
@@ -21,10 +22,15 @@ export default function Faults() {
   const [unit, setUnit] = useState<string | null>(null)
   const shown = (freq.data ?? []).filter((f) => !unit || f.ecu === unit)
 
+  const notConfirmed = unconfirmedLine(freq.data)
+
   const columns: Column<DtcFrequency>[] = [
     {
-      key: 'state', header: tr('State'), sort: (f) => Number(f.active_in_latest_readout),
-      render: (f) => f.active_in_latest_readout ? <Badge kind="critical">{tr('active')}</Badge> : <Badge kind="ok">{tr('cleared')}</Badge>,
+      key: 'state', header: tr('State'), sort: stateRank,
+      render: (f) => {
+        const state = faultState(f)
+        return state === 'active' ? <Badge kind="critical">{tr('active')}</Badge> : state === 'unconfirmed' ? <Badge kind="info">{tr('not confirmed')}</Badge> : <Badge kind="ok">{tr('cleared')}</Badge>
+      },
     },
     { key: 'ecu', header: tr('ECU'), sort: (f) => f.ecu, render: (f) => <span title={f.ecu_title ?? ''}>{f.ecu}</span> },
     { key: 'code', header: tr('DTC'), sort: (f) => f.dtc_code, render: (f) => <span className="mono">{faultCode(f.dtc_code, f.failure_type)}</span> },
@@ -40,6 +46,11 @@ export default function Faults() {
         <div>
           <h1>{t('page.faults')}</h1>
           <p>{tr('Diagnostic trouble codes reported by the car\'s control units. “Active” means the latest read-out still lists it.')}</p>
+          {notConfirmed && (
+            <p>
+              {notConfirmed}. {tr('That is what the unit listed the last time it answered; nothing says whether it still holds.')}
+            </p>
+          )}
         </div>
       </div>
 

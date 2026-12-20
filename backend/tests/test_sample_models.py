@@ -63,7 +63,7 @@ def test_both_models_ingest_every_kind_and_keep_to_their_own_vin(built):
             "alt",
             "diag",
             "obd",
-        }
+        } | ({"rcr"} if profile.remote_commands else set())  # only the CX-5 (M85)
         assert distinct_vins(db) == [profile.vin] * len(distinct_vins(db))
         assert set(distinct_vins(db)) == {profile.vin}
 
@@ -81,8 +81,8 @@ def test_the_platform_code_in_the_file_names_differs_and_ingestion_does_not_care
         "sample60" not in n for n in names["cx5"]
     )
     assert (
-        len(names["cx5"]) == 10 and len(names["cx60"]) == 9 and names["mx5"] == set()
-    )  # three reports, two; the MX-5 sample has no Mazda export at all (M80)
+        len(names["cx5"]) == 11 and len(names["cx60"]) == 9 and names["mx5"] == set()
+    )  # three reports and the app commands (M85), two; the MX-5 sample has no Mazda export at all (M80)
 
 
 def test_the_two_cars_differ(built):

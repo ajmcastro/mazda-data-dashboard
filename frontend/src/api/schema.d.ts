@@ -793,7 +793,7 @@ export interface paths {
          * Dtc Frequency
          * @description Per fault: read-outs and first/last seen *within the range*. Faults still active in the
          *     latest read-out are always listed (that is a state), with all-time dates if they were not
-         *     reported inside the range.
+         *     reported inside the range. So are those not confirmed: their unit did not answer that read-out (M85).
          */
         get: operations["dtc_frequency_api_dtcs_frequency_get"];
         put?: never;
@@ -1569,7 +1569,8 @@ export interface components {
          * DayEntry
          * @description One thing that happened on a day. `kind` says which fields are filled: drive, status, doors, warning,
          *     readout, alarm, fill_up, diag, alert, service, obd_trip (a drive logged with an OBD adapter, M74: `ref` is
-         *     its trip id, `litres` what its log measured).
+         *     its trip id, `litres` what its log measured), remote (a command of the MyMazda app, M85: `code` its type,
+         *     `text` its status, `ref` its result code, `doubtful` when only its registration time is known).
          */
         DayEntry: {
             /** Kind */
@@ -1981,6 +1982,13 @@ export interface components {
             last_odometer_km?: number | null;
             /** Active In Latest Readout */
             active_in_latest_readout: boolean;
+            /**
+             * Unconfirmed
+             * @default false
+             */
+            unconfirmed: boolean;
+            /** Last Answer At */
+            last_answer_at?: string | null;
         };
         /** FaultComeback */
         FaultComeback: {
@@ -2297,6 +2305,11 @@ export interface components {
              * @default 0
              */
             active_faults: number;
+            /**
+             * Unconfirmed Faults
+             * @default 0
+             */
+            unconfirmed_faults: number;
             /**
              * Car Warnings On
              * @default []
@@ -3058,6 +3071,11 @@ export interface components {
             warnings_in_range: number;
             /** Active Faults */
             active_faults: number;
+            /**
+             * Unconfirmed Faults
+             * @default 0
+             */
+            unconfirmed_faults: number;
             /** Faults Seen */
             faults_seen: number;
             /** Unmapped Codes */

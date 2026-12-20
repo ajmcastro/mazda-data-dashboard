@@ -37,11 +37,11 @@ def build_model(
         model_data_source(config_dir) == "trip_logs"
     ):  # M80: the views take this car's figures from its trip logs
         con.execute("INSERT INTO ref_settings VALUES ('data_source', 'trip_logs')")
-    from ..ingest.schema import init_obd  # here: the ingest package imports this one
+    from ..ingest.schema import (
+        init_later_tables,  # here: the ingest package imports this one
+    )
 
-    init_obd(
-        con
-    )  # views.sql reads the trip-log tables (M74), which an older database lacks
+    init_later_tables(con)  # views.sql reads tables an older database lacks (M74, M85)
     con.execute(resources.files(__package__).joinpath("views.sql").read_text())
 
 

@@ -15,7 +15,7 @@ export const ZONES: Record<string, { along: number; across: number; label: strin
   rear: { along: 0.87, across: 0.5, label: msg('Rear') },
 }
 
-export type UnitState = 'active' | 'past' | 'quiet'
+export type UnitState = 'active' | 'unconfirmed' | 'past' | 'quiet'
 
 export interface MapUnit {
   ecu: string
@@ -29,6 +29,8 @@ export interface MapUnit {
   state: UnitState
   /** faults of this unit: in the latest read-out, and seen in the period but not listed now */
   active: number
+  /** listed at the unit's last answer, but it did not answer the latest read-out (M85) */
+  unconfirmed: number
   past: number
 }
 
@@ -36,6 +38,7 @@ export interface Unplaced {
   ecu: string
   title: string | null
   active: number
+  unconfirmed: number
   past: number
   /** the line to add under `units:` in layout.yaml */
   line: string
@@ -50,10 +53,11 @@ const clamp = (v: number) => Math.min(1, Math.max(0, v))
 
 /** The placed units with their faults, and the units that have faults but no place. */
 export function faultMap(layout: readonly ModelUnit[] | undefined, faults: readonly DtcFrequency[] | undefined): FaultMap {
-  const byEcu = new Map<string, { title: string | null; active: number; past: number }>()
+  const byEcu = new Map<string, { title: string | null; active: number; unconfirmed: number; past: number }>()
   for (const f of faults ?? []) {
-    const u = byEcu.get(f.ecu) ?? { title: f.ecu_title ?? null, active: 0, past: 0 }
+    const u = byEcu.get(f.ecu) ?? { title: f.ecu_title ?? null, active: 0, unconfirmed: 0, past: 0 }
     if (f.active_in_latest_readout) u.active += 1
+    else if (f.unconfirmed) u.unconfirmed += 1
     else u.past += 1
     byEcu.set(f.ecu, u)
   }
@@ -78,28 +82,29 @@ export function faultMap(layout: readonly ModelUnit[] | undefined, faults: reado
     } else continue // a zone this app does not know: not drawn rather than drawn somewhere
     units.push({
       ecu: u.ecu, title: seen?.title ?? null, along, across, where, source: u.source ?? null,
-      state: seen?.active ? 'active' : seen?.past ? 'past' : 'quiet', active: seen?.active ?? 0, past: seen?.past ?? 0,
+      state: seen?.active ? 'active' : seen?.unconfirmed ? 'unconfirmed' : seen?.past ? 'past' : 'quiet', active: seen?.active ?? 0, unconfirmed: seen?.unconfirmed ?? 0, past: seen?.past ?? 0,
     })
   }
   const placed = new Set(units.map((u) => u.ecu))
   const unplaced = [...byEcu]
     .filter(([ecu]) => !placed.has(ecu))
-    .sort((a, b) => b[1].active - a[1].active || a[0].localeCompare(b[0]))
-    .map(([ecu, u]) => ({ ecu, title: u.title, active: u.active, past: u.past, line: `  ${ecu}: {zone: engine bay, source: "where you learned it"}` }))
+    .sort((a, b) => b[1].active - a[1].active || b[1].unconfirmed - a[1].unconfirmed || a[0].localeCompare(b[0]))
+    .map(([ecu, u]) => ({ ecu, title: u.title, active: u.active, unconfirmed: u.unconfirmed, past: u.past, line: `  ${ecu}: {zone: engine bay, source: "where you learned it"}` }))
   return { units, unplaced }
 }
 
 /** "2 active, 1 past", "1 past fault", "no fault in this period" */
-export function faultsText(u: { active: number; past: number }): string {
+export function faultsText(u: { active: number; unconfirmed?: number; past: number }): string {
   const parts: string[] = []
   if (u.active) parts.push(tr('{n} active', { n: u.active }))
+  if (u.unconfirmed) parts.push(tr('{n} not confirmed', { n: u.unconfirmed }))
   if (u.past) parts.push(tr('{n} past', { n: u.past }))
   if (parts.length === 0) return tr('no fault in this period')
-  return trn('{what} fault', '{what} faults', u.active + u.past, { what: parts.join(', ') })
+  return trn('{what} fault', '{what} faults', u.active + (u.unconfirmed ?? 0) + u.past, { what: parts.join(', ') })
 }
 
 export const FAULT_MAP_NOTES = [
   msg('A unit is drawn only where you placed it in layout.yaml. Nothing is guessed: a unit without a place is listed, not drawn.'),
   msg('A zone is an area of the car, not a spot: units in the same zone are spread across it so they can be told apart.'),
-  msg('Lit: a fault in the latest read-out. Dim: faults seen in the period but not listed now.'),
+  msg('Lit: a fault in the latest read-out. Dotted: not confirmed, the unit did not answer that read-out. Dim: faults seen in the period but not listed now.'),
 ] as const

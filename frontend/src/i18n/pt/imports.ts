@@ -31,4 +31,5 @@ export const IMPORTS: Record<string, string> = {
   'Drop the zip as Mazda sends it, or the export files themselves. Anything that is not one of Mazda\'s export files is refused, and so are files of another car.': 'Largue aqui o zip tal como a Mazda o envia, ou os próprios ficheiros exportados. Tudo o que não for um ficheiro exportado pela Mazda é recusado, tal como os ficheiros de outro carro.',
   'The files are copied into this model\'s data folder on this Mac and loaded as `make ingest` does. Nothing leaves this computer.': 'Os ficheiros são copiados para a pasta de dados deste modelo neste Mac e carregados como faz o `make ingest`. Nada sai deste computador.',
   'A file that is already loaded is skipped; history is never lost. The phone app is not changed: make it a new pack afterwards.': 'Um ficheiro que já está carregado é ignorado; o histórico nunca se perde. A aplicação do telemóvel não é alterada: faça-lhe depois um novo pacote.',
+  'remote commands': 'comandos remotos',
 }

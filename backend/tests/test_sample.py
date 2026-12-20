@@ -24,6 +24,7 @@ def con(tmp_path_factory):
         "rts",
         "vis",
         "alt",
+        "rcr",
         "diag",
         "obd",
     }

@@ -68,7 +68,7 @@ export const WARNING_DAY = ['day', 'code', 'events']
 export const WARNING_EVENT = ['transaction_id', 'triggered_at', 'odometer_km', 'code', 'title', 'severity', 'known']
 export const DTC_FREQUENCY = [
   'ecu', 'ecu_title', 'dtc_code', 'failure_type', 'title', 'severity', 'readouts', 'first_seen', 'last_seen',
-  'first_odometer_km', 'last_odometer_km', 'active_in_latest_readout',
+  'first_odometer_km', 'last_odometer_km', 'active_in_latest_readout', 'unconfirmed', 'last_answer_at',
 ]
 export const DTC_EVENT = [
   'transaction_id', 'event_at', 'odometer_km', 'ecu', 'dtc_code', 'failure_type', 'title', 'severity',
@@ -104,7 +104,7 @@ export const MONTH_METRICS = [
 ]
 export const GARAGE = [
   'has_data', 'vin', 'odometer_km', 'odometer_at', 'last_reading_at', 'from_day', 'to_day', 'km_last_30_days',
-  'fuel_l_30d', 'l_per_100km_30d', 'fuel_cost_30d', 'cost_per_100km_30d', 'currency', 'fuel_level_pct', 'range_km', 'oil_remaining_km', 'oil_read_at', 'oil_date_first', 'oil_date_last', 'alerts_new', 'active_faults', 'car_warnings_on',
+  'fuel_l_30d', 'l_per_100km_30d', 'fuel_cost_30d', 'cost_per_100km_30d', 'currency', 'fuel_level_pct', 'range_km', 'oil_remaining_km', 'oil_read_at', 'oil_date_first', 'oil_date_last', 'alerts_new', 'active_faults', 'unconfirmed_faults', 'car_warnings_on',
   'trips', 'trips_km', 'trips_litres', 'last_trip_local',
 ]
 export const OIL_STEP = ['read_at', 'odometer_km', 'remaining_km', 'serviced']

@@ -98,3 +98,21 @@ group('the day in one line', () => {
     expect(summary(day([e('warning', { code: '$1', n: 1 })]))).toBe('1 warning event (1 code)')
   })
 })
+
+group('a command of the MyMazda app (M85)', () => {
+  const command = (over: Partial<DayEntry> = {}) => e('remote', { local: '2026-06-27 08:44', code: 'Doors', text: 'ResponseTimeout', ref: '0101', doubtful: true, ...over })
+  it('gives its type, its result and the raw code, never locked or unlocked', () => {
+    expect(describe(command()).title).toBe('MyMazda app, Doors: no reply in time (0101)')
+    expect(describe(command({ text: 'ResponseSuccess', ref: '0001' })).title).toBe('MyMazda app, Doors: done (0001)')
+    expect(describe(command({ text: 'ResponseSuccess', ref: '0002' })).title).toBe('MyMazda app, Doors: already so (0002)')
+    expect(describe(command({ code: 'HeadLights', text: 'ResponseFailure', ref: null })).title).toBe('MyMazda app, Headlights: failed')
+    expect(describe(command({ code: 'Seat', text: 'Queued' })).title).toBe('MyMazda app, Seat: Queued (0101)') // not documented: as sent
+    expect(JSON.stringify(['Doors'].map((code) => describe(command({ code }))))).not.toMatch(/lock/i)
+  })
+  it('marks a time that is only when Mazda registered it', () => {
+    expect([placedAt(command(), DAY), when(command(), DAY)]).toEqual(['≈08:44', '≈08:44'])
+    expect(describe(command()).detail).toContain('registered')
+    const timed = command({ doubtful: false })
+    expect([placedAt(timed, DAY), describe(timed).detail]).toEqual(['08:44', null])
+  })
+})

@@ -217,6 +217,36 @@ def load_signals(
     return _count(con, path), new
 
 
+def _ts_utc(col: str) -> str:
+    """An RFC 3339 time, with or without fractions, only when it says it is UTC: DuckDB drops any other offset."""
+    return f"CASE WHEN {col} LIKE '%Z' THEN try_cast({col} AS TIMESTAMP) END"
+
+
+def load_rcr(con: duckdb.DuckDBPyConnection, path: Path) -> tuple[int, int]:
+    """The remote control history (M85). Its event times can be empty; a later export that fills them completes
+    the rows already stored."""
+    times = {
+        "requested_at": "requestreceptiontime",
+        "completed_at": "operationendtime",
+        "created_at": "datacreationtime",
+        "pushed_at": "centertimestamp",
+    }
+    select = f"""
+        SELECT vin, {_ts_naive("fileid_datetime")} AS registered_at, requesttype AS request_type,
+               requeststatus AS request_status, resultcode AS result_code,
+               try_cast(isinservicemode AS BOOLEAN) AS in_service,
+               {", ".join(f"{_ts_utc(col)} AS {name}" for name, col in times.items())}
+        FROM {_src(path)}"""
+    keys = ["vin", "registered_at", "request_type", "request_status"]
+    new = _insert_new(con, "remote_commands", select, keys)
+    on = " AND ".join(f"t.{k} IS NOT DISTINCT FROM s.{k}" for k in keys)
+    con.execute(
+        f"UPDATE remote_commands t SET {', '.join(f'{c} = coalesce(t.{c}, s.{c})' for c in times)} "
+        f"FROM ({select}) s WHERE {on}"
+    )
+    return _count(con, path), new
+
+
 LOADERS = {
     "war": load_war,
     "dtc-h": load_dtc_h,
@@ -225,6 +255,7 @@ LOADERS = {
     "rts": lambda con, p: load_signals(con, p, "rts"),
     "vis": lambda con, p: load_signals(con, p, "vis"),
     "alt": lambda con, p: load_signals(con, p, "alt"),
+    "rcr": load_rcr,
 }
 # dtc-h must precede nothing in particular, but keep a stable, documented order.
-ORDER = ["war", "dtc-h", "dtc-d", "dtc-ssr", "rts", "vis", "alt"]
+ORDER = ["war", "dtc-h", "dtc-d", "dtc-ssr", "rts", "vis", "alt", "rcr"]

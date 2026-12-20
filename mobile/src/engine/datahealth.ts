@@ -25,6 +25,7 @@ const DATA_KINDS: [string, string, string][] = [
   ['rts', snapshots('rts'), 'created_at'],
   ['vis', snapshots('vis'), 'created_at'],
   ['alt', snapshots('alt'), 'created_at'],
+  ['rcr', 'v_remote_commands', 'at_utc'], // commands of the MyMazda app (M85)
   ['diag', 'v_diag_reports', 'taken_at'],
   ['obd', 'v_obd_trips', 'start_utc'], // trip logs of an OBD adapter (M74): one record per drive
 ]

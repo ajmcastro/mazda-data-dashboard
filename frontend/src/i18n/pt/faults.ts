@@ -29,5 +29,12 @@ export const FAULTS: Record<string, string> = {
   '{what} faults': 'avarias: {what}',
   'A unit is drawn only where you placed it in layout.yaml. Nothing is guessed: a unit without a place is listed, not drawn.': 'Uma unidade só é desenhada onde a colocou em layout.yaml. Nada é adivinhado: uma unidade sem lugar é listada, não desenhada.',
   'A zone is an area of the car, not a spot: units in the same zone are spread across it so they can be told apart.': 'Uma zona é uma área do carro, não um ponto: as unidades da mesma zona são espalhadas por ela para se distinguirem.',
-  'Lit: a fault in the latest read-out. Dim: faults seen in the period but not listed now.': 'Acesa: uma avaria na leitura mais recente. Esbatida: avarias vistas no período mas que agora não estão listadas.',
+  'Lit: a fault in the latest read-out. Dotted: not confirmed, the unit did not answer that read-out. Dim: faults seen in the period but not listed now.': 'Acesa: uma avaria na leitura mais recente. Ponteada: não confirmada, a unidade não respondeu a essa leitura. Esbatida: avarias vistas no período mas que agora não estão listadas.',
+  '{n} not confirmed': '{n} por confirmar',
+  'not confirmed': 'não confirmada',
+  '{n} fault not confirmed': '{n} avaria não confirmada',
+  '{n} faults not confirmed': '{n} avarias não confirmadas',
+  '{unit} (last answer {date})': '{unit} (última resposta a {date})',
+  'no answer to the latest read-out from {units}': 'sem resposta de {units} à leitura mais recente',
+  'That is what the unit listed the last time it answered; nothing says whether it still holds.': 'É o que a unidade listou da última vez que respondeu; nada diz se ainda é assim.',
 }

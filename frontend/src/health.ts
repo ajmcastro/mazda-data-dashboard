@@ -16,6 +16,7 @@ export const KINDS: Record<string, { label: string; file: string; unit: string }
   rts: { label: msg('Status reports'), file: '_rts-', unit: msg('reports') },
   vis: { label: msg('Door and lock reports'), file: '_vis-', unit: msg('reports') },
   alt: { label: msg('Alarm reports'), file: '_alt-', unit: msg('reports') },
+  rcr: { label: msg('MyMazda app commands'), file: '_rcr-', unit: msg('commands') },
   diag: { label: msg('Diagnostic-tool reports'), file: 'diag-tool', unit: msg('reports') },
   obd: { label: msg('Trip logs (OBD adapter)'), file: '.dlg', unit: msg('drives') },
 }

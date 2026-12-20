@@ -189,12 +189,33 @@ OBD_DDL = [
 ]
 DDL += OBD_DDL
 
+# The remote control history (M85): the commands sent from the MyMazda app and their result. registered_at is when
+# Mazda stored the record (always there); the other times are empty in the one real export seen so far. build_model
+# creates it too, for the same reason as the trip-log tables.
+REMOTE_DDL = [
+    """
+    CREATE TABLE IF NOT EXISTS remote_commands (
+        vin VARCHAR,
+        registered_at TIMESTAMP,
+        request_type VARCHAR,
+        request_status VARCHAR,
+        result_code VARCHAR,
+        in_service BOOLEAN,
+        requested_at TIMESTAMP,
+        completed_at TIMESTAMP,
+        created_at TIMESTAMP,
+        pushed_at TIMESTAMP
+    )""",
+]
+DDL += REMOTE_DDL
+
 
 def init_schema(con: duckdb.DuckDBPyConnection) -> None:
     for stmt in DDL:
         con.execute(stmt)
 
 
-def init_obd(con: duckdb.DuckDBPyConnection) -> None:
-    for stmt in OBD_DDL:
+def init_later_tables(con: duckdb.DuckDBPyConnection) -> None:
+    """The tables views.sql reads that a database loaded by an older version lacks."""
+    for stmt in OBD_DDL + REMOTE_DDL:
         con.execute(stmt)

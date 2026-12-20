@@ -1,4 +1,5 @@
 import { SourceNote } from './components/SourceNote'
+import { FaultCount } from './components/FaultCount'
 import { useEffect, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useObdTrips, useOverview, useWritable } from './api/hooks'
@@ -90,7 +91,7 @@ export default function App() {
           {comparable >= 1 && nav('/compare', t('nav.compare'))}
           {nav('/alerts', <>{t('nav.alerts')}{o && o.alerts_new > 0 && <span className="count">{o.alerts_new}</span>}</>)}
           {nav('/warnings', t('nav.warnings'))}
-          {nav('/faults', <>{t('nav.faults')}{o && o.active_faults > 0 && <span className="count">{o.active_faults}</span>}</>)}
+          {nav('/faults', <>{t('nav.faults')}<FaultCount o={o} /></>)}
           {nav('/status', t('nav.status'))}
           {nav('/diagnostics', t('nav.diagnostics'))}
           {withData >= 1 && nav('/garage', t('nav.garage'))}

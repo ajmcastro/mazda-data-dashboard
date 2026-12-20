@@ -39,7 +39,7 @@ const AT = '2026-07-01T08:00:00Z'
 
 const overview = (status: Partial<LatestStatus> = {}): Overview => ({
   odometer_km: 41250, odometer_at: AT, has_data_in_range: true,
-  warnings_total: 0, warnings_in_range: 0, active_faults: 0, faults_seen: 0, unmapped_codes: 0, alerts_new: 0,
+  warnings_total: 0, warnings_in_range: 0, active_faults: 0, unconfirmed_faults: 0, faults_seen: 0, unmapped_codes: 0, alerts_new: 0,
   status: { at: AT, fuel_level_pct: 62, range_km: 410, tire_fl_kpa: 240, tire_fr_kpa: 238, tire_rl_kpa: 235, tire_rr_kpa: 236, ...status },
 })
 const door = (over: Partial<DoorPoint> = {}): DoorPoint => ({

@@ -1,4 +1,5 @@
 import { SourceNote } from '@frontend/components/SourceNote'
+import { FaultCount } from '@frontend/components/FaultCount'
 import { t, tr, useLang } from '@frontend/i18n'
 import { useEffect, type ReactNode } from 'react'
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
@@ -108,7 +109,7 @@ function Ready() {
         {tab('/', t('nav.overview'))}
         {tab('/trends', t('nav.trends'))}
         {tab('/alerts', <>{t('nav.alerts')}{o && o.alerts_new > 0 && <span className="count">{o.alerts_new}</span>}</>)}
-        {tab('/faults', <>{t('nav.faults')}{o && o.active_faults > 0 && <span className="count">{o.active_faults}</span>}</>)}
+        {tab('/faults', <>{t('nav.faults')}<FaultCount o={o} /></>)}
         <NavLink to="/more" className={moreActive ? 'active' : undefined}>{t('nav.more')}</NavLink>
         <ThemeCycleButton className="tab-theme" />
       </nav>

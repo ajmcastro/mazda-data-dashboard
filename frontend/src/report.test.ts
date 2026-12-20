@@ -147,3 +147,13 @@ describe('the rest', () => {
     expect(REPORT_FOOTER.join(' ')).toContain('Mazda does not publish them')
   })
 })
+
+describe('a fault whose unit did not answer (M85)', () => {
+  it('is said to be not confirmed, apart from the listed ones', () => {
+    const silent = fault({ dtc_code: 'P1200', active_in_latest_readout: false, unconfirmed: true, last_answer_at: '2026-06-20T10:00:00Z' })
+    const s = section(full({ faults: [silent, fault()] as never }), 'faults')!
+    expect(s.lines[0]).toContain('1 fault is listed')
+    expect(s.lines[1]).toBe('1 fault not confirmed: no answer to the latest read-out from ECM (last answer 20 Jun 2026).')
+    expect(s.table!.rows.map((r) => r[3])).toEqual(['listed', 'not confirmed'])
+  })
+})

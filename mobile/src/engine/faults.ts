@@ -10,19 +10,12 @@ const shaped = (rows: Record<string, unknown>[], fields: readonly string[]) => r
 
 export const dtcFrequency: Handler = async ({ con, range }) => {
   // Per fault: read-outs and first/last seen within the range. Faults still active in the latest
-  // read-out are always listed (that is a state), with all-time dates if not reported in the range.
+  // read-out are always listed (that is a state), with all-time dates if not reported in the range. So are those not
+  // confirmed: their unit did not answer that read-out (M85).
   const { sql, params } = range().clause('event_at')
   return shaped(
     await con.rows(
-      `WITH everything AS (
-                SELECT ecu, dtc_code, failure_type, any_value(ecu_title) AS ecu_title,
-                       any_value(title) AS title, any_value(severity) AS severity,
-                       min(event_at) AS first_seen, max(event_at) AS last_seen,
-                       min(odometer_km) AS first_odometer_km, max(odometer_km) AS last_odometer_km,
-                       bool_or(transaction_id = (SELECT transaction_id FROM v_dtc_headers
-                                                 ORDER BY copied_at DESC LIMIT 1)) AS active
-                FROM v_dtc_events GROUP BY ecu, dtc_code, failure_type),
-            inside AS (
+      `WITH inside AS (
                 SELECT ecu, dtc_code, failure_type, count(DISTINCT transaction_id) AS readouts,
                        min(event_at) AS first_seen, max(event_at) AS last_seen,
                        min(odometer_km) AS first_odometer_km, max(odometer_km) AS last_odometer_km
@@ -33,10 +26,10 @@ export const dtcFrequency: Handler = async ({ con, range }) => {
                    coalesce(i.last_seen, e.last_seen) AS last_seen,
                    coalesce(i.first_odometer_km, e.first_odometer_km) AS first_odometer_km,
                    coalesce(i.last_odometer_km, e.last_odometer_km) AS last_odometer_km,
-                   e.active AS active_in_latest_readout
-            FROM everything e LEFT JOIN inside i USING (ecu, dtc_code, failure_type)
-            WHERE i.readouts > 0 OR e.active
-            ORDER BY e.active DESC, last_seen DESC, e.ecu, e.dtc_code, e.failure_type`,
+                   e.active_in_latest_readout, e.unconfirmed, e.last_answer_at
+            FROM v_dtc_frequency e LEFT JOIN inside i USING (ecu, dtc_code, failure_type)
+            WHERE i.readouts > 0 OR e.active_in_latest_readout OR e.unconfirmed
+            ORDER BY e.active_in_latest_readout DESC, e.unconfirmed DESC, last_seen DESC, e.ecu, e.dtc_code, e.failure_type`,
       params,
     ),
     DTC_FREQUENCY,

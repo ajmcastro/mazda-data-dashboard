@@ -42,6 +42,7 @@ KIND_LABEL = {
     "rts": "status reports",
     "vis": "door reports",
     "alt": "alarm reports",
+    "rcr": "remote commands",
     "diag": "diagnostic reports",
     "obd": "trip logs",
 }
@@ -175,7 +176,14 @@ def _digest(data: bytes) -> str:
 def _snapshot(db: Path) -> dict:
     """What the summary compares: empty for a database that does not exist yet."""
     if not db.exists():
-        return {"day": None, "km": None, "active": [], "codes": [], "alert": 0}
+        return {
+            "day": None,
+            "km": None,
+            "active": [],
+            "unconfirmed": [],
+            "codes": [],
+            "alert": 0,
+        }
     con = duckdb.connect(str(db), read_only=True)
     try:
         day, km = con.execute(
@@ -183,9 +191,22 @@ def _snapshot(db: Path) -> dict:
         ).fetchone()
         active = con.execute(
             "SELECT DISTINCT dtc_code FROM v_dtc_events WHERE transaction_id = "
-            "(SELECT transaction_id FROM v_dtc_readout_summary ORDER BY event_at DESC, transaction_id LIMIT 1) "
+            "(SELECT transaction_id FROM v_dtc_readout_summary "
+            "ORDER BY copied_at DESC NULLS LAST, event_at DESC NULLS LAST, transaction_id LIMIT 1) "
             "ORDER BY 1"
         ).fetchall()
+        # faults whose unit did not answer that read-out (M85): neither appeared nor cleared. A database whose views
+        # are older than M85 does not say (it is rebuilt by this very load).
+        knows = con.execute(
+            "SELECT 1 FROM duckdb_views() WHERE view_name = 'v_unit_last_answer'"
+        ).fetchone()
+        unconfirmed = (
+            con.execute(
+                "SELECT DISTINCT dtc_code FROM v_dtc_frequency WHERE unconfirmed ORDER BY 1"
+            ).fetchall()
+            if knows
+            else []
+        )
         codes = con.execute(
             "SELECT DISTINCT code FROM v_warnings ORDER BY 1"
         ).fetchall()
@@ -203,6 +224,7 @@ def _snapshot(db: Path) -> dict:
         "day": day.isoformat() if day else None,
         "km": km,
         "active": [r[0] for r in active],
+        "unconfirmed": [r[0] for r in unconfirmed],
         "codes": [r[0] for r in codes],
         "alert": alert,
     }
@@ -331,8 +353,12 @@ def _import(model: Model, name: str, data: bytes, now: datetime) -> dict:
             if after["km"] is not None and before["km"] is not None
             else None
         ),
-        "faults_appeared": sorted(set(after["active"]) - set(before["active"])),
-        "faults_cleared": sorted(set(before["active"]) - set(after["active"])),
+        "faults_appeared": sorted(
+            set(after["active"]) - set(before["active"]) - set(before["unconfirmed"])
+        ),
+        "faults_cleared": sorted(
+            set(before["active"]) - set(after["active"]) - set(after["unconfirmed"])
+        ),
         "new_warning_codes": sorted(set(after["codes"]) - set(before["codes"])),
         "new_alerts": [c.title for c in created],
         "open_alerts": open_alerts,
