@@ -36,6 +36,20 @@ struct CarSummary: Codable, Hashable, Identifiable, Sendable {
   struct Notice: Codable, Hashable, Sendable {
     let id, tone, title: String
   }
+  /// A new alert, which the watch shows and acknowledges.
+  struct Alert: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    /// finds the alert again in a newer pack of the car
+    let key: String?
+    let tone, title: String
+    let detail: String?
+    let at: String
+  }
+  struct Drive: Codable, Hashable, Sendable {
+    let title: String
+    let detail: String?
+    let when: String
+  }
   struct Said: Codable, Hashable, Sendable {
     let status, oil: String
   }
@@ -47,14 +61,25 @@ struct CarSummary: Codable, Hashable, Identifiable, Sendable {
   let fuel: Fuel?
   let oil: Oil?
   let tires: Tires?
-  let alertsNew, faults: Int
+  var alertsNew: Int
+  let faults: Int
   let attention: [Notice]
+  var alerts: [Alert]
+  let drive: Drive?
   let said: Said
 
   var id: String { car.id }
 }
 
-/// The summaries of every car, and which one the app showed last, in the folder the app shares with its widgets.
+/// An acknowledgement made on the watch, on its way to the iPhone.
+struct WatchAck: Codable, Hashable, Sendable {
+  let car: String
+  let id: Int
+  let key: String?
+}
+
+/// The summaries of every car, and which one the app showed last, in the folder the app shares with its widgets (on
+/// the watch: the folder the watch app shares with its complications).
 struct SummaryShelf: Codable, Sendable {
   var cars: [CarSummary]
   var shown: String?

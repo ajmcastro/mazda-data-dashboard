@@ -4,10 +4,12 @@
  * reminders the device schedules from the forecasts: the events of the web's calendar file (`calendarEvents`), plus
  * one for data a month old. All words are the web's or in `i18n/pt/native.ts`.
  */
-import type { Forecast, Garage, TireForecast } from '@frontend/api/types'
+import type { Alert, Day, Forecast, Garage, TireForecast } from '@frontend/api/types'
+import { alertDetail, alertTitle } from '@frontend/alerttext'
+import { describe } from '@frontend/day'
 import { calendarEvents, dateSpan } from '@frontend/forecast'
 import { msg, tr, trn } from '@frontend/i18n'
-import { addDays, fmtDate, fmtNum } from '@frontend/lib'
+import { addDays, fmtDate, fmtDateTime, fmtNum } from '@frontend/lib'
 import { distanceLabel, distanceText, fmtDistance } from '@frontend/units'
 import type { Api } from '../src/engine/api'
 import type { Manifest } from '../src/engine/pack'
@@ -27,8 +29,54 @@ export interface CarSummary {
   faults: number
   /** what needs a look, most important first */
   attention: Notice[]
+  /** the new alerts, newest first (at most `WATCH_ALERTS`): the watch shows and acknowledges them */
+  alerts: WatchAlert[]
+  /** the newest drive or logged trip, in words */
+  drive: { title: string; detail: string | null; when: string } | null
   /** for Siri: the car in one sentence, and its oil change in one */
   said: { status: string; oil: string }
+}
+
+export interface WatchAlert {
+  id: number
+  /** stable across packs: an acknowledgement made on the watch finds the alert again in a newer pack */
+  key: string | null
+  tone: 'bad' | 'warn' | 'info'
+  title: string
+  detail: string | null
+  at: string
+}
+
+/** The watch shows the newest new alerts only: a few KB per car is the budget. */
+export const WATCH_ALERTS = 20
+
+const TONE: Record<string, WatchAlert['tone']> = { critical: 'bad', warning: 'warn', info: 'info' }
+
+async function newAlerts(api: Api): Promise<WatchAlert[]> {
+  const list = (await api.handle('GET', '/api/alerts?status=new')).body as Alert[]
+  return [...list]
+    .sort((a, b) => (b.occurred_at ?? '').localeCompare(a.occurred_at ?? '') || b.alert_id - a.alert_id)
+    .slice(0, WATCH_ALERTS)
+    .map((a) => ({
+      id: a.alert_id, key: a.dedup_key ?? null, tone: TONE[a.severity] ?? 'info',
+      title: alertTitle(a.title), detail: a.detail ? alertDetail(a.detail) : null, at: a.occurred_at ? fmtDateTime(a.occurred_at) : '',
+    }))
+}
+
+/** The newest drive between two status reports, or logged trip, looking back over the last days with anything. */
+async function newestDrive(api: Api): Promise<CarSummary['drive']> {
+  let date: string | undefined
+  for (let i = 0; i < 10; i++) {
+    const d = (await api.handle('GET', `/api/day${date ? `?date=${date}` : ''}`)).body as Day
+    const drive = [...d.entries].reverse().find((e) => e.kind === 'drive' || e.kind === 'obd_trip')
+    if (drive && d.date) {
+      const line = describe(drive)
+      return { title: line.title, detail: line.detail ?? null, when: fmtDate(d.date) }
+    }
+    if (!d.previous) return null
+    date = d.previous
+  }
+  return null
 }
 
 export async function carSummary(api: Api, manifest: Manifest): Promise<CarSummary> {
@@ -40,7 +88,8 @@ export async function carSummary(api: Api, manifest: Manifest): Promise<CarSumma
     const logs = card.figures[0]
     return {
       car: card.car, asOf: { day, text: day ? tr('as of {at}', { at: fmtDate(day) }) : tr('No data for this car yet.') }, stale: null,
-      odometer: null, fuel: null, oil: null, tires: null, alertsNew: 0, faults: 0, attention: [],
+      odometer: null, fuel: null, oil: null, tires: null, alertsNew: 0, faults: 0, attention: [], alerts: await newAlerts(api),
+      drive: day ? await newestDrive(api) : null,
       said: {
         status: logs ? tr('{car}: {what}.', { car: name, what: `${logs.value}, ${logs.sub}` }) : tr('No data for this car yet.'),
         oil: tr('{car} does not report an oil countdown.', { car: name }),
@@ -71,6 +120,8 @@ export async function carSummary(api: Api, manifest: Manifest): Promise<CarSumma
     alertsNew: g.alerts_new,
     faults: g.active_faults,
     attention: card.notices.filter((n) => n.tone === 'bad' || n.tone === 'warn'),
+    alerts: await newAlerts(api),
+    drive: await newestDrive(api),
     said: {
       status: tr('{car}, {date}: {facts}.', { car: name, date: day ? fmtDate(day) : '—', facts: facts.join(', ') }),
       oil: oil

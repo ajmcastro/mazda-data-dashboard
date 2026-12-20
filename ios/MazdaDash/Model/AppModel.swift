@@ -277,6 +277,36 @@ final class AppModel {
     }
   }
 
+  /// An alert acknowledged on the watch: found again by its key (the pack may be newer than the watch's summary), in the
+  /// engine of the car on screen, or else in the garage's engine. Both keep acknowledgements in the same folder.
+  func acknowledge(_ ack: WatchAck) async {
+    struct Open: Decodable {
+      let alert_id: Int
+      let dedup_key: String?
+    }
+    func find(in engine: CarEngine) async throws -> Int? {
+      let list = try JSONDecoder().decode([Open].self, from: try await engine.get("/api/alerts?status=new").body)
+      return list.first { ack.key != nil && $0.dedup_key == ack.key }?.alert_id ?? (ack.key == nil ? ack.id : nil)
+    }
+    guard packs.contains(where: { $0.id == ack.car }) else { return }
+    do {
+      if ack.car == current, phase == .ready {
+        if let id = try await find(in: engine) { await acknowledge(id) }
+        return
+      }
+      try await onGarage { [self] in
+        try await garageEngine.load(pack: store.pack(ack.car))
+        if let id = try await find(in: garageEngine) {
+          _ = try await garageEngine.request("POST", "/api/alerts/\(id)/acknowledge")
+        }
+      }
+      acknowledged += 1
+      await makeCards()
+    } catch {
+      problem = error.localizedDescription
+    }
+  }
+
   /// Shows the car as report `index` of the period had it; nil: the newest.
   func lookBack(to index: Int?) {
     let last = (carScreen?.reports.total ?? 1) - 1
@@ -343,7 +373,9 @@ final class AppModel {
       }
       guard key == cardsMade else { return }
       cards = made
-      try? SummaryShelf(cars: summaries, shown: current).write()
+      let shelf = SummaryShelf(cars: summaries, shown: current)
+      try? shelf.write()
+      WatchLink.shared.send(shelf)
       WidgetCenter.shared.reloadAllTimelines()
       if key.reminders { await Reminders.schedule(reminders) } else { await Reminders.clear() }
     } catch {

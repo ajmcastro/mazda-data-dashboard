@@ -38,5 +38,8 @@ BUNDLE_ID_PREFIX = com.yourname
   (`cars.json`, no VIN) and never run the engine. `Shared/` is compiled into the app and the widgets.
 - Reminders (Settings, off by default) and Siri ("How is my car", "Next oil change", "Open a car") come from the same
   summaries. The app group is registered by Xcode's automatic signing on the first device build.
+- `MazdaWatch/` and `MazdaWatchWidgets/`: the Apple Watch app and its complications. The iPhone sends them the cars'
+  summaries; alerts acknowledged on the watch come back to the iPhone. The watch app is inside the iPhone app and is
+  installed from the iPhone's Watch app.
 
 The app makes no network request, and only the synthetic demo packs are inside it.

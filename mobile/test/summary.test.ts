@@ -27,6 +27,11 @@ describe.skipIf(!existsSync(packOf('cx5'))).each(['cx5', 'cx60', 'mx5'])('%s', (
     expect(s.asOf.text).toMatch(/^as of /)
     expect(JSON.stringify(s)).not.toMatch(/SAMPLEVIN/)
     expect(s.said.status.startsWith(`${s.car.short}, `)).toBe(true)
+    // the watch gets the newest new alerts, each with the key that finds it again in a newer pack
+    expect(s.alerts.length).toBe(Math.min(s.alertsNew, 20))
+    expect(s.alerts.every((a) => a.key && a.title)).toBe(true)
+    expect(s.drive?.title).toMatch(/^(Drove|Logged a drive)/)
+    expect(JSON.stringify(s).length).toBeLessThan(16_000)
     // the CX-5 sample sends the oil countdown, the others do not
     expect(s.oil !== null).toBe(model === 'cx5')
     for (const lang of ['en', 'pt']) {

@@ -42,6 +42,8 @@
 				A10000000000000000001002 /* MazdaDashUITests */,
 				A10000000000000000002002 /* MazdaWidgets */,
 				A10000000000000000002003 /* Shared */,
+				A10000000000000000003003 /* MazdaWatch */,
+				A10000000000000000003004 /* MazdaWatchWidgets */,
 				A10000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -53,6 +55,8 @@
 				A10000000000000000000009 /* MazdaDashTests.xctest */,
 				A10000000000000000001001 /* MazdaDashUITests.xctest */,
 				A10000000000000000002001 /* MazdaWidgets.appex */,
+				A10000000000000000003001 /* MazdaWatch.app */,
+				A10000000000000000003002 /* MazdaWatchWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -65,10 +69,12 @@
 				A10000000000000000000016,
 				A10000000000000000000017,
 				A10000000000000000002011 /* Embed Foundation Extensions */,
+				A10000000000000000003016 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A10000000000000000003012,
 				A10000000000000000002008,
 			);
 			fileSystemSynchronizedGroups = (
@@ -137,6 +143,8 @@
 				A10000000000000000000005 /* MazdaDashTests */,
 				A10000000000000000001010 /* MazdaDashUITests */,
 				A10000000000000000002010 /* MazdaWidgets */,
+				A10000000000000000003030 /* MazdaWatch */,
+				A10000000000000000003031 /* MazdaWatchWidgets */,
 			);
 		};
 		A10000000000000000000017 = {
@@ -371,6 +379,74 @@
 			name = MazdaWidgets;
 			productName = MazdaWidgets;
 			productReference = A10000000000000000002001 /* MazdaWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A10000000000000000003001 /* MazdaWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MazdaWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000003002 /* MazdaWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MazdaWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A10000000000000000003003 /* MazdaWatch */ = {isa = PBXFileSystemSynchronizedRootGroup; path = MazdaWatch; sourceTree = "<group>"; };
+		A10000000000000000003004 /* MazdaWatchWidgets */ = {isa = PBXFileSystemSynchronizedRootGroup; path = MazdaWatchWidgets; sourceTree = "<group>"; };
+		A10000000000000000003005 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000003006 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000003007 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000003008 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000003009 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000003010 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = ( ); runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000003011 = {isa = PBXContainerItemProxy; containerPortal = A10000000000000000000001; proxyType = 1; remoteGlobalIDString = A10000000000000000003030; remoteInfo = MazdaWatch; };
+		A10000000000000000003012 = {isa = PBXTargetDependency; target = A10000000000000000003030 /* MazdaWatch */; targetProxy = A10000000000000000003011; };
+		A10000000000000000003013 = {isa = PBXContainerItemProxy; containerPortal = A10000000000000000000001; proxyType = 1; remoteGlobalIDString = A10000000000000000003031; remoteInfo = MazdaWatchWidgets; };
+		A10000000000000000003014 = {isa = PBXTargetDependency; target = A10000000000000000003031 /* MazdaWatchWidgets */; targetProxy = A10000000000000000003013; };
+		A10000000000000000003015 /* MazdaWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A10000000000000000003001 /* MazdaWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000003016 /* Embed Watch Content */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = "$(CONTENTS_FOLDER_PATH)/Watch"; dstSubfolderSpec = 16; files = ( A10000000000000000003015 /* MazdaWatch.app in Embed Watch Content */, ); name = "Embed Watch Content"; runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000003017 /* MazdaWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000003002 /* MazdaWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A10000000000000000003018 /* Embed Foundation Extensions */ = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = ( A10000000000000000003017 /* MazdaWatchWidgets.appex in Embed Foundation Extensions */, ); name = "Embed Foundation Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+		A10000000000000000003020 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_ENTITLEMENTS = MazdaWatch.entitlements; INFOPLIST_FILE = "Watch-Info.plist"; INFOPLIST_KEY_CFBundleDisplayName = "Mazda Data"; INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(BUNDLE_ID_PREFIX).mazdadash"; INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).mazdadash.watchkitapp"; PRODUCT_NAME = "MazdaWatch"; SKIP_INSTALL = YES; SDKROOT = watchos; WATCHOS_DEPLOYMENT_TARGET = 27.0; TARGETED_DEVICE_FAMILY = 4; SUPPORTED_PLATFORMS = "watchos watchsimulator"; }; name = Debug; };
+		A10000000000000000003021 /* Release */ = {isa = XCBuildConfiguration; buildSettings = { ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon; CODE_SIGN_ENTITLEMENTS = MazdaWatch.entitlements; INFOPLIST_FILE = "Watch-Info.plist"; INFOPLIST_KEY_CFBundleDisplayName = "Mazda Data"; INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(BUNDLE_ID_PREFIX).mazdadash"; INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp = NO; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks"; PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).mazdadash.watchkitapp"; PRODUCT_NAME = "MazdaWatch"; SKIP_INSTALL = YES; SDKROOT = watchos; WATCHOS_DEPLOYMENT_TARGET = 27.0; TARGETED_DEVICE_FAMILY = 4; SUPPORTED_PLATFORMS = "watchos watchsimulator"; }; name = Release; };
+		A10000000000000000003022 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_ENTITLEMENTS = MazdaWatchWidgets.entitlements; INFOPLIST_FILE = "WatchWidgets-Info.plist"; INFOPLIST_KEY_CFBundleDisplayName = "Mazda Data"; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"; PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).mazdadash.watchkitapp.widgets"; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SDKROOT = watchos; WATCHOS_DEPLOYMENT_TARGET = 27.0; TARGETED_DEVICE_FAMILY = 4; SUPPORTED_PLATFORMS = "watchos watchsimulator"; }; name = Debug; };
+		A10000000000000000003023 /* Release */ = {isa = XCBuildConfiguration; buildSettings = { CODE_SIGN_ENTITLEMENTS = MazdaWatchWidgets.entitlements; INFOPLIST_FILE = "WatchWidgets-Info.plist"; INFOPLIST_KEY_CFBundleDisplayName = "Mazda Data"; LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"; PRODUCT_BUNDLE_IDENTIFIER = "$(BUNDLE_ID_PREFIX).mazdadash.watchkitapp.widgets"; PRODUCT_NAME = "$(TARGET_NAME)"; SKIP_INSTALL = YES; SDKROOT = watchos; WATCHOS_DEPLOYMENT_TARGET = 27.0; TARGETED_DEVICE_FAMILY = 4; SUPPORTED_PLATFORMS = "watchos watchsimulator"; }; name = Release; };
+		A10000000000000000003024 = {isa = XCConfigurationList; buildConfigurations = ( A10000000000000000003020 /* Debug */, A10000000000000000003021 /* Release */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A10000000000000000003025 = {isa = XCConfigurationList; buildConfigurations = ( A10000000000000000003022 /* Debug */, A10000000000000000003023 /* Release */, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		A10000000000000000003030 /* MazdaWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000003024;
+			buildPhases = (
+				A10000000000000000003005,
+				A10000000000000000003006,
+				A10000000000000000003007,
+				A10000000000000000003018 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A10000000000000000003014,
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000003003 /* MazdaWatch */,
+				A10000000000000000002003 /* Shared */,
+			);
+			name = MazdaWatch;
+			productName = MazdaWatch;
+			productReference = A10000000000000000003001 /* MazdaWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A10000000000000000003031 /* MazdaWatchWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A10000000000000000003025;
+			buildPhases = (
+				A10000000000000000003008,
+				A10000000000000000003009,
+				A10000000000000000003010,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000003004 /* MazdaWatchWidgets */,
+				A10000000000000000002003 /* Shared */,
+			);
+			name = MazdaWatchWidgets;
+			productName = MazdaWatchWidgets;
+			productReference = A10000000000000000003002 /* MazdaWatchWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 	};
