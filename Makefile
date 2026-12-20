@@ -1,4 +1,4 @@
-.PHONY: map-download map-fonts models migrate-models codes-export codes-import car-mesh car-mesh-inspect compat setup profile ingest model timezone unmapped screenshots alerts reset-db api web dev types test lint format clean sample-data demo-ingest demo audit mobile-pack mobile-demo-pack mobile-demo-pack-3d mobile-install mobile-dev mobile-build mobile-golden mobile-golden-real mobile-test mobile-typecheck
+.PHONY: map-download map-fonts models migrate-models codes-export codes-import car-mesh car-mesh-inspect compat setup profile ingest model timezone unmapped screenshots alerts reset-db api web dev types test lint format clean sample-data demo-ingest demo audit mobile-pack mobile-demo-pack mobile-demo-pack-3d mobile-install mobile-dev mobile-build mobile-golden mobile-golden-real mobile-test mobile-typecheck ios-duckdb ios-engine ios-demo ios-build ios-test ios-test-device ios-measure
 
 # ---- car models (PLAN.md M21-M28) ----
 # MODEL=cx60 acts on one model (ids are listed in config/models.yaml). Without it, ingest acts on every model and
@@ -182,6 +182,60 @@ mobile-typecheck: mobile/node_modules
 
 mobile-test: mobile/node_modules mobile-golden mobile-typecheck
 	cd mobile && npm test
+
+# ---- native apps (ios/, PLAN.md M86-M95): need Xcode; the web apps need none of this ----
+# To install on a device, put your team in ios/Local.xcconfig first (see ios/Config.xcconfig).
+IOS_SIM ?= platform=iOS Simulator,name=iPhone 18 Pro Max
+IOS_XCODE = xcodebuild -project ios/MazdaDash.xcodeproj -scheme MazdaDash -derivedDataPath ios/.build/xcode
+IOS_DUCKDB = ios/CarEngine/Frameworks/DuckDB.xcframework
+IOS_APP = ios/.build/xcode/Build/Products/Release-iphoneos/MazdaDash.app
+
+# DuckDB as a framework, built from its released source: once, and again after changing the version in the script
+ios-duckdb:
+	scripts/build_duckdb_ios.sh
+
+$(IOS_DUCKDB):
+	scripts/build_duckdb_ios.sh
+
+# The phone app's data engine as one script for the native app (after a change in mobile/src/engine/ or views.sql)
+ios-engine: mobile/node_modules
+	cd mobile && node native/build.mjs ../ios/CarEngine/Sources/CarEngine/Resources/engine.js
+
+# The synthetic demo packs, the only data inside the app
+ios-demo: mobile-demo-pack
+	mkdir -p ios/MazdaDash/Demo
+	cp mobile/public/demo-*.cx5pack ios/MazdaDash/Demo/
+
+# Everything Xcode needs, then a build for the simulator; after this ios/MazdaDash.xcodeproj also opens in Xcode
+ios-build: $(IOS_DUCKDB) ios-engine ios-demo
+	$(IOS_XCODE) -destination '$(IOS_SIM)' -quiet build
+	python3 scripts/check_ios_texts.py
+
+# The native engine must answer like the Python API (the goldens of mobile-test), in the simulator
+ios-test: $(IOS_DUCKDB) ios-engine ios-demo mobile-golden
+	mkdir -p ios/MazdaDashTests/Contract
+	for m in $$(cd backend && uv run python -m mazda_dash.models ids); do \
+	  cp mobile/contract/$$m/golden.json ios/MazdaDashTests/Contract/$$m-golden.json && \
+	  cp mobile/contract/$$m/sample.cx5pack ios/MazdaDashTests/Contract/$$m-sample.cx5pack || exit 1; done
+	$(IOS_XCODE) -destination '$(IOS_SIM)' -quiet test
+
+# AR on a real device (the simulator has none): opens and closes it for every car on the device and takes pictures of
+# each step, into ios/.build/room.xcresult. The pictures show what the camera sees: delete them afterwards.
+# Turn on Do Not Disturb on the device first: the test taps the screen, and a notification could get a tap.
+# It leaves the slower debug build on the device: make ios-measure puts the fast one back.
+ios-test-device: $(IOS_DUCKDB) ios-engine ios-demo
+	@test -n "$(DEVICE)" || { echo "which device? make ios-test-device DEVICE=<udid>"; exit 1; }
+	@test ! -e ios/.build/room.xcresult || { echo "delete ios/.build/room.xcresult first"; exit 1; }
+	$(subst -scheme MazdaDash,-scheme MazdaDashUI,$(IOS_XCODE)) -destination 'id=$(DEVICE)' -allowProvisioningUpdates -resultBundlePath ios/.build/room.xcresult -quiet test
+
+# Install on a connected, unlocked iPhone or iPad and print how fast it is, on demo data: make ios-measure
+# DEVICE=<udid> (listed by `xcrun devicectl list devices`)
+ios-measure: $(IOS_DUCKDB) ios-engine ios-demo
+	@test -n "$(DEVICE)" || { echo "which device? make ios-measure DEVICE=<udid>"; exit 1; }
+	$(IOS_XCODE) -configuration Release -destination 'id=$(DEVICE)' -allowProvisioningUpdates -quiet build
+	xcrun devicectl device install app --device "$(DEVICE)" $(IOS_APP) >/dev/null
+	xcrun devicectl device process launch --console --terminate-existing --device "$(DEVICE)" \
+	  "$$(defaults read "$(CURDIR)/$(IOS_APP)/Info" CFBundleIdentifier)" --measure
 
 # Re-take the README screenshots from the synthetic demo data (needs Google Chrome; starts and stops its own
 # servers on :8000, :5173 and :5174, so stop `make dev` first). Set CHROME_PATH if Chrome is elsewhere.

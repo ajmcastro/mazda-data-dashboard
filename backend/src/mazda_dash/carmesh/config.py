@@ -8,7 +8,8 @@ project. A strict loader, like the other configuration files: an unknown key, pa
     unit_m: 0.001                        # metres per source unit
     budget: 150000                       # triangles at most in car.glb
     hide: [interior, plate]              # pieces left out
-    tones: {glass: [windshield]}         # a colour for whole pieces (otherwise from the material's name)
+    tones: {glass: [windshield]}         # a colour for pieces, or for loose parts of one as under `parts`
+                                         # (otherwise from the material's name)
     parts:                               # the parts the dashboard shows a state for
       door_front_left: [front_left_door] # whole pieces...
       wheel_fl:                          # ...or the loose parts of a piece whose centre is inside a box
@@ -60,7 +61,7 @@ class MeshConfig:
     unit_m: float
     budget: int
     hide: tuple[str, ...] = ()
-    tones: dict[str, tuple[str, ...]] = field(default_factory=dict)
+    tones: dict[str, tuple[Pick, ...]] = field(default_factory=dict)
     parts: dict[str, tuple[Pick, ...]] = field(default_factory=dict)
 
     @property
@@ -69,9 +70,7 @@ class MeshConfig:
 
     def pieces_named(self) -> set[str]:
         named = set(self.hide)
-        for names in self.tones.values():
-            named.update(names)
-        for picks in self.parts.values():
+        for picks in (*self.tones.values(), *self.parts.values()):
             named.update(p.piece for p in picks)
         return named
 
@@ -83,7 +82,7 @@ class MeshConfig:
             "unit_m": self.unit_m,
             "budget": self.budget,
             "hide": list(self.hide),
-            "tones": {k: list(v) for k, v in self.tones.items()},
+            "tones": {k: [p.as_dict() for p in v] for k, v in self.tones.items()},
             "parts": {k: [p.as_dict() for p in v] for k, v in self.parts.items()},
         }
 
@@ -125,6 +124,38 @@ def _names(path: Path, where: str, value) -> tuple[str, ...]:
     if not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
         raise MeshConfigError(f"{path}: {where} must be a list of piece names")
     return tuple(value)
+
+
+def _picks(path: Path, where: str, picks) -> tuple[Pick, ...]:
+    """Piece names, or {piece, box, faces} for some of a piece."""
+    if not isinstance(picks, list) or not picks:
+        raise MeshConfigError(f"{path}: {where} must be a list of pieces")
+    out = []
+    for i, p in enumerate(picks):
+        here = f"{where}[{i}]"
+        if isinstance(p, str) and p:
+            out.append(Pick(p))
+        elif isinstance(p, dict) and set(p) <= {"piece", "box", "faces"}:
+            names = p.get("piece")
+            names = [names] if isinstance(names, str) else names
+            if (
+                not isinstance(names, list)
+                or not names
+                or not all(isinstance(n, str) and n for n in names)
+            ):
+                raise MeshConfigError(
+                    f"{path}: {here}.piece must be a piece name or a list of them"
+                )
+            faces = p.get("faces", False)
+            if not isinstance(faces, bool):
+                raise MeshConfigError(f"{path}: {here}.faces must be true or false")
+            box = _box(path, here, p.get("box"))
+            out.extend(Pick(n, box, faces) for n in names)
+        else:
+            raise MeshConfigError(
+                f"{path}: {here} must be a piece name or {{piece, box}}"
+            )
+    return tuple(out)
 
 
 def load_mesh_config(folder: Path) -> MeshConfig:
@@ -196,13 +227,13 @@ def load_mesh_config(folder: Path) -> MeshConfig:
     tones_raw = data.get("tones", {}) or {}
     if not isinstance(tones_raw, dict):
         raise MeshConfigError(f"{path}: tones must be a mapping of tone to piece names")
-    tones: dict[str, tuple[str, ...]] = {}
-    for tone, names in tones_raw.items():
+    tones: dict[str, tuple[Pick, ...]] = {}
+    for tone, picks in tones_raw.items():
         if tone not in TONES:
             raise MeshConfigError(
                 f"{path}: tones: {tone!r} is not one of {', '.join(TONES)}"
             )
-        tones[tone] = _names(path, f"tones.{tone}", names)
+        tones[tone] = _picks(path, f"tones.{tone}", picks)
 
     parts_raw = data.get("parts", {}) or {}
     if not isinstance(parts_raw, dict):
@@ -213,36 +244,7 @@ def load_mesh_config(folder: Path) -> MeshConfig:
             raise MeshConfigError(
                 f"{path}: parts: {part!r} is not one of {', '.join(MESH_PARTS)}"
             )
-        if not isinstance(picks, list) or not picks:
-            raise MeshConfigError(f"{path}: parts.{part} must be a list of pieces")
-        out = []
-        for i, p in enumerate(picks):
-            where = f"parts.{part}[{i}]"
-            if isinstance(p, str) and p:
-                out.append(Pick(p))
-            elif isinstance(p, dict) and set(p) <= {"piece", "box", "faces"}:
-                names = p.get("piece")
-                names = [names] if isinstance(names, str) else names
-                if (
-                    not isinstance(names, list)
-                    or not names
-                    or not all(isinstance(n, str) and n for n in names)
-                ):
-                    raise MeshConfigError(
-                        f"{path}: {where}.piece must be a piece name or a list of them"
-                    )
-                faces = p.get("faces", False)
-                if not isinstance(faces, bool):
-                    raise MeshConfigError(
-                        f"{path}: {where}.faces must be true or false"
-                    )
-                box = _box(path, where, p.get("box"))
-                out.extend(Pick(n, box, faces) for n in names)
-            else:
-                raise MeshConfigError(
-                    f"{path}: {where} must be a piece name or {{piece, box}}"
-                )
-        parts[part] = tuple(out)
+        parts[part] = _picks(path, f"parts.{part}", picks)
 
     # a whole piece in two places is a mistake (a box may share a piece between parts: the doors of one skin)
     whole: dict[str, str] = {}
@@ -260,8 +262,8 @@ def load_mesh_config(folder: Path) -> MeshConfig:
                 f"{path}: {p!r} is both hidden and part of {whole[p]}"
             )
     seen: dict[str, str] = {}
-    for tone, names in tones.items():
-        for n in names:
+    for tone, picks in tones.items():
+        for n in (p.piece for p in picks if p.box is None):
             if n in seen:
                 raise MeshConfigError(
                     f"{path}: {n!r} is given two tones ({seen[n]}, {tone})"

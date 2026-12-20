@@ -152,7 +152,7 @@ describe('the 3D code stays out of the first chunk', () => {
       return statSync(path).isDirectory() ? walk(path) : /\.tsx?$/.test(name) ? [path] : []
     })
   const files = walk(src).map((path) => ({ rel: relative(src, path), text: readFileSync(path, 'utf8') }))
-  const HEAVY = ['car3d/scene.ts', 'car3d/Car3D.tsx']
+  const HEAVY = ['car3d/build.ts', 'car3d/scene.ts', 'car3d/Car3D.tsx']
 
   it('only the scene files import three', () => {
     const importers = files.filter((f) => /from\s+'three(\/[^']*)?'/.test(f.text)).map((f) => f.rel)
@@ -162,7 +162,7 @@ describe('the 3D code stays out of the first chunk', () => {
 
   it('nothing outside car3d/ imports the scene files statically', () => {
     for (const f of files.filter((x) => !x.rel.startsWith('car3d/'))) {
-      expect(f.text, f.rel).not.toMatch(/^import\s[^\n]*car3d\/(scene|Car3D)'/m)
+      expect(f.text, f.rel).not.toMatch(/^import\s[^\n]*car3d\/(build|scene|Car3D)'/m)
     }
     const panel = files.find((f) => f.rel === 'components/CarPanel.tsx')!
     expect(panel.text).toMatch(/lazy\(\(\) => import\('\.\.\/car3d\/Car3D'\)\)/)

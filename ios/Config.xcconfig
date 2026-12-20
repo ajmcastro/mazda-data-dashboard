@@ -1,0 +1,6 @@
+// Settings of every target. Who signs is not in the repository: put yours in ios/Local.xcconfig (gitignored):
+//   DEVELOPMENT_TEAM = ABCDE12345
+//   BUNDLE_ID_PREFIX = com.yourname
+BUNDLE_ID_PREFIX = org.example
+DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"

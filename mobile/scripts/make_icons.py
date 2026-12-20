@@ -1,6 +1,7 @@
 """Draws the app icons (the dashboard logo: red gauge arc, needle, hub on graphite). No dependencies.
 
-    python3 scripts/make_icons.py        # writes public/icon-{180,192,512}.png and icon-maskable-512.png
+    python3 scripts/make_icons.py        # writes public/icon-{180,192,512}.png, icon-maskable-512.png and the
+                                         # native app's icon (ios/, M87)
 
 The logo box (32 x 32, same as the favicon) is scaled into the middle 62 % so a round or rounded-square
 mask never cuts it.
@@ -74,4 +75,6 @@ out = Path(__file__).resolve().parent.parent / "public"
 for size in (180, 192, 512):
     (out / f"icon-{size}.png").write_bytes(icon(size, 0.62))
 (out / "icon-maskable-512.png").write_bytes(icon(512, 0.5))  # full-bleed background, logo well inside the safe zone
-print("icons written to", out)
+native = out.parent.parent / "ios/MazdaDash/Assets.xcassets/AppIcon.appiconset/icon-1024.png"
+native.write_bytes(icon(1024, 0.74))  # iOS rounds the corners itself
+print("icons written to", out, "and", native)

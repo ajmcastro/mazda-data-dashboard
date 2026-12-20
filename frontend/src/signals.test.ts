@@ -71,7 +71,7 @@ describe('the table of documented values', () => {
   })
 
   it('has a Portuguese label for every label of every platform file', () => {
-    const labels = readdirSync(platforms).flatMap((p) =>
+    const labels = readdirSync(platforms, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).flatMap((p) =>
       [...readFileSync(join(platforms, p, 'signal_values.yaml'), 'utf8').replace(/^\s*#.*$/gm, '').matchAll(/label: ("[^"]*"|[^,}]+)/g)].map((x) => x[1].replace(/^"|"$/g, '').trim()),
     )
     expect(labels.length).toBeGreaterThan(40)

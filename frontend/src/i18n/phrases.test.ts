@@ -8,7 +8,7 @@ import { PHRASES } from './pt/index'
 afterEach(() => setLang('en'))
 
 const here = fileURLToPath(new URL('.', import.meta.url))
-const roots = [join(here, '..'), join(here, '../../../mobile/src')]
+const roots = [join(here, '..'), join(here, '../../../mobile/src'), join(here, '../../../mobile/native')]
 const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)

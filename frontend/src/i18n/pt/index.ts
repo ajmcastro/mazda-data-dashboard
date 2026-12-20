@@ -29,6 +29,7 @@ import { VOLTAGE } from './voltage'
 import { MONTH } from './month'
 import { SIGNALS } from './signals'
 import { OBD } from './obd'
+import { NATIVE } from './native'
 
 export const PHRASES: Record<string, string> = {
   ...COMMON,
@@ -59,4 +60,5 @@ export const PHRASES: Record<string, string> = {
   ...MONTH,
   ...SIGNALS,
   ...OBD,
+  ...NATIVE,
 }

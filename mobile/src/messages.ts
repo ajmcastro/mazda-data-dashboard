@@ -16,6 +16,7 @@ export const FIXED = [
   msg('This data pack does not say which car model it holds. Export it again with make mobile-pack.'),
   msg('Cannot open the storage of this browser'),
   msg('Storage failed'),
+  msg('The 3D model in this data pack cannot be read.'),
 ]
 
 type Pattern = [RegExp, (m: RegExpExecArray) => string]

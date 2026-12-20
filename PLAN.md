@@ -2,7 +2,7 @@
 
 Personal dashboard to analyse the data Mazda exported for my cars (a CX-5, and a CX-60 and an MX-5 set up the same way), with alerts for relevant events. The files in `data/` are described in [docs/data-dictionary.md](docs/data-dictionary.md); how to use the app is in [README.md](README.md); [CLAUDE.md](CLAUDE.md) is the tour of the code. The repo is meant to be open-sourced, so privacy and reproducibility were designed in from the start.
 
-**Status: M1–M85 are done except M28** (adapting to a real CX-60 export: on hold until there is one): the Mac dashboard (M1–M11), the offline iPhone app (M12–M16, live on GitHub Pages and tested on a real iPhone), four features built from the car's own signals (M17 next oil change, M18 the car's own warnings, M19 tire reading time, M20 warning-lamp flags), several car models (M21–M27), comparing cars and periods and the estimated fuel cost (M29–M34), more from the data already loaded (M35 when the car is used, M36 fault context, M37 who rides), the car in 3D (M38–M41 the status view on the Mac and the phone, M42–M44 each car's own shape traced from the owner's photos), eighteen milestones of "more value from the same data" (M45–M62: units, data health, fill-ups, the driving pattern, the day page, a service log, the tire leak and maintenance forecasts, import from the dashboard, a report for the workshop, six follow-ups of the 3D car, code description packs, and Portuguese as a second language), and nine milestones that learn from the data (**M63–M71**: warning episodes, unusual status reports, consumption change points, driving routines, fault comeback, battery voltage in the freeze frames, tire pressure by time of day (checked; no adjustment needed), fill-up matching, and a monthly forecast with ranges; "Learning from the data"). **M74** added trip logs from an OBD adapter ("Trip logs from an OBD adapter"); **M75–M77** a car known only from its logs (the CX-60's first logs), the MX-5 as a third model and the MX-5 in 3D ("Cars known from their trip logs, and the MX-5"). Other ideas are under "Ideas not built". This file keeps the design decisions and the plan each milestone was built from, with an "as built" note where the result differs; it is a design log, so some sections describe the plan in the future tense before the "as built" note that follows them.
+**Status: M1–M85 are done except M28** (adapting to a real CX-60 export: on hold until there is one): the Mac dashboard (M1–M11), the offline iPhone app (M12–M16, live on GitHub Pages and tested on a real iPhone), four features built from the car's own signals (M17 next oil change, M18 the car's own warnings, M19 tire reading time, M20 warning-lamp flags), several car models (M21–M27), comparing cars and periods and the estimated fuel cost (M29–M34), more from the data already loaded (M35 when the car is used, M36 fault context, M37 who rides), the car in 3D (M38–M41 the status view on the Mac and the phone, M42–M44 each car's own shape traced from the owner's photos), eighteen milestones of "more value from the same data" (M45–M62: units, data health, fill-ups, the driving pattern, the day page, a service log, the tire leak and maintenance forecasts, import from the dashboard, a report for the workshop, six follow-ups of the 3D car, code description packs, and Portuguese as a second language), and nine milestones that learn from the data (**M63–M71**: warning episodes, unusual status reports, consumption change points, driving routines, fault comeback, battery voltage in the freeze frames, tire pressure by time of day (checked; no adjustment needed), fill-up matching, and a monthly forecast with ranges; "Learning from the data"). **M74** added trip logs from an OBD adapter ("Trip logs from an OBD adapter"); **M75–M77** a car known only from its logs (the CX-60's first logs), the MX-5 as a third model and the MX-5 in 3D ("Cars known from their trip logs, and the MX-5"). **M86–M95** (native apps for iPhone, iPad and Apple Watch, next to the web app) are planned; M86 (the foundation), M87 (the app's shell: packs, several cars, All cars and Overview) M88 (the car in 3D) and M89 (the daily pages) are done ("Native apps for iPhone, iPad and Apple Watch"). Other ideas are under "Ideas not built". This file keeps the design decisions and the plan each milestone was built from, with an "as built" note where the result differs; it is a design log, so some sections describe the plan in the future tense before the "as built" note that follows them.
 
 > **Correction (8 Dec 2026, M78):** the owner's CX-60 is a **diesel mild hybrid** (e-Skyactiv D, 48 V battery), not a plug-in. Lines in this file written earlier that call it a plug-in hybrid or a PHEV are kept as written (this file is a design log); the app's cautions were reworded in M78.
 
@@ -2358,6 +2358,175 @@ Two things the CX-5's export of 20 Dec 2026 (records of 3–13 Dec) showed: the 
 - **The sentence** became "1 fault not confirmed: no answer to the latest read-out from ECM (last answer 22 Nov 2026)", which also works for several units. The menu shows the number apart, outlined and with a question mark.
 - **The import summary** would have said "no longer in the latest fault read-out" of such a fault: it now leaves it out.
 - **A command's key** also has its status, so an acknowledgement and the answer registered in the same second are both kept. An event time that does not end in `Z` is left empty: DuckDB drops any other offset without a word.
+
+## Native apps for iPhone, iPad and Apple Watch (M86–M95, started)
+
+### Goal
+
+A native iOS app for the owner's iPhone 18 Pro Max and 11" iPad Pro (M5), and an app for the Apple Watch Ultra 4, **in addition to** the Mac dashboard and the offline web app, which stay as they are and keep being deployed the same way. What native should add: a better-looking and smoother app, opening a data pack straight from AirDrop, widgets, reminders, and the watch.
+
+### What was checked before planning (20 Dec 2026)
+
+- **Tools:** Xcode 27.3 with the iOS and watchOS 27.3 SDKs, and simulators for all three devices. Missing: the Mac has no code-signing identity and `devicectl` lists no real device, so nothing can be installed on the real devices yet (see "Before M86").
+- **The phone app's engine can be reused as it is.** `mobile/src/engine/` has no UI and imports only `apache-arrow` (the result format) and `fflate` (unzip). A prototype on the Mac bundled it (185 KB), ran it in **JavaScriptCore** (the JavaScript engine built into iOS) with **native DuckDB 2.0.0** doing the SQL, and replayed the goldens: **1,901 of 1,901 answers equal to the Python API's** (CX-5 570, CX-60 563, MX-5 768). It needed two small pieces: rows as JSON instead of Arrow, and a stand-in for `URL` / `URLSearchParams`.
+- **Speed (on the Mac):** a pack loads in about 0.2 s; the median answer took 10 ms (CX-5, CX-60) and 67 ms (MX-5), the slowest about 0.5 s (`/api/garage`, `/api/day`). Without the JIT, which iOS does not give to apps, it was about 5% slower at most: the time is in the SQL.
+- **DuckDB has an official Swift package** (`duckdb/duckdb-swift`) that compiles Parquet and ICU (time zones) in, the two extensions the app needs. Its recent tags are development versions.
+- **Not checked yet, and the reason M86 comes first:** building that package for iOS, its effect on the app's size, and the speed on the real devices. The prototype used DuckDB through Python, not the Swift package.
+
+### Decisions (proposed)
+
+| Topic | Choice | Why |
+|---|---|---|
+| Interface | **SwiftUI**, Swift Charts, RealityKit for the 3D car | The point of going native. A web view around the existing app would add little to what the home-screen app already does |
+| Database | **DuckDB 2.0.0** (the version of the backend), built from its released source as a framework: `make ios-duckdb` (changed in M86; the plan was the `duckdb-swift` package) | That package has development versions only, see "M86 as built" |
+| Data and maths | **The existing TypeScript engine in JavaScriptCore over native DuckDB** | No third copy of the API. A new route or a change in `views.sql` is mirrored once, as today, and reaches both phone apps. Porting it to Swift would mean mirroring about 3,800 lines by hand for ever |
+| Wording | The pure modules of `frontend/src` (`car.ts`, `day.ts`, `forecast.ts`, `i18n/`…) in the same bundle | English, Portuguese, units and the neutrality rules keep one source. Swift gets finished sentences and figures |
+| What is written twice | **The screens.** A new page or panel on the Mac needs a SwiftUI view to appear in the native app | The real running cost of this project; nothing avoids it. The native app may lag behind, and says nothing wrong when it does |
+| Folder | `ios/`: one Xcode project with the app (iPhone and iPad), widgets, the watch app and the watch widgets | Nothing in `backend/`, `frontend/` or `mobile/` depends on it |
+| What Swift receives | **Whole screens** from the shared TypeScript (`mobile/native/screens.ts`): finished texts and the few numbers to draw (changed in M87; the plan was generated types of the API) | Swift decides and words nothing, and needs no types of the API |
+| System version | iOS, iPadOS and watchOS 27 | The owner's devices only; no work for older ones |
+| Getting data in | The same `.cx5pack`; the app registers the file type, so AirDrop opens it directly | No new format and no server. A pack made for the web app works |
+| Data on the device | App storage with iOS file protection, left out of device backups; no request to any host | The promise of the web app stays |
+| The watch | No database: the iPhone sends it a small summary per car (a few KB, **without the VIN**) | It then works with the iPhone out of reach |
+| Installation | From Xcode to the owner's devices. Not the App Store | Personal app, with Mazda's name. TestFlight is possible later, but its builds expire after 90 days |
+| Signing | Team id and bundle id prefix in a git-ignored `ios/Local.xcconfig` | The repository is public |
+
+**The limit to keep in mind:** the data is as new as the last export or trip log. Widgets and the watch therefore always show the date of the figures ("as of 18 Dec"), and nothing claims to be live: no "locked now", no live tire pressure.
+
+### What each device gets
+
+**iPhone**
+- All cars and an Overview built around the 3D car, which turns with the finger and is tapped part by part; haptics on the charts and on the time slider.
+- AirDrop a pack and it opens, with a summary of what changed.
+- Widgets (Home Screen, Lock Screen, StandBy): next oil change, open alerts, fuel and range at the last report, a car card.
+- Reminders scheduled on the device, without a server: the oil forecast's dates, the mileage year, "no new data for 30 days".
+- Siri, Shortcuts and Spotlight: "When is the CX-5's next oil change?", open a car or a day.
+- AR: the 3D car at real size on the driveway.
+
+**iPad**
+- A sidebar, and two or three columns: faults next to their detail, a day's list next to the car at that moment, two cars side by side.
+- Keyboard shortcuts and pointer, several windows, drag a pack in from Files, the workshop report as a PDF to share or print.
+
+**Apple Watch**
+- Complications and Smart Stack: distance and date to the next oil change, open alerts, fuel at the last report.
+- One card per car, the Digital Crown to change car; tires, oil, alerts, the newest drive.
+- Read and acknowledge an alert; the iPhone gets it.
+- **Log a fill-up at the pump** (litres and amount with the Crown) and a service note by dictation, also from the Action button. Today these mean editing a YAML file on the Mac, so this is the watch's most useful feature.
+
+### Milestones
+
+Each one ends with something that runs. The order puts the risk first, then daily use, then the watch, then completeness.
+
+| # | Milestone | Done when |
+|---|---|---|
+| **M86** | **Foundation, and go or no-go.** `ios/` project, DuckDB package pinned, engine bundle (`make ios-engine`), golden replay in Swift (`make ios-test`), one plain screen | All goldens pass in the simulator; load time, slowest answers, memory and app size measured on the real iPhone |
+| **M87** | **The app's shell.** Pack import (AirDrop, Files), several cars, demo data, delete, settings (units, language, appearance), period picker, the visual design, All cars and Overview | The owner's three cars open on the iPhone and the iPad |
+| **M88** | **The 3D car.** Built-in shapes and the owner's own models in RealityKit, states and labels, the list as the text equivalent, AR | Same states as the web app for every sample car |
+| **M89** | **Daily pages.** Status, Alerts, Faults with detail, Warnings, Day | Same figures and sentences as the web app |
+| **M90** | **Widgets, reminders, Siri and Shortcuts** | Each widget shows its date; reminders follow a new pack |
+| **M91** | **The watch app and its complications** | Works with the iPhone out of reach; acknowledging reaches the iPhone |
+| **M92** | **Writing things down.** Fill-ups and service notes on the watch, iPhone and iPad, and their way back to the Mac | An entry made on the watch is in `fuel_log.yaml` / `service_log.yaml` after one command, once, and only after the owner has seen it |
+| **M93** | **The remaining pages.** Trends, Compare, Trips, Diagnostics, Report (PDF), Data health | Every page of the web app has its native one |
+| **M94** | **The iPad's own layout.** Columns, shortcuts, windows, drag and drop | Every page uses the 11" screen in both orientations |
+| **M95** | **Finish.** VoiceOver, Dynamic Type, Reduce Motion, Portuguese, README, CONTRIBUTING, CLAUDE.md, `make audit` over `ios/`, a CI job | CI and the audit pass |
+
+Stopping after any milestone leaves a working app. After **M91** the owner has the app on all three devices for daily use, with the web app for the pages still missing.
+
+**If M86 fails** (DuckDB does not build for iOS, or is too slow on the device): keep the SwiftUI plan, and run DuckDB-WASM with the same engine in a hidden web view, which is what the web app already does on the same iPhone.
+
+### M86 — Foundation, and go or no-go ✅ done: go
+
+**M86 as built (20 Dec 2026).**
+
+- **All 1,901 recorded answers match** in the iPhone 18 Pro Max simulator (iOS 27.3), on native DuckDB 2.0.0: CX-5 570, CX-60 563, MX-5 768 (`make ios-test`, about 3 minutes). A pack that is damaged or is not a pack is refused, and a second pack replaces the first.
+- **The `duckdb-swift` package was dropped.** Its recent tags are all development versions; Swift packages compile it without `NDEBUG`, so DuckDB's internal assertions stay on, and its newest version does not compile for that reason. `scripts/build_duckdb_ios.sh` builds the released 2.0.0 instead, the same commit the backend runs (about 3 minutes, once; CMake and Ninja run through `uvx`). Its HTTP client and its extension downloader are left out, so DuckDB in the app has no networking code.
+- **Shape:** `ios/CarEngine/` (a local Swift package: the database through DuckDB's C API, the JavaScript context, one worker thread with a 16 MB stack because DuckDB plans the nested views recursively), `ios/MazdaDash/` (the app: one plain screen on the demo packs, replaced in M87), `ios/MazdaDashTests/`. `mobile/native/` bundles the phone app's engine, unchanged, with a stand-in for `URL` and the conversion of rows; the web app never loads it.
+- **App size:** 57 MB installed, 17.5 MB compressed (Release, iPhone).
+- **Real data is as fast as the demo data** (the prototype on the Mac, without the JIT: about 0.2 s to load, the slowest answer 0.4 to 0.5 s), so measuring with the demo packs is representative.
+- **On the real iPhone 18 Pro Max** (Release, demo packs, 34 requests without a period; `make ios-measure DEVICE=<udid>`), first two runs:
+
+  | | CX-5 | CX-60 | MX-5 |
+  |---|---|---|---|
+  | Loading the pack | 193–208 ms | 124–126 ms | 125–126 ms |
+  | Median answer | 13 ms | 13 ms | 29 ms |
+  | Slowest answer (`garage`) | 311–327 ms | 281–284 ms | 457–466 ms |
+  | Memory afterwards | 136–139 MB | 59–67 MB | 595–613 MB |
+
+- **Go.** The speed is that of the Mac, well inside what a page can wait for.
+- **Memory of a car fed by its trip logs** (the MX-5; peaks of 490 to 660 MB over all runs): every question rebuilds its status reports from all the readings of the logs (`v_obd_status`; the demo has 240 drives). It is a real need of the query, not a leak: with a limit of 256 MB it fails. Fewer threads do not help reliably. Harmless in front on this iPhone; in the background iOS may close the app sooner, and opening the pack again takes about 0.13 s. To improve in M87: work these views out once when a pack is loaded (done, see M87).
+- **Not measured:** the iPad (Xcode had not finished preparing it).
+
+### M87 — The app's shell ✅ done
+
+**M87 as built (20 Dec 2026).**
+
+- **Packs:** AirDrop or Files open a `.cx5pack` in the app (the file type is declared in `ios/Info.plist`); it is checked before anything stored changes, replaces the same car's, and a sheet says what it brought against that car's last pack (never against the demo car it replaces). Stored per car with complete file protection, out of device backups. Demo cars, delete, switching.
+- **Screens:** Overview, All cars, Settings, the period picker (the web's presets, or typed days). They come whole from `mobile/native/screens.ts`, which reuses the pages' wording modules; the web's hint about codes without a description is left out, because it names files on the Mac. A car known only from its trip logs shows its logs, and nothing about faults.
+- **Look:** the web app's graphite, paper and Soul Red; narrow heavy figures; the car's own outline, in a neutral metallic because red and amber mean "look at this".
+- **Language** follows the iOS setting of the app, English or Portuguese. Swift's own words are in `Localizable.xcstrings`; `make ios-build` fails when one has no Portuguese. Units and appearance are in Settings.
+- **Memory and speed:** `loadPack` can work views out once when a pack is loaded (`precompute`, used by the native app only). Same 1,901 answers, and on the devices (demo packs, the 34 requests of M86):
+
+  | | iPhone before (M86) | iPhone now | iPad now |
+  |---|---|---|---|
+  | Slowest answer | 281–466 ms | 29–80 ms | 35–37 ms |
+  | Memory, MX-5 | about 600 MB | 68 MB | 70 MB |
+  | Loading a pack | 124–208 ms | 102–186 ms | 103–175 ms |
+
+- **Tests:** `mobile/test/screens.test.ts` (both languages, other units), `ios/MazdaDashTests/AppModelTests.swift` (every screen decodes; import, replace, refuse, delete).
+- **Not tried yet:** AirDrop itself between the owner's Mac and devices (handing a file over was tried in the simulator).
+
+### M88 — The 3D car ✅ done
+
+**M88 as built (20 Dec 2026).** AR was rewritten the same day after the owner tried it, see "AR, second version".
+
+- **One construction for both apps.** What the built-in car is made of moved out of `scene.ts` into `frontend/src/car3d/build.ts`; the web scene draws its pieces and was compared before and after, mesh by mesh, for the four shapes and both bought files: identical. `mobile/native/model3d.ts` hands the same pieces to Swift as lists of triangles, and reads the owner's `car.glb` itself, so **packs made with `MESH=1` work as they are** (no USDZ, no change to `make car-mesh`).
+- **Drawing:** RealityKit (`ios/MazdaDash/Car3D/`), with metallic paint, glass and a studio light made in code. Red and amber stay the states "check" and "open"; an open door, hood or tailgate swings. The camera has the web's limits; a tap finds a part with the app's own maths (tested).
+- **The Car page** (a new tab): the car, the parts as a list that says the same (and is what VoiceOver reads), pins on the parts with something to say, fixed views, a slider back through the status reports (M56), and the choice between the owner's model and the built-in shape. The Overview opens with the same car.
+- **AR** ("See it in the room"): at real size or on a table, one finger slides it, two turn it. Shown only where iOS supports it.
+- **Speed** on the iPhone and the iPad (demo packs): 10–13 ms for a built-in car and about 50 ms for the owner's CX-5 (150,000 triangles), plus about 0.1 s once for the light.
+- **AR, second version.** The owner saw only the CX-5 in AR, and after it no car at all on the page. A device test (`make ios-test-device`, pictures of every step) showed why: the tracking session of a `RealityView` belongs to the whole app, so the other 3D views kept following it (their light did, visibly), and the car was placed before iOS knew where the device was. Now it is an `ARView` with a session of its own, the other 3D views are taken away while it is open, the car is placed only once tracking is normal and on a surface seen, and at real size it stands on the lowest surface known and at least 3.4 m away. Checked on the owner's iPhone and iPad with all three cars.
+- **The empty car page, the real cause** (the owner's second try, with screenshots). The car was still gone after AR, a second AR was black, and the built-in shape never appeared. Reproduced on the iPhone once the test took the owner's way in, through the Overview: closing AR or changing car made a new 3D view in the page on screen **and in the hidden Overview**, and RealityKit then stops drawing every 3D view of the app, AR included, until the hidden page is shown. Now only the page on screen has a 3D view (`AppModel.shows3D`), and none while the camera's view is up. The built-in shape had a second fault: the new view was given the old one's camera, which left with the old view; each car now has a stage of its own. The device test goes this way in, switches the shape, and fails by itself when there is no car in the picture.
+- **The owner's models were not shown** for packs imported with the M87 version: the app had noted about a pack only what that version knew. It now reads the pack's own description every time it opens one.
+- **The CX-60 model has windows.** `tones` in `mesh.yaml` take loose parts by a box, as `parts` do; the panes of its doors and tailgate are glass. The CX-5's `car.glb` did not change by a byte.
+- **Not built:** play through the reports (the web has it), and numbered labels on the car. The MX-5 has the plain built-in shape, up close in AR visibly so: it has no bought model.
+
+### M89 — The daily pages ✅ done
+
+**M89 as built (20 Dec 2026).**
+
+- **Pages:** Alerts (new and acknowledged, acknowledge one or all, "open" to the page an alert is about, the alerts of one part from the car's pins), Faults (the codes with their state, the read-outs chart, the battery voltage of the freeze frames) and a page per fault (what its freeze frames recorded against the others', whether it came back, its read-outs, each freeze frame, what changed between frames, what surrounded a read-out), Warnings (events per day, a day opens on a tap; patterns; the codes; their events, 25 at a time), Day (a day's entries in the car's time, the days before and after, a calendar), and the rest of Status under the car on the Car page (fuel and range, tire pressure with the leak forecast, fill-ups, the service log, the car's own warnings, unusual reports, when the car is used, who rides, the oil countdown, trips, alarms). On the iPhone, Warnings, Day, All cars and Settings are under More.
+- **One renderer for all of them.** `mobile/native/blocks.ts` defines a few blocks (text, rows, a chart, chips, a choice, a switch, page turns); `mobile/native/pages.ts` tells each web page in them with the web's own wording modules; `ios/MazdaDash/Views/Sections.swift` draws any of them. A block that changes the page sets one value of its state and the page is asked for again: nothing is decided in Swift.
+- **Acknowledgements stay on the device** (Application Support/Acknowledged, one file per car), are applied again to every new pack of the car, and redraw the counts (the Overview's notices, the Alerts tab's badge, All cars).
+- **Left out:** the warning-lamp flags (the web's hints about them), the fault map (the repository ships no placement), adding to the service log (the Mac only). The Overview's hint about codes without a description names files on the Mac and is left out, as in M87.
+- **Tests:** `mobile/test/pages.test.ts` (every page of every sample car in both languages; acknowledging; choosing a read-out; paging; days), and in `ios/MazdaDashTests` every page decodes and an acknowledgement outlasts a new pack.
+
+### Risks
+
+- **Two sets of screens to maintain** (above). To limit it, anything that decides or words something goes into the shared TypeScript, never into Swift.
+- **Shared modules that expect a browser:** a few (`units.ts`, the language choice) use `localStorage` or React; they need a thin replacement in the bundle, not a change in behaviour.
+- **The 3D car:** the outlines are pure TypeScript, but the body's surfaces are built in `scene.ts` with three.js, and RealityKit does not read `.glb`. M88 must move that construction into a pure module and have `make car-mesh` write a USDZ as well. (Done in M88, without a USDZ: the file holds plain triangles, which the app reads itself.)
+- **The bought 3D models** may reach the owner's own devices in a pack (`MESH=1`) but never the app bundle, the repository, or a TestFlight build.
+- **Yearly Xcode and iOS updates** are maintenance the web app does not need.
+- **CI:** whether GitHub's Mac machines offer Xcode 27 is not checked; otherwise `make ios-test` runs on the owner's Mac only.
+
+### Before M86 (the owner)
+
+1. Xcode → Settings → Accounts: sign in with the Apple Developer account and create an Apple Development certificate.
+2. Connect the iPhone and the iPad by cable once, trust the Mac, and turn on Developer Mode on the iPhone, iPad and watch.
+
+M86 can start in the simulator without this; its measurements on the real iPhone cannot.
+
+### Points confirmed (20 Dec 2026)
+
+The owner agreed to all three proposals:
+
+1. **Packs reach the devices** by AirDrop or Files, as now; nothing goes to iCloud.
+2. **Entries come back to the Mac (M92)** as one small file the app shares; `make import-notes` shows the entries and adds them to the YAML files.
+3. **No maps of drives** in the native app: positions never leave the Mac (M79).
+
+### Later (not in these milestones)
+
+**Live data from the OBDLink MX+** (a live gauge on the iPhone or watch, recording drives without the OBDLink app). Not known to be possible: it depends on whether the adapter accepts other apps on iOS, which a quick search did not settle.
 
 ## Open questions
 

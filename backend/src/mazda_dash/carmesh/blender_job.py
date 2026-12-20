@@ -182,6 +182,26 @@ def inspect(job, out_path: str) -> None:
     )
 
 
+def sort_faces(groups: dict, name: str, co, polys, face_centres) -> np.ndarray:
+    """The group (a part, or a tone) each face of a piece is given to: the first pick that holds it, or ""."""
+    given = np.full(len(polys), "", dtype=object)
+    loose_centres = None  # each face's loose part's centre, only when a box needs it
+    # picks with a box are the more exact ones: they win over a whole piece
+    for boxed in (True, False):
+        for group, picks in groups.items():
+            for pick in picks:
+                if pick["piece"] != name or bool(pick.get("box")) != boxed:
+                    continue
+                centres = face_centres
+                if boxed and not pick.get("faces"):
+                    if loose_centres is None:
+                        loose_centres = loose_part_centres(co, polys)
+                    centres = loose_centres
+                mask = box_mask(centres, pick.get("box"))
+                given[(given == "") & mask] = group
+    return given
+
+
 def convert(job, out_path: str) -> None:
     found = pieces()
     names = {name for name, *_ in found}
@@ -192,7 +212,6 @@ def convert(job, out_path: str) -> None:
         )
     moved, _ = transformed(job, found)
     hide = set(job.get("hide", []))
-    tone_of_piece = {n: tone for tone, ns in job.get("tones", {}).items() for n in ns}
 
     buckets: dict[
         tuple[str, str], list
@@ -201,22 +220,10 @@ def convert(job, out_path: str) -> None:
         if name in hide:
             continue
         face_centres = np.array([co[p].mean(0) for p in polys])
-        loose_centres = (
-            None  # each face's loose part's centre, worked out only when a box needs it
-        )
-        owner = np.full(len(polys), "", dtype=object)
-        for part, picks in job.get("parts", {}).items():
-            for pick in picks:
-                if pick["piece"] != name:
-                    continue
-                if pick.get("box") and not pick.get("faces"):
-                    if loose_centres is None:
-                        loose_centres = loose_part_centres(co, polys)
-                    centres = loose_centres
-                else:
-                    centres = face_centres
-                owner[(owner == "") & box_mask(centres, pick.get("box"))] = part
-        tones = [tone_of_piece.get(name) or core.tone_of(m) for m in mat]
+
+        owner = sort_faces(job.get("parts", {}), name, co, polys, face_centres)
+        chosen = sort_faces(job.get("tones", {}), name, co, polys, face_centres)
+        tones = [c or core.tone_of(m) for c, m in zip(chosen, mat)]
         for i, poly in enumerate(polys):
             buckets.setdefault((owner[i], tones[i]), []).append((co, poly))
 
@@ -297,10 +304,9 @@ def convert(job, out_path: str) -> None:
 
 def job_names(job) -> set[str]:
     named = set(job.get("hide", []))
-    for ns in job.get("tones", {}).values():
-        named.update(ns)
-    for picks in job.get("parts", {}).values():
-        named.update(p["piece"] for p in picks)
+    for group in ("tones", "parts"):
+        for picks in job.get(group, {}).values():
+            named.update(p["piece"] for p in picks)
     return named
 
 

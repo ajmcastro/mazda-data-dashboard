@@ -90,7 +90,8 @@ async function sha256(data: Uint8Array): Promise<string | null> {
 export function readPack(bytes: Uint8Array): { manifest: Manifest; files: Record<string, Uint8Array> } {
   let files: Record<string, Uint8Array>
   try {
-    files = unzipSync(bytes)
+    // the owner's 3D model (a few MB) is left zipped: `packMesh` takes it out when it is drawn
+    files = unzipSync(bytes, { filter: (f) => f.name !== MESH_IN_PACK })
   } catch {
     throw new PackError('This file is not a data pack (it is not a zip file).')
   }
@@ -174,6 +175,9 @@ export const REMOTE_DDL = [
 export interface LoadOptions {
   /** Verify each table's SHA-256 against the manifest (skipped where crypto.subtle is unavailable). */
   verify?: boolean
+  /** Views to work out once, as tables, instead of at every question (M87, the native app). A pack never changes
+   * after it is loaded, so the answers are the same; it costs a little time here and saves memory and time later. */
+  precompute?: readonly string[]
 }
 
 /** Replaces the database content with the pack's: tables from Parquet, then all views. */
@@ -200,6 +204,10 @@ export async function loadPack(raw: RawDb, bytes: Uint8Array, options: LoadOptio
     const table = ddl.split(' ')[2]
     if (!(table in manifest.tables)) await con.exec(ddl)
   }
-  for (const st of statements(viewsSql)) await con.exec(st)
+  const once = new Set(options.precompute)
+  for (const st of statements(viewsSql)) {
+    const view = /^CREATE OR REPLACE VIEW (\w+) AS\b/.exec(st)?.[1]
+    await con.exec(view && once.has(view) ? st.replace('CREATE OR REPLACE VIEW', 'CREATE TABLE') : st)
+  }
   return manifest
 }

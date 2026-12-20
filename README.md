@@ -647,7 +647,7 @@ or publishing them in any form, converted or not: keep a pack with a model in it
    unit_m: 1.0                            # metres per unit of the file (0.001 for millimetres)
    budget: 150000                         # triangles at most (the default)
    hide: [interior, plate]                # pieces left out (number plates, seats, brake discs)
-   tones: {glass: [windscreen]}           # a colour for whole pieces; otherwise from the material's name
+   tones: {glass: [windscreen]}           # a colour for pieces, or for loose parts of one (a box, as below)
    parts:                                 # the parts the dashboard shows a state for
      door_front_left: [front_left_door]   # whole pieces, by name...
      wheel_fl:                            # ...or the loose parts of pieces whose centre is in a box (metres:
@@ -1113,6 +1113,7 @@ For development (see [Development](#development)):
 | `make mobile-test` | check that the phone app's TypeScript engine answers exactly like the Python API |
 | `make mobile-golden`, `make mobile-golden-real` | record the Python API's answers for those tests (on the sample data / on your own database) |
 | `make mobile-install`, `make mobile-typecheck`, `make mobile-build`, `make mobile-demo-pack` | the phone app's packages, type check, production build, demo data pack |
+| `make ios-duckdb`, `make ios-engine`, `make ios-build`, `make ios-test`, `make ios-measure` | the native iPhone and iPad app (started, see [ios/README.md](ios/README.md)) |
 | `make screenshots` | retake the README screenshots from the demo data (needs Google Chrome) |
 | `make profile` | per-file data profiling reports in `docs/profile/` |
 | `make clean` | remove generated profiling reports and tool caches |

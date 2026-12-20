@@ -1,0 +1,321 @@
+import CarEngine
+import Foundation
+import Observation
+
+/// The app's state: which cars are on the device, which one is shown, for which days, and the screens made of it.
+@MainActor @Observable
+final class AppModel {
+  enum Phase: Equatable {
+    case starting, empty, ready
+    /// The car could not be opened.
+    case failed(String)
+  }
+
+  /// What an import brought, shown once.
+  struct Imported: Identifiable {
+    let id = UUID()
+    let car: String
+    let lines: [String]
+  }
+
+  private(set) var phase = Phase.starting
+  private(set) var packs: [PackStore.Entry] = []
+  private(set) var current: String?
+  private(set) var overview: OverviewScreen?
+  private(set) var carScreen: CarScreen?
+  /// The car in 3D; nil while it is made, or when it could not be.
+  private(set) var meshes: CarMeshes?
+  /// The status report the Car page looks back at; nil: the newest.
+  private(set) var reportIndex: Int?
+  /// The page on screen. Only its 3D car exists: RealityKit stops drawing every 3D view of the app, AR included, when one is
+  /// made in a page that is not shown (the hidden tab of a `TabView`).
+  var page = Page.overview
+  /// The car is shown through the camera.
+  var inTheRoom = false {
+    didSet { if inTheRoom { roomIsOpen = true } }
+  }
+  /// The camera's view is there until it has gone from the screen, a little longer than `inTheRoom` says.
+  var roomIsOpen = false
+  func shows3D(on page: Page) -> Bool { self.page == page && !roomIsOpen }
+  private(set) var cards: [CardScreen] = []
+  private(set) var garageNote = ""
+  private(set) var importing = false
+  var imported: Imported?
+  var problem: String?
+
+  private(set) var period: Period { didSet { remember(period, "period") } }
+  var units: Units { didSet { remember(units, "units"); redraw() } }
+
+  /// Draw the owner's own 3D model when the pack has one (otherwise the built-in shape).
+  var wantsOwnModel: Bool {
+    didSet {
+      remember(wantsOwnModel, "own-model")
+      if let current { Task { await makeMeshes(current) } }
+    }
+  }
+  var hasOwnModel: Bool { car?.manifest.model.mesh == true }
+
+  /// Acknowledgements made on this device, per car: they outlast a new data pack of the car.
+  static let acksFolder = URL.applicationSupportDirectory.appending(path: "Acknowledged", directoryHint: .isDirectory)
+  private let engine: CarEngine
+  /// All cars needs every car, one after the other, without taking away the one on screen.
+  private let garageEngine: CarEngine
+  /// Changes whenever what the pages show may have: another car, period, units, language, or an alert acknowledged.
+  private(set) var version = 0
+  /// What a page was asked to open (a day, a fault, a warning code), taken by the page.
+  var opening: PageLink?
+  private let store: PackStore
+  private let defaults: UserDefaults
+  private var cardsMade: CardsKey?
+  private var work: Task<Void, Never>?
+  private var looking: Task<Void, Never>?
+
+  private struct CardsKey: Equatable {
+    let packs: [PackStore.Entry]
+    let reader: Reader
+  }
+
+  init(store: PackStore = PackStore(), defaults: UserDefaults = .standard, acks: URL = AppModel.acksFolder) {
+    engine = CarEngine(acks: acks)
+    garageEngine = CarEngine(acks: acks)
+    self.store = store
+    self.defaults = defaults
+    func saved<T: Decodable>(_ key: String, _: T.Type = T.self) -> T? {
+      defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    }
+    period = saved("period") ?? .all
+    units = saved("units") ?? Units()
+    // `-page car` opens a page directly (screenshots)
+    page = defaults.string(forKey: "page").flatMap(Page.init) ?? .overview
+    wantsOwnModel = saved("own-model") ?? true
+  }
+
+  /// The language iOS shows the app in (Settings > Apps > Mazda Data > Language).
+  var reader: Reader {
+    let language = Bundle.main.preferredLocalizations.first ?? "en"
+    return Reader(lang: language.hasPrefix("pt") ? "pt" : "en", units: units)
+  }
+
+  var car: PackStore.Entry? { packs.first { $0.id == current } }
+
+  func start() async {
+    guard phase == .starting else { return }
+    packs = store.entries()
+    let last = defaults.string(forKey: "car")
+    guard let first = packs.first(where: { $0.id == last }) ?? packs.first else { return phase = .empty }
+    await open(first.id)
+  }
+
+  func show(_ id: String) async {
+    guard id != current || overview == nil else { return }
+    await open(id)
+  }
+
+  func choose(_ period: Period) {
+    self.period = period
+    redraw()
+  }
+
+  // MARK: packs
+
+  /// Adds a pack, or replaces the same car's. The file is read and checked before anything stored changes.
+  func importPack(at url: URL) async {
+    let scoped = url.startAccessingSecurityScopedResource()
+    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+    do {
+      let data = try Data(contentsOf: url)
+      imported = try await add(data, fileName: url.lastPathComponent)
+    } catch {
+      problem = error.localizedDescription
+    }
+    // a file AirDrop or Files handed over is a copy in the app's inbox: the pack is stored, so it can go
+    if url.path(percentEncoded: false).contains("/Inbox/") { try? FileManager.default.removeItem(at: url) }
+  }
+
+  func loadDemo() async {
+    do {
+      for demo in DemoCar.allCases { _ = try await add(demo.pack(), fileName: nil, show: false) }
+      packs = store.entries()
+      if let first = packs.first(where: { $0.isDemo }) { await open(first.id) }
+    } catch {
+      problem = error.localizedDescription
+    }
+  }
+
+  func delete(_ id: String) async {
+    do { try store.delete(id) } catch { problem = error.localizedDescription }
+    packs = store.entries()
+    cards.removeAll { $0.car.id == id }
+    cardsMade = nil
+    guard id == current else { return }
+    current = nil
+    overview = nil
+    carScreen = nil
+    meshes = nil
+    if let next = packs.first { await open(next.id) } else { phase = .empty }
+  }
+
+  private func add(_ data: Data, fileName: String?, show: Bool = true) async throws -> Imported {
+    importing = true
+    defer { importing = false }
+    // the garage's engine does the checking, so a bad file never disturbs the car on screen
+    cardsMade = nil
+    let reader = reader
+    let old = packs
+    let manifest = try JSONDecoder().decode(Manifest.self, from: await garageEngine.load(pack: data))
+    var before: Before?
+    // what is new is told against the same car's last pack, never against the demo car it takes the place of
+    if let same = old.first(where: { $0.id == manifest.model.id && !$0.isDemo }), let pack = try? store.pack(same.id),
+      (try? await garageEngine.load(pack: pack)) != nil
+    {
+      before = try? await garageEngine.screen("before", reader: reader, input: Nothing())
+    }
+    try await garageEngine.load(pack: data)
+    let lines: [String] = try await garageEngine.screen("imported", reader: reader, input: before)
+    let entry = PackStore.Entry(manifest: manifest, fileName: fileName, importedAt: .now, bytes: data.count)
+    try store.save(data, as: entry)
+    packs = store.entries()
+    if show { await open(entry.id) }
+    return Imported(car: manifest.model.name, lines: lines)
+  }
+
+  // MARK: screens
+
+  private func open(_ id: String) async {
+    do {
+      // the pack says what it holds: the notes kept about it may be from an earlier version of the app
+      let manifest = try JSONDecoder().decode(Manifest.self, from: await engine.load(pack: store.pack(id)))
+      if let old = packs.first(where: { $0.id == id }), old.manifest != manifest {
+        try? store.note(manifest)
+        packs = store.entries()
+      }
+      current = id
+      meshes = nil
+      reportIndex = nil
+      defaults.set(id, forKey: "car")
+      try await draw()
+      phase = .ready
+      await makeMeshes(id)
+    } catch {
+      current = id
+      overview = nil
+      carScreen = nil
+      phase = .failed(error.localizedDescription)
+    }
+  }
+
+  private func draw() async throws {
+    version += 1
+    overview = try await engine.screen("overview", reader: reader, input: period)
+    carScreen = try await engine.screen("car", reader: reader, input: CarRequest(period, index: reportIndex))
+  }
+
+  /// The car's surfaces. Without them the pages show its outline, so a failure is only said for the owner's own file.
+  private func makeMeshes(_ id: String) async {
+    let own = wantsOwnModel && hasOwnModel
+    do {
+      let (shape, surface): (CarShape, CarEngine.Surface) = try await engine.model(own: own)
+      let made = try await CarMeshes(shape, surface)
+      if id == current, own == (wantsOwnModel && hasOwnModel) { meshes = made }
+    } catch {
+      guard own, id == current else { return }
+      problem = error.localizedDescription
+      wantsOwnModel = false
+    }
+  }
+
+  /// A page of the car on screen, for the period shown; `state` is what the page's blocks set.
+  func page<Page: Decodable & Sendable>(_ name: String, _ state: [String: String] = [:]) async throws -> Page {
+    try await engine.screen(name, reader: reader, input: PageRequest(period: period, state: state))
+  }
+
+  /// Opens a page, and in it what the link is about.
+  func go(_ link: PageLink) {
+    guard let page = Page(rawValue: link.page) else { return }
+    opening = link.arg == nil ? nil : link
+    self.page = page
+  }
+
+  /// Acknowledges an alert, or every open one (nil). The car is drawn again: its notices count them.
+  func acknowledge(_ id: Int?) async {
+    do {
+      let answer = try await engine.request("POST", id.map { "/api/alerts/\($0)/acknowledge" } ?? "/api/alerts/acknowledge-all")
+      if answer.status != 200 { throw CarEngine.Failure(message: String(decoding: answer.body, as: UTF8.self)) }
+      cardsMade = nil
+      redraw()
+    } catch {
+      problem = error.localizedDescription
+    }
+  }
+
+  /// Shows the car as report `index` of the period had it; nil: the newest.
+  func lookBack(to index: Int?) {
+    let last = (carScreen?.reports.total ?? 1) - 1
+    let next = index.flatMap { $0 >= last ? nil : $0 }
+    guard next != reportIndex else { return }
+    reportIndex = next
+    looking?.cancel()
+    looking = Task {
+      let screen: CarScreen? = try? await engine.screen("car", reader: reader, input: CarRequest(period, index: next))
+      if !Task.isCancelled, let screen { carScreen = screen }
+    }
+  }
+
+  /// Makes the screen on show again (other days, other units). Only the newest request counts.
+  private func redraw() {
+    guard phase == .ready else { return }
+    work?.cancel()
+    looking?.cancel()
+    reportIndex = nil
+    work = Task {
+      do {
+        let screen: OverviewScreen = try await engine.screen("overview", reader: reader, input: period)
+        let car: CarScreen = try await engine.screen("car", reader: reader, input: CarRequest(period, index: nil))
+        if !Task.isCancelled {
+          (overview, carScreen) = (screen, car)
+          version += 1
+        }
+      } catch {
+        if !Task.isCancelled { problem = error.localizedDescription }
+      }
+    }
+  }
+
+  /// One card per car; kept until a pack, the units or the language change.
+  func makeCards() async {
+    let key = CardsKey(packs: packs, reader: reader)
+    guard key != cardsMade, !importing else { return }
+    var made: [CardScreen] = []
+    do {
+      garageNote = try await garageEngine.screen("garage-note", reader: key.reader, input: Nothing())
+      for pack in key.packs {
+        try await garageEngine.load(pack: store.pack(pack.id))
+        made.append(try await garageEngine.screen("card", reader: key.reader, input: Nothing()))
+      }
+    } catch {
+      problem = error.localizedDescription
+    }
+    guard key == CardsKey(packs: packs, reader: reader) else { return }
+    cards = made
+    cardsMade = key
+  }
+
+  private func remember(_ value: some Encodable, _ key: String) {
+    defaults.set(try? JSONEncoder().encode(value), forKey: key)
+  }
+}
+
+/// For a screen that needs no input.
+private struct Nothing: Encodable, Sendable {}
+
+/// The synthetic demo data inside the app; nothing in it comes from a real car.
+enum DemoCar: String, CaseIterable {
+  case cx5, cx60, mx5
+
+  func pack() throws -> Data {
+    guard let url = Bundle.main.url(forResource: "demo-\(rawValue)", withExtension: "cx5pack") else {
+      throw CocoaError(.fileNoSuchFile)
+    }
+    return try Data(contentsOf: url)
+  }
+}

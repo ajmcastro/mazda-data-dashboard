@@ -204,6 +204,22 @@ def test_a_broken_file_says_what_to_fix(tmp_path, change, message):
         load_mesh_config(folder(tmp_path, GOOD.replace(old, new, 1)))
 
 
+def test_a_colour_for_some_loose_parts_of_a_piece(tmp_path):
+    """The pane of a door that is one piece: glass in the box, the rest of the piece as it was (M88)."""
+    text = GOOD.replace(
+        "{glass: [windshield]}",
+        "{glass: [windshield, {piece: front_left_door, box: {y: [1.3, 1.5]}}], body: [front_left_door]}",
+    )
+    cfg = load_mesh_config(folder(tmp_path, text))
+    assert cfg.job()["tones"]["glass"][1] == {
+        "piece": "front_left_door",
+        "box": {"y": [1.3, 1.5]},
+        "faces": False,
+    }
+    with pytest.raises(MeshConfigError, match=r"tones.glass\[1\].box: unknown key"):
+        load_mesh_config(folder(tmp_path, text.replace("box: {y", "box: {h")))
+
+
 def test_no_file(tmp_path):
     with pytest.raises(MeshConfigError, match="car-mesh-inspect"):
         load_mesh_config(tmp_path)
