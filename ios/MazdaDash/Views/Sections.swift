@@ -55,12 +55,23 @@ struct BlockView: View {
         ScrollView(.horizontal) { HStack { ForEach(Array(chips.enumerated()), id: \.offset) { chip($1) } } }
       }
     case .choice(let name, let label, let options, let selected):
-      Picker(label, selection: Binding(get: { selected }, set: { set(name, $0) })) {
-        ForEach(options) { Text($0.label).tag($0.id) }
+      LabeledContent(label) {
+        Picker(label, selection: Binding(get: { selected }, set: { set(name, $0) })) {
+          ForEach(options) { Text($0.label).tag($0.id) }
+        }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .lineLimit(1)
+        .tint(.steel)
       }
-      .pickerStyle(.menu)
-    case .toggle(let name, let label, let on):
-      Toggle(label, isOn: Binding(get: { on }, set: { set(name, $0 ? "" : "true") })).font(.subheadline)
+      .font(.subheadline)
+    case .toggle(let name, let label, let on, let whenOn, let whenOff):
+      Toggle(label, isOn: Binding(get: { on }, set: { set(name, $0 ? whenOn : whenOff) })).font(.subheadline).tint(.steel)
+    case .figures(let figures):
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .topLeading)], alignment: .leading, spacing: 12) {
+        ForEach(figures, id: \.self) { FigureTile(figure: $0) }
+      }
+    case .metric(let metric): MetricCard(metric: metric)
     case .pager(let text, let name, let previous, let next):
       HStack {
         Text(text).font(.footnote).foregroundStyle(.secondary)
@@ -76,6 +87,63 @@ struct BlockView: View {
   private func chip(_ chip: Block.Chip) -> some View {
     Text(chip.text).font(.footnote.monospaced()).padding(.horizontal, 10).padding(.vertical, 5)
       .background(Color.hairline.opacity(0.6), in: .capsule)
+  }
+}
+
+/// A stat tile, as the web's.
+private struct FigureTile: View {
+  let figure: Block.Figure
+  var body: some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text(figure.label).font(.caption).foregroundStyle(.secondary)
+      HStack(alignment: .firstTextBaseline, spacing: 4) {
+        // a short figure large, a figure in words smaller
+        Text(figure.value).font(figure.value.count > 10 ? .headline : .figure(.title2)).foregroundStyle(figure.tone.map(\.color) ?? .primary)
+        if let unit = figure.unit { Text(unit).font(.caption).foregroundStyle(.secondary) }
+      }
+      if let sub = figure.sub { Text(sub).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(12)
+    .background(Color.hairline.opacity(0.35), in: .rect(cornerRadius: 12, style: .continuous))
+    .accessibilityElement(children: .combine)
+  }
+}
+
+/// A Trends card: the newest month in red, the others steel, a month not complete paler.
+private struct MetricCard: View {
+  let metric: Block.Metric
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      HStack(alignment: .firstTextBaseline) {
+        Text(metric.label).font(.subheadline.weight(.semibold))
+        Spacer()
+        Text(metric.unit).font(.caption.monospaced()).foregroundStyle(.secondary)
+      }
+      if let value = metric.value { Text(value).font(.figure(.title)) }
+      if let sub = metric.sub { Text(sub).font(.caption).foregroundStyle(.secondary) }
+      if let change = metric.change {
+        Text(change.text).font(.footnote).foregroundStyle(change.tone == .neutral ? .secondary : change.tone.color)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      Charts.Chart {
+        ForEach(Array(metric.bars.enumerated()), id: \.offset) { _, bar in
+          if let v = bar.v {
+            BarMark(x: .value("month", bar.label), y: .value(metric.label, v))
+              .foregroundStyle(bar.last ? Color.soul : Color.steel)
+              .opacity(bar.partial ? 0.45 : 1)
+              .cornerRadius(3)
+          }
+        }
+      }
+      .chartYAxis(.hidden)
+      .chartXAxis { AxisMarks { AxisValueLabel().font(.caption2) } }
+      .frame(height: 80)
+      .accessibilityHidden(true)
+    }
+    .padding(14)
+    .background(Color.hairline.opacity(0.35), in: .rect(cornerRadius: 14, style: .continuous))
+    .accessibilityElement(children: .combine)
   }
 }
 
@@ -172,14 +240,16 @@ private struct BlockChart: View {
       .chartLegend(chart.series.count > 1 ? .visible : .hidden)
       .chartYScale(domain: .automatic(includesZero: chart.fromZero ?? false))
       .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) { AxisGridLine().foregroundStyle(Color.hairline); AxisValueLabel() } }
-      .chartXSelection(value: $picked)
+      .chartXSelection(value: chart.daysOpen == true ? $picked : .constant(nil))
       .frame(height: 180)
       .onChange(of: picked) { _, day in
         // tapping a day of a chart of days opens it
         guard chart.daysOpen == true, let day else { return }
         model.go(PageLink(page: "day", arg: day.formatted(.iso8601.year().month().day())))
       }
-      if !chart.unit.isEmpty { Text(chart.unit).font(.caption2).foregroundStyle(.secondary) }
+      if !chart.unit.isEmpty {
+        Text([chart.unit, chart.xUnit.map { "x: \($0)" }].compactMap { $0 }.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary)
+      }
     }
   }
 
@@ -187,6 +257,10 @@ private struct BlockChart: View {
     let y = PlottableValue.value(series.name, v)
     if chart.x == "category" {
       BarMark(x: .value("x", point.label ?? ""), y: y).foregroundStyle(by: .value("series", series.name)).cornerRadius(3)
+    } else if chart.x == "number" {
+      // minutes of a drive: a plain number on x
+      LineMark(x: .value(chart.xUnit ?? "x", point.t ?? 0), y: y).foregroundStyle(by: .value("series", series.name))
+        .lineStyle(StrokeStyle(lineWidth: 1.5, lineCap: .round))
     } else {
       let date = Date(timeIntervalSince1970: (point.t ?? 0) / 1000)
       // whole days are bars a day wide; moments are points in time

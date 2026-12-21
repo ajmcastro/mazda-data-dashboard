@@ -272,3 +272,101 @@ private struct DayChooser: View {
     return first...max(first, page.last.flatMap { try? Self.style.parse($0) } ?? .distantFuture)
   }
 }
+
+// MARK: - the remaining pages (M93)
+
+/// A page of the web app told in sections, with the period bar where the web has one.
+struct MorePage: View {
+  let name: String
+  let title: LocalizedStringKey
+  var period = true
+  @State private var state: [String: String] = [:]
+
+  var body: some View {
+    NavigationStack {
+      DailyPage(title: title, period: period) { SectionsPage(name: name, state: $state) }
+    }
+  }
+}
+
+/// The report for the workshop, and the same report as a PDF made on this device.
+struct ReportView: View {
+  @Environment(AppModel.self) private var model
+  @State private var state: [String: String] = [:]
+  @State private var report: ReportScreen?
+  @State private var pdf: URL?
+  @State private var failed: String?
+
+  var body: some View {
+    NavigationStack {
+      DailyPage(title: "Report") {
+        if let report {
+          VStack(alignment: .leading, spacing: 16) {
+            Text(report.title).font(.title3.bold())
+            Text(report.made).font(.footnote).foregroundStyle(.secondary)
+            SectionsView(sections: report.sections) { name, value in state[name] = value }
+            Text(report.footer.joined(separator: "\n\n")).font(.caption).foregroundStyle(.secondary)
+          }
+        } else if let failed {
+          ContentUnavailableView("This page could not be made", systemImage: "exclamationmark.triangle", description: Text(failed))
+        } else {
+          ProgressView().padding(60).frame(maxWidth: .infinity)
+        }
+      }
+      .toolbar {
+        if let pdf { ToolbarItem(placement: .topBarLeading) { ShareLink(item: pdf) { Label("Share as PDF", systemImage: "doc.richtext") } } }
+      }
+    }
+    .task(id: Key(version: model.version, state: state)) {
+      do {
+        let made: ReportScreen = try await model.page("report", state)
+        report = made
+        failed = nil
+        pdf = try? makePDF(made)
+      } catch is CancellationError {
+      } catch {
+        failed = error.localizedDescription
+      }
+    }
+  }
+
+  private struct Key: Equatable {
+    let version: Int
+    let state: [String: String]
+  }
+
+  /// The report on A4 pages, in light colours whatever the theme, made on this device (no server).
+  private func makePDF(_ report: ReportScreen) throws -> URL {
+    let page = CGSize(width: 595, height: 842)
+    let margin: CGFloat = 36
+    let content = VStack(alignment: .leading, spacing: 14) {
+      Text(report.title).font(.title3.bold())
+      Text(report.made).font(.footnote).foregroundStyle(.secondary)
+      // the choices of what to include stay on the screen
+      SectionsView(sections: report.sections.filter { $0.id != "options" })
+      Text(report.footer.joined(separator: "\n\n")).font(.caption).foregroundStyle(.secondary)
+    }
+    .padding(margin)
+    .frame(width: page.width, alignment: .leading)
+    .environment(model)
+    .environment(\.colorScheme, .light)
+    let renderer = ImageRenderer(content: content)
+    renderer.proposedSize = ProposedViewSize(width: page.width, height: nil)
+    let url = FileManager.default.temporaryDirectory.appending(path: "\(report.title.replacingOccurrences(of: ":", with: " -")).pdf")
+    var box = CGRect(origin: .zero, size: page)
+    guard let context = CGContext(url as CFURL, mediaBox: &box, nil) else { throw CocoaError(.fileWriteUnknown) }
+    renderer.render { size, draw in
+      // one tall drawing cut into A4 pages
+      var top: CGFloat = 0
+      while top < size.height {
+        context.beginPDFPage(nil)
+        context.translateBy(x: 0, y: page.height - (size.height - top))
+        draw(context)
+        context.endPDFPage()
+        top += page.height
+      }
+    }
+    context.closePDF()
+    return url
+  }
+}

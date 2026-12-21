@@ -13,7 +13,7 @@ export type Ink = 'soul' | 'caution' | 'calm' | 'steel' | 'violet' | 'sand' | 'm
 
 /** Another page; `arg` is what it is about (a day, a code). Pages the native app does not have yet are not linked. */
 export interface Link {
-  page: 'alerts' | 'faults' | 'warnings' | 'day' | 'car'
+  page: 'alerts' | 'faults' | 'warnings' | 'day' | 'car' | 'trends' | 'compare' | 'trips' | 'diagnostics' | 'report' | 'health'
   arg?: string
 }
 
@@ -48,8 +48,9 @@ export interface Series {
 export interface ChartBlock {
   type: 'chart'
   kind: 'line' | 'bar' | 'step' | 'dots'
-  /** x is time, a day (whole days) or a category */
-  x: 'time' | 'day' | 'category'
+  /** x is time, a day (whole days), a category, or a plain number (`t`; `xUnit` names it) */
+  x: 'time' | 'day' | 'category' | 'number'
+  xUnit?: string
   unit: string
   stacked?: boolean
   fromZero?: boolean
@@ -58,14 +59,38 @@ export interface ChartBlock {
   daysOpen?: boolean
 }
 
+/** A stat tile, as the web's `Stat`. */
+export interface Figure {
+  label: string
+  value: string
+  unit?: string | null
+  sub?: string | null
+  tone?: Tone | null
+}
+
+/** A Trends card: the newest month, its change against the one before, and the months as small bars. */
+export interface MetricBlock {
+  type: 'metric'
+  label: string
+  /** the newest month's figure, or null: no data */
+  value: string | null
+  unit: string
+  sub: string | null
+  change: { text: string; tone: Tone } | null
+  bars: { label: string; v: number | null; last: boolean; partial: boolean }[]
+}
+
 export type Block =
   | { type: 'text'; text: string; muted?: boolean; tone?: Tone | null }
   | { type: 'rows'; rows: Row[] }
   | ChartBlock
   | { type: 'chips'; chips: { text: string; ink?: Ink | null; set?: Set | null }[] }
   | { type: 'choice'; name: string; label: string; options: { id: string; label: string }[]; selected: string }
-  | { type: 'toggle'; name: string; label: string; on: boolean }
+  /** sets `whenOn` (default "") or `whenOff` (default "true") */
+  | { type: 'toggle'; name: string; label: string; on: boolean; whenOn?: string; whenOff?: string }
   | { type: 'pager'; text: string; name: string; previous: string | null; next: string | null }
+  | { type: 'figures'; figures: Figure[] }
+  | MetricBlock
 
 export interface Section {
   id: string

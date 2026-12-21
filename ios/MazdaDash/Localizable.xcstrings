@@ -286,6 +286,17 @@
         }
       }
     },
+    "Compare": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comparar"
+          }
+        }
+      }
+    },
     "Counted back from the newest data.": {
       "extractionState": "manual",
       "localizations": {
@@ -315,6 +326,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dados de %1$@ a %2$@"
+          }
+        }
+      }
+    },
+    "Data health": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estado dos dados"
           }
         }
       }
@@ -381,6 +403,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dados de demonstração, sintéticos"
+          }
+        }
+      }
+    },
+    "Diagnostics": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnóstico"
           }
         }
       }
@@ -601,6 +634,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mês"
+          }
+        }
+      }
+    },
+    "More pages": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mais páginas"
           }
         }
       }
@@ -858,6 +902,17 @@
         }
       }
     },
+    "Report": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Relatório"
+          }
+        }
+      }
+    },
     "See it in the room": {
       "extractionState": "manual",
       "localizations": {
@@ -898,6 +953,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Definições"
+          }
+        }
+      }
+    },
+    "Share as PDF": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partilhar em PDF"
           }
         }
       }
@@ -1111,6 +1177,17 @@
         }
       }
     },
+    "Trends": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tendências"
+          }
+        }
+      }
+    },
     "Trip logs only": {
       "extractionState": "manual",
       "localizations": {
@@ -1118,6 +1195,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Só registos de viagem"
+          }
+        }
+      }
+    },
+    "Trips": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viagens registadas"
           }
         }
       }
@@ -1228,6 +1316,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Os dados do seu carro, neste dispositivo"
+          }
+        }
+      }
+    },
+    "month": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mês"
           }
         }
       }

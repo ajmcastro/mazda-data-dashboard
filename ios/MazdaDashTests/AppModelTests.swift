@@ -131,6 +131,22 @@ struct AppModelTests {
     }
   }
 
+  @Test(arguments: DemoCar.allCases)
+  func everyRemainingPageCanBeRead(car: DemoCar) async throws {
+    let model = model()
+    await model.loadDemo()
+    await model.show(car.rawValue)
+    for name in ["trends", "health", "trips", "diagnostics"] {
+      let sections: [PageSection] = try await model.page(name)
+      #expect(!sections.isEmpty, "\(name)")
+    }
+    // Compare gets the other cars from the garage's engine
+    let compare: [PageSection] = try await model.page("compare")
+    if car != .mx5 { #expect(compare.contains { $0.id == "metrics" }) }
+    let report: ReportScreen = try await model.page("report")
+    #expect(report.sections.first?.id == "options" && report.footer.count == 3)
+  }
+
   @Test func anAcknowledgedAlertStaysSoAfterAnotherPackOfTheCar() async throws {
     let model = model()
     await model.importPack(at: try file(.cx5))

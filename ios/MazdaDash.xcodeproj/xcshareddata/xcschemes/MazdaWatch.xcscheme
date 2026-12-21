@@ -46,7 +46,6 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A10000000000000000003030"
             BuildableName = "MazdaWatch.app"
-            BlueprintName = "MazdaWatch"
             ReferencedContainer = "container:MazdaDash.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -63,7 +62,6 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "A10000000000000000003030"
             BuildableName = "MazdaWatch.app"
-            BlueprintName = "MazdaWatch"
             ReferencedContainer = "container:MazdaDash.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

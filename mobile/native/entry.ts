@@ -14,6 +14,7 @@ import { bodyOfModel } from '@frontend/car3d/shapes/common'
 import { builtInModel, ownModel } from './model3d'
 import { carReminders, carSummary } from './summary'
 import { checkNote, noteForm, notesList, type Note } from './notes'
+import { comparePage, diagnosticsPage, healthPage, reportPage, trendsPage, tripsPage, type OtherCar } from './pages2'
 import { phoneText } from '../src/messages'
 import { beforeOf, cardScreen, carScreen, garageNote, importedLines, overviewScreen, setReader, type Before, type Period, type Reader } from './screens'
 
@@ -139,6 +140,15 @@ scope.carEngine = {
         if (name === 'warnings') return warningsPage(api, await rangeOf(api, asked as never), asked as never)
         if (name === 'day') return dayPage(api, asked as never)
         if (name === 'status') return statusPage(api, await rangeOf(api, asked))
+        // the remaining pages (M93)
+        const logsOnly = !loaded.first_data_day
+        const state = asked as Record<string, string | undefined>
+        if (name === 'trends') return trendsPage(api, await rangeOf(api, asked), state)
+        if (name === 'health') return healthPage(api, await rangeOf(api, asked))
+        if (name === 'trips') return tripsPage(api, state, logsOnly)
+        if (name === 'diagnostics') return diagnosticsPage(api, state, logsOnly || loaded.model.data_source === 'trip_logs')
+        if (name === 'compare') return comparePage(api, loaded, state, (given as { others?: OtherCar[] }).others ?? [])
+        if (name === 'report') return reportPage(api, loaded, await rangeOf(api, asked), state)
         if (name === 'summary') return carSummary(api, loaded)
         if (name === 'note-form') return noteForm(api, loaded)
         if (name === 'reminders') return carReminders(api, loaded)

@@ -255,8 +255,30 @@ final class AppModel {
 
   /// A page of the car on screen, for the period shown; `state` is what the page's blocks set.
   func page<Page: Decodable & Sendable>(_ name: String, _ state: [String: String] = [:]) async throws -> Page {
-    try await engine.screen(name, reader: reader, input: PageRequest(period: period, state: state))
+    let others = name == "compare" ? try await otherCars() : nil
+    return try await engine.screen(name, reader: reader, input: PageRequest(period: period, state: state, others: others))
   }
+
+  /// Every other car's monthly figures over all its data, for Compare: from the garage's engine, once per set of packs.
+  private func otherCars() async throws -> [OtherCar] {
+    let key = packs.map { "\($0.id)@\($0.importedAt.timeIntervalSince1970)" }
+    if let made = othersMade, made.key == key { return made.cars.filter { $0.id != current } }
+    let cars = try await onGarage { [self] in
+      var out: [OtherCar] = []
+      for pack in packs {
+        let manifest = try JSONDecoder().decode(Manifest.self, from: await garageEngine.load(pack: store.pack(pack.id)))
+        let monthly = try JSONDecoder().decode(JSONValue.self, from: try await garageEngine.get("/api/trends/monthly").body)
+        out.append(OtherCar(
+          id: pack.id, name: pack.manifest.model.name, data_source: manifest.model.data_source,
+          hidden_pages: manifest.model.hidden_pages ?? [], monthly: monthly))
+      }
+      return out
+    }
+    othersMade = (key, cars)
+    return cars.filter { $0.id != current }
+  }
+
+  private var othersMade: (key: [String], cars: [OtherCar])?
 
   /// Opens a page, and in it what the link is about.
   func go(_ link: PageLink) {

@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum Page: String { case overview, car, alerts, faults, warnings, day, notes, cars, settings }
+enum Page: String { case overview, car, alerts, faults, warnings, day, trends, compare, trips, diagnostics, report, health, notes, cars, settings }
 
 struct RootView: View {
   @Environment(AppModel.self) private var model
@@ -21,6 +21,14 @@ struct RootView: View {
           Tab("Faults", systemImage: "exclamationmark.triangle", value: Page.faults) { FaultsView() }
           Tab("Warnings", systemImage: "light.beacon.max", value: Page.warnings) { WarningsView() }
           Tab("Day", systemImage: "calendar.day.timeline.left", value: Page.day) { DayView() }
+          TabSection("More pages") {
+          Tab("Trends", systemImage: "chart.bar.xaxis", value: Page.trends) { MorePage(name: "trends", title: "Trends") }
+          Tab("Compare", systemImage: "arrow.left.arrow.right", value: Page.compare) { MorePage(name: "compare", title: "Compare", period: false) }
+          Tab("Trips", systemImage: "road.lanes", value: Page.trips) { MorePage(name: "trips", title: "Trips", period: false) }
+          Tab("Diagnostics", systemImage: "stethoscope", value: Page.diagnostics) { MorePage(name: "diagnostics", title: "Diagnostics", period: false) }
+          Tab("Report", systemImage: "doc.text", value: Page.report) { ReportView() }
+          Tab("Data health", systemImage: "waveform.path.ecg", value: Page.health) { MorePage(name: "health", title: "Data health") }
+          }
           Tab("Notes", systemImage: "square.and.pencil", value: Page.notes) { NotesView() }
           Tab("All cars", systemImage: "car.2", value: Page.cars) { GarageView() }
           Tab("Settings", systemImage: "gearshape", value: Page.settings) { SettingsView() }

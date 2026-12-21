@@ -216,6 +216,9 @@ struct Manifest: Codable, Hashable, Sendable {
     let id, name: String
     /// the pack holds the owner's own 3D model
     var mesh: Bool?
+    /// M93: what Compare needs of another car
+    var hidden_pages: [String]?
+    var data_source: String?
   }
   let model: Model
   let created_at: String
@@ -275,6 +278,7 @@ enum Block: Decodable, Sendable {
   }
   struct ChartBlock: Decodable, Sendable {
     let kind, x, unit: String
+    let xUnit: String?
     let stacked, fromZero, daysOpen: Bool?
     let series: [ChartSeries]
   }
@@ -284,10 +288,37 @@ enum Block: Decodable, Sendable {
   case chart(ChartBlock)
   case chips([Chip])
   case choice(name: String, label: String, options: [Option], selected: String)
-  case toggle(name: String, label: String, on: Bool)
+  case toggle(name: String, label: String, on: Bool, whenOn: String, whenOff: String)
+  case figures([Figure])
+  case metric(Metric)
   case pager(text: String, name: String, previous: String?, next: String?)
 
-  private enum Keys: String, CodingKey { case type, text, muted, tone, rows, chips, name, label, options, selected, on, previous, next }
+  /// A stat tile (M93).
+  struct Figure: Decodable, Hashable, Sendable {
+    let label, value: String
+    let unit, sub: String?
+    let tone: Tone?
+  }
+  /// A Trends card (M93).
+  struct Metric: Decodable, Sendable {
+    struct Change: Decodable, Sendable {
+      let text: String
+      let tone: Tone
+    }
+    struct Bar: Decodable, Sendable {
+      let label: String
+      let v: Double?
+      let last, partial: Bool
+    }
+    let label: String
+    let value: String?
+    let unit: String
+    let sub: String?
+    let change: Change?
+    let bars: [Bar]
+  }
+
+  private enum Keys: String, CodingKey { case type, text, muted, tone, rows, chips, name, label, options, selected, on, previous, next, whenOn, whenOff, figures }
 
   init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: Keys.self)
@@ -304,7 +335,11 @@ enum Block: Decodable, Sendable {
         name: try c.decode(String.self, forKey: .name), label: try c.decode(String.self, forKey: .label),
         options: try c.decode([Option].self, forKey: .options), selected: try c.decode(String.self, forKey: .selected))
     case "toggle":
-      self = .toggle(name: try c.decode(String.self, forKey: .name), label: try c.decode(String.self, forKey: .label), on: try c.decode(Bool.self, forKey: .on))
+      self = .toggle(
+        name: try c.decode(String.self, forKey: .name), label: try c.decode(String.self, forKey: .label), on: try c.decode(Bool.self, forKey: .on),
+        whenOn: try c.decodeIfPresent(String.self, forKey: .whenOn) ?? "", whenOff: try c.decodeIfPresent(String.self, forKey: .whenOff) ?? "true")
+    case "figures": self = .figures(try c.decode([Figure].self, forKey: .figures))
+    case "metric": self = .metric(try Metric(from: decoder))
     case "pager":
       self = .pager(
         text: try c.decode(String.self, forKey: .text), name: try c.decode(String.self, forKey: .name),
@@ -367,8 +402,11 @@ struct DayPage: Decodable, Sendable {
 struct PageRequest: Encodable, Sendable {
   let period: Period
   let state: [String: String]
+  /// Compare's other cars (M93)
+  var others: [OtherCar]?
   func encode(to encoder: any Encoder) throws {
     var out = encoder.container(keyedBy: AnyKey.self)
+    if let others { try out.encode(others, forKey: AnyKey("others")) }
     try out.encode(period.preset, forKey: AnyKey("preset"))
     try out.encode(period.from, forKey: AnyKey("from"))
     try out.encode(period.to, forKey: AnyKey("to"))
@@ -382,4 +420,46 @@ private struct AnyKey: CodingKey {
   init(_ text: String) { stringValue = text }
   init?(stringValue: String) { self.stringValue = stringValue }
   init?(intValue: Int) { nil }
+}
+
+/// Another car, as Compare needs it: its monthly figures over all its data, from the garage's engine (M93).
+struct OtherCar: Encodable, Sendable {
+  let id, name: String
+  let data_source: String?
+  let hidden_pages: [String]
+  let monthly: JSONValue
+}
+
+/// Any JSON, carried as it is.
+enum JSONValue: Codable, Sendable {
+  case null, bool(Bool), number(Double), string(String), array([JSONValue]), object([String: JSONValue])
+
+  init(from decoder: any Decoder) throws {
+    let c = try decoder.singleValueContainer()
+    if c.decodeNil() { self = .null }
+    else if let v = try? c.decode(Bool.self) { self = .bool(v) }
+    else if let v = try? c.decode(Double.self) { self = .number(v) }
+    else if let v = try? c.decode(String.self) { self = .string(v) }
+    else if let v = try? c.decode([JSONValue].self) { self = .array(v) }
+    else { self = .object(try c.decode([String: JSONValue].self)) }
+  }
+
+  func encode(to encoder: any Encoder) throws {
+    var c = encoder.singleValueContainer()
+    switch self {
+    case .null: try c.encodeNil()
+    case .bool(let v): try c.encode(v)
+    case .number(let v): try c.encode(v)
+    case .string(let v): try c.encode(v)
+    case .array(let v): try c.encode(v)
+    case .object(let v): try c.encode(v)
+    }
+  }
+}
+
+/// The workshop report (M93): its sections, and what the PDF carries above and below them.
+struct ReportScreen: Decodable, Sendable {
+  let title, made: String
+  let sections: [PageSection]
+  let footer: [String]
 }

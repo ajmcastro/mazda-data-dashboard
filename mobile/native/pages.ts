@@ -34,7 +34,7 @@ import type { Period, Tone } from './screens'
 type S = components['schemas']
 type Query = Record<string, string | undefined>
 
-async function read<T>(api: Api, path: string, query: Query = {}): Promise<T> {
+export async function read<T>(api: Api, path: string, query: Query = {}): Promise<T> {
   const q = Object.entries(query).filter((e): e is [string, string] => e[1] !== undefined && e[1] !== '').map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&')
   const { status, body } = await api.handle('GET', `/api/${path}${q ? `?${q}` : ''}`)
   if (status !== 200) throw new Error(`${path}: ${JSON.stringify((body as { detail?: unknown })?.detail ?? status)}`)
