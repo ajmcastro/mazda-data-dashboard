@@ -11,6 +11,8 @@ final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
 
   /// What to do with an acknowledgement from the watch; set by the app.
   @MainActor var acknowledged: ((WatchAck) -> Void)?
+  /// What to do with an entry written on the watch (M92); set by the app.
+  @MainActor var written: ((Note) -> Void)?
   private var pending: Data?
 
   func start() {
@@ -44,6 +46,9 @@ final class WatchLink: NSObject, WCSessionDelegate, @unchecked Sendable {
   func sessionDidDeactivate(_ session: WCSession) { session.activate() }
 
   func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
+    if let data = userInfo["note"] as? Data, let note = try? JSONDecoder().decode(Note.self, from: data) {
+      Task { @MainActor in written?(note) }
+    }
     guard let data = userInfo["ack"] as? Data, let ack = try? JSONDecoder().decode(WatchAck.self, from: data) else { return }
     Task { @MainActor in acknowledged?(ack) }
   }

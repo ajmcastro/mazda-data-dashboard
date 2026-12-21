@@ -1,94 +1,110 @@
 {
-  "sourceLanguage": "en",
-  "version": "1.0",
-  "strings": {
-    "Car": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Carro"
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@" : {
+
+    },
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
           }
         }
       }
     },
-    "Choose a car": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolher um carro"
+    "%lld" : {
+
+    },
+    "Car" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carro"
           }
         }
       }
     },
-    "Fuel level": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nível de combustível"
+    "Choose a car" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher um carro"
           }
         }
       }
     },
-    "Next oil change": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Próxima mudança de óleo"
+    "Fuel level" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nível de combustível"
           }
         }
       }
     },
-    "Odometer": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Conta-quilómetros"
+    "Next oil change" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Próxima mudança de óleo"
           }
         }
       }
     },
-    "Open Mazda Data once a car is on this device.": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Abra a Mazda Data quando houver um carro neste dispositivo."
+    "Odometer" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conta-quilómetros"
           }
         }
       }
     },
-    "The car this widget shows.": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O carro que este widget mostra."
+    "Open Mazda Data once a car is on this device." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra a Mazda Data quando houver um carro neste dispositivo."
           }
         }
       }
     },
-    "The newest figures of a car: odometer, fuel, oil change, alerts.": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Os valores mais recentes de um carro: conta-quilómetros, combustível, mudança de óleo, alertas."
+    "The car this widget shows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O carro que este widget mostra."
+          }
+        }
+      }
+    },
+    "The newest figures of a car: odometer, fuel, oil change, alerts." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os valores mais recentes de um carro: conta-quilómetros, combustível, mudança de óleo, alertas."
           }
         }
       }
     }
-  }
+  },
+  "version" : "1.0"
 }

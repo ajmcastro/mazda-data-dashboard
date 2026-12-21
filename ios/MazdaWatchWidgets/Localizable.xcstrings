@@ -1,50 +1,66 @@
 {
-  "sourceLanguage": "en",
-  "version": "1.0",
-  "strings": {
-    "Car": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Carro"
+  "sourceLanguage" : "en",
+  "strings" : {
+    "%@" : {
+
+    },
+    "%@ %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ %2$@"
           }
         }
       }
     },
-    "Choose a car": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Escolher um carro"
+    "%lld" : {
+
+    },
+    "Car" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carro"
           }
         }
       }
     },
-    "Fuel, oil change and alerts of a car, as of its newest data.": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Combustível, mudança de óleo e alertas de um carro, à data dos seus dados mais recentes."
+    "Choose a car" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher um carro"
           }
         }
       }
     },
-    "The car this widget shows.": {
-      "extractionState": "manual",
-      "localizations": {
-        "pt-PT": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O carro que este widget mostra."
+    "Fuel, oil change and alerts of a car, as of its newest data." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Combustível, mudança de óleo e alertas de um carro, à data dos seus dados mais recentes."
+          }
+        }
+      }
+    },
+    "The car this widget shows." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O carro que este widget mostra."
           }
         }
       }
     }
-  }
+  },
+  "version" : "1.0"
 }

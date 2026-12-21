@@ -34,6 +34,8 @@ struct MazdaDashApp: App {
           if CommandLine.arguments.contains("--measure") { await Measurement.report() }
           // alerts acknowledged on the watch
           WatchLink.shared.acknowledged = { ack in Task { await model.acknowledge(ack) } }
+          // fill-ups and service notes written on the watch
+          WatchLink.shared.written = { note in Task { await model.keep(note) } }
           WatchLink.shared.start()
           await model.start()
         }

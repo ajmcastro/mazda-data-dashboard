@@ -161,4 +161,39 @@ struct AppModelTests {
     let files = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false)).sorted()
     #expect(files.filter { $0 != "acks" } == ["___evil.cx5pack", "packs.json"])
   }
+
+  @Test func notesAreKeptCheckedAndReadyForTheMac() async throws {
+    let first = model()
+    await first.loadDemo()
+    let form = try #require(await first.noteForm())
+    #expect(form.car.id == first.current && form.currency == "EUR" && form.kinds.count == 6)
+    let fill = Note(car: form.car.id, kind: .fillUp, date: Note.day(), paid: 61.4, litres: 33.2, currency: form.currency,
+      madeOn: "iPhone", madeAt: Note.now())
+    #expect(await first.check(fill).isEmpty)
+    var wrong = fill
+    wrong.paid = 0
+    #expect(await first.check(wrong) == ["Enter the amount paid."])
+    await first.keep(fill)
+    // one from the watch, for another car
+    await first.keep(Note(car: "mx5", kind: .service, date: Note.day(), serviceKind: "tires", note: "Pressure set",
+      madeOn: "Apple Watch", madeAt: Note.now()))
+    #expect(first.notesList?.rows.count == 2)
+    #expect(first.notesList?.rows.contains { $0.car == "mx5" && $0.onMac == nil } == true)
+
+    // kept on the device, and the file the Mac reads (no VIN in it)
+    let second = model()
+    await second.start()
+    await second.refreshNotes()
+    #expect(second.notes.count == 2)
+    let file = try #require(second.notesFile)
+    let json = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+    #expect(json["format"] as? Int == 1)
+    let entries = try #require(json["entries"] as? [[String: Any]])
+    #expect(Set(entries.compactMap { $0["kind"] as? String }) == ["fill_up", "service"])
+    #expect(entries.contains { $0["service_kind"] as? String == "tires" && $0["made_on"] as? String == "Apple Watch" })
+    #expect(!String(decoding: try Data(contentsOf: file), as: UTF8.self).contains("SAMPLEVIN"))
+
+    await second.forget(Set(second.notes.map(\.id)))
+    #expect(second.notesFile == nil && second.notes.isEmpty)
+  }
 }

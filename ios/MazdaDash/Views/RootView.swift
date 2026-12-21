@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum Page: String { case overview, car, alerts, faults, warnings, day, cars, settings }
+enum Page: String { case overview, car, alerts, faults, warnings, day, notes, cars, settings }
 
 struct RootView: View {
   @Environment(AppModel.self) private var model
@@ -21,6 +21,7 @@ struct RootView: View {
           Tab("Faults", systemImage: "exclamationmark.triangle", value: Page.faults) { FaultsView() }
           Tab("Warnings", systemImage: "light.beacon.max", value: Page.warnings) { WarningsView() }
           Tab("Day", systemImage: "calendar.day.timeline.left", value: Page.day) { DayView() }
+          Tab("Notes", systemImage: "square.and.pencil", value: Page.notes) { NotesView() }
           Tab("All cars", systemImage: "car.2", value: Page.cars) { GarageView() }
           Tab("Settings", systemImage: "gearshape", value: Page.settings) { SettingsView() }
         }

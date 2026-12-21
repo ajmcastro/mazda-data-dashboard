@@ -5,9 +5,16 @@ import WidgetKit
 @main
 struct MazdaWatchApp: App {
   @State private var model = WatchModel()
+  @Environment(\.scenePhase) private var phase
   var body: some Scene {
     WindowGroup {
       CarsView().environment(model).tint(.soul)
+        .onChange(of: phase, initial: true) { _, now in
+          if now == .active, WatchRequest.fillUp {
+            WatchRequest.fillUp = false
+            model.askedForFillUp = true
+          }
+        }
     }
   }
 }
@@ -42,6 +49,14 @@ final class WatchModel: NSObject, WCSessionDelegate {
     }
   }
 
+  /// A fill-up or service note written here; it waits in the queue until the iPhone takes it (M92).
+  func write(_ note: Note) {
+    if let data = try? JSONEncoder().encode(note) { WCSession.default.transferUserInfo(["note": data]) }
+  }
+
+  /// The fill-up form, asked for by the Action button or Shortcuts.
+  var askedForFillUp = false
+
   func acknowledge(_ alert: CarSummary.Alert, of car: String) {
     let ack = WatchAck(car: car, id: alert.id, key: alert.key)
     sent.insert(ack)
@@ -75,4 +90,9 @@ final class WatchModel: NSObject, WCSessionDelegate {
     let data = context["cars"] as? Data
     Task { @MainActor in if let data { take(["cars": data]) } }
   }
+}
+
+/// Asked by an intent before the app comes to the front.
+@MainActor enum WatchRequest {
+  static var fillUp = false
 }

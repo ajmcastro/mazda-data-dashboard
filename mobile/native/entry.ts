@@ -13,6 +13,7 @@ import { loadPack, packMesh, type Manifest } from '../src/engine/pack'
 import { bodyOfModel } from '@frontend/car3d/shapes/common'
 import { builtInModel, ownModel } from './model3d'
 import { carReminders, carSummary } from './summary'
+import { checkNote, noteForm, notesList, type Note } from './notes'
 import { phoneText } from '../src/messages'
 import { beforeOf, cardScreen, carScreen, garageNote, importedLines, overviewScreen, setReader, type Before, type Period, type Reader } from './screens'
 
@@ -118,6 +119,15 @@ scope.carEngine = {
         setReader(JSON.parse(reader) as Reader)
         const given: unknown = JSON.parse(input)
         if (name === 'garage-note') return garageNote()
+        // the notes of every car; only the loaded one's can be looked up in its pack
+        if (name === 'notes') {
+          const { notes, today } = given as { notes: Note[]; today: string }
+          return notesList(raw, loaded, notes, today)
+        }
+        if (name === 'note-check') {
+          const { note, today } = given as { note: Note; today: string }
+          return checkNote(note, today)
+        }
         if (!loaded) throw new Error('No data pack is loaded')
         if (name === 'overview') return overviewScreen(api, loaded, given as Period)
         if (name === 'card') return cardScreen(api, loaded)
@@ -130,6 +140,7 @@ scope.carEngine = {
         if (name === 'day') return dayPage(api, asked as never)
         if (name === 'status') return statusPage(api, await rangeOf(api, asked))
         if (name === 'summary') return carSummary(api, loaded)
+        if (name === 'note-form') return noteForm(api, loaded)
         if (name === 'reminders') return carReminders(api, loaded)
         if (name === 'before') return beforeOf(api)
         if (name === 'imported') return importedLines(api, given as Before | null)

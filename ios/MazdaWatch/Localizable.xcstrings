@@ -1,7 +1,7 @@
 {
   "sourceLanguage": "en",
-  "version": "1.0",
   "strings": {
+    "%@": {},
     "Acknowledge": {
       "extractionState": "manual",
       "localizations": {
@@ -31,6 +31,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tudo em ordem: nenhum alerta por confirmar."
+          }
+        }
+      }
+    },
+    "Amount paid": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valor pago"
           }
         }
       }
@@ -68,6 +79,17 @@
         }
       }
     },
+    "Fill-up": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastecimento"
+          }
+        }
+      }
+    },
     "Fuel level": {
       "extractionState": "manual",
       "localizations": {
@@ -75,6 +97,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nível de combustível"
+          }
+        }
+      }
+    },
+    "Kind": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipo"
+          }
+        }
+      }
+    },
+    "Litres": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Litros"
+          }
+        }
+      }
+    },
+    "Log a fill-up": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registar um abastecimento"
           }
         }
       }
@@ -156,6 +211,50 @@
         }
       }
     },
+    "Opens the fill-up form of the car shown last.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abre o formulário de abastecimento do último carro mostrado."
+          }
+        }
+      }
+    },
+    "Send": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar"
+          }
+        }
+      }
+    },
+    "Sent to the iPhone": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviado para o iPhone"
+          }
+        }
+      }
+    },
+    "Service": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manutenção"
+          }
+        }
+      }
+    },
     "The car this widget shows.": {
       "extractionState": "manual",
       "localizations": {
@@ -166,6 +265,18 @@
           }
         }
       }
+    },
+    "What was done": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que foi feito"
+          }
+        }
+      }
     }
-  }
+  },
+  "version": "1.0"
 }

@@ -41,5 +41,7 @@ BUNDLE_ID_PREFIX = com.yourname
 - `MazdaWatch/` and `MazdaWatchWidgets/`: the Apple Watch app and its complications. The iPhone sends them the cars'
   summaries; alerts acknowledged on the watch come back to the iPhone. The watch app is inside the iPhone app and is
   installed from the iPhone's Watch app.
+- Notes (M92): fill-ups and service notes written on the iPhone, iPad or watch; "Send to the Mac" shares one file,
+  which `make import-notes FILE=<file>` lists and, with `ARGS=--add`, adds to the car's YAML files.
 
 The app makes no network request, and only the synthetic demo packs are inside it.

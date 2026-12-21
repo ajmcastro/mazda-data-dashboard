@@ -1,4 +1,4 @@
-.PHONY: map-download map-fonts models migrate-models codes-export codes-import car-mesh car-mesh-inspect compat setup profile ingest model timezone unmapped screenshots alerts reset-db api web dev types test lint format clean sample-data demo-ingest demo audit mobile-pack mobile-demo-pack mobile-demo-pack-3d mobile-install mobile-dev mobile-build mobile-golden mobile-golden-real mobile-test mobile-typecheck ios-duckdb ios-engine ios-demo ios-build ios-test ios-test-device ios-measure
+.PHONY: import-notes map-download map-fonts models migrate-models codes-export codes-import car-mesh car-mesh-inspect compat setup profile ingest model timezone unmapped screenshots alerts reset-db api web dev types test lint format clean sample-data demo-ingest demo audit mobile-pack mobile-demo-pack mobile-demo-pack-3d mobile-install mobile-dev mobile-build mobile-golden mobile-golden-real mobile-test mobile-typecheck ios-duckdb ios-engine ios-demo ios-build ios-test ios-test-device ios-measure
 
 # ---- car models (PLAN.md M21-M28) ----
 # MODEL=cx60 acts on one model (ids are listed in config/models.yaml). Without it, ingest acts on every model and
@@ -26,6 +26,12 @@ codes-export:
 # e.g. `make codes-import MODEL=cx5 FILE=../cx5-codes.yaml ARGS="--add warnings:\$$4E9"` or ARGS=--add-new
 codes-import:
 	cd backend && uv run python -m mazda_dash.codepack import $(if $(MODEL),--model $(MODEL),) --file $(abspath $(FILE)) $(ARGS)
+
+# entries written on the iPhone, iPad or watch (PLAN.md M92): lists them and changes nothing unless asked,
+# e.g. `make import-notes FILE=~/Downloads/mazda-notes-2026-12-21.json`, then ARGS=--add (or ARGS="--add <id>")
+import-notes:
+	@test -n "$(FILE)" || { echo "which file? make import-notes FILE=~/Downloads/mazda-notes-<day>.json"; exit 1; }
+	cd backend && uv run python -m mazda_dash.notes --file "$(abspath $(patsubst ~/%,$(HOME)/%,$(FILE)))" $(ARGS)
 
 # ---- the owner's own 3D model (PLAN.md M73): bought files in models3d/<id>/, gitignored; needs Blender ----
 # look at the file first (`make car-mesh-inspect MODEL=cx5 SOURCE="export/Mazda CX-5 2026.fbx"` before mesh.yaml exists),

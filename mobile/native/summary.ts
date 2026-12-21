@@ -14,6 +14,7 @@ import { distanceLabel, distanceText, fmtDistance } from '@frontend/units'
 import type { Api } from '../src/engine/api'
 import type { Manifest } from '../src/engine/pack'
 import { cardScreen, overviewScreen, type Car, type Notice } from './screens'
+import { noteForm, type NoteForm } from './notes'
 
 export interface CarSummary {
   car: Car
@@ -31,6 +32,8 @@ export interface CarSummary {
   attention: Notice[]
   /** the new alerts, newest first (at most `WATCH_ALERTS`): the watch shows and acknowledges them */
   alerts: WatchAlert[]
+  /** what the watch's forms offer for this car */
+  form: Pick<NoteForm, 'currency' | 'kinds'>
   /** the newest drive or logged trip, in words */
   drive: { title: string; detail: string | null; when: string } | null
   /** for Siri: the car in one sentence, and its oil change in one */
@@ -81,6 +84,8 @@ async function newestDrive(api: Api): Promise<CarSummary['drive']> {
 
 export async function carSummary(api: Api, manifest: Manifest): Promise<CarSummary> {
   const card = await cardScreen(api, manifest)
+  const { currency, kinds } = await noteForm(api, manifest)
+  const form = { currency, kinds }
   const g = (await api.handle('GET', '/api/garage')).body as Garage
   const name = card.car.short
   if (!g.has_data) {
@@ -89,7 +94,7 @@ export async function carSummary(api: Api, manifest: Manifest): Promise<CarSumma
     return {
       car: card.car, asOf: { day, text: day ? tr('as of {at}', { at: fmtDate(day) }) : tr('No data for this car yet.') }, stale: null,
       odometer: null, fuel: null, oil: null, tires: null, alertsNew: 0, faults: 0, attention: [], alerts: await newAlerts(api),
-      drive: day ? await newestDrive(api) : null,
+      drive: day ? await newestDrive(api) : null, form,
       said: {
         status: logs ? tr('{car}: {what}.', { car: name, what: `${logs.value}, ${logs.sub}` }) : tr('No data for this car yet.'),
         oil: tr('{car} does not report an oil countdown.', { car: name }),
@@ -122,6 +127,7 @@ export async function carSummary(api: Api, manifest: Manifest): Promise<CarSumma
     attention: card.notices.filter((n) => n.tone === 'bad' || n.tone === 'warn'),
     alerts: await newAlerts(api),
     drive: await newestDrive(api),
+    form,
     said: {
       status: tr('{car}, {date}: {facts}.', { car: name, date: day ? fmtDate(day) : '—', facts: facts.join(', ') }),
       oil: oil

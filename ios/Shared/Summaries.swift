@@ -66,6 +66,8 @@ struct CarSummary: Codable, Hashable, Identifiable, Sendable {
   let attention: [Notice]
   var alerts: [Alert]
   let drive: Drive?
+  /// what the watch's forms offer for this car (M92); absent in summaries written before
+  let form: NoteKinds?
   let said: Said
 
   var id: String { car.id }

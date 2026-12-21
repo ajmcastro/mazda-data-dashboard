@@ -1,0 +1,19 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "Log a fill-up in ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Registar um abastecimento na ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

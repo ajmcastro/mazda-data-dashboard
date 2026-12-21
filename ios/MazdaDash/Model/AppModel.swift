@@ -90,6 +90,7 @@ final class AppModel {
   init(store: PackStore = PackStore(), defaults: UserDefaults = .standard, acks: URL = AppModel.acksFolder) {
     engine = CarEngine(acks: acks)
     garageEngine = CarEngine(acks: acks)
+    notesStore = NotesStore(folder: acks.deletingLastPathComponent().appending(path: "Notes"))
     self.store = store
     self.defaults = defaults
     func saved<T: Decodable>(_ key: String, _: T.Type = T.self) -> T? {
@@ -275,6 +276,56 @@ final class AppModel {
     } catch {
       problem = error.localizedDescription
     }
+  }
+
+  // MARK: notes (M92)
+
+  private(set) var notes: [Note] = []
+  private(set) var notesList: NotesList?
+  private(set) var notesFile: URL?
+  /// next to the acknowledgements' folder (a test gives both a folder of its own)
+  private let notesStore: NotesStore
+
+  /// The form's offer for the car on screen.
+  func noteForm() async -> NoteForm? {
+    try? await engine.screen("note-form", reader: reader, input: Nothing())
+  }
+
+  /// What is wrong with an entry, in words; empty: it can be kept.
+  func check(_ note: Note) async -> [String] {
+    struct Ask: Encodable, Sendable {
+      let note: Note
+      let today: String
+    }
+    return (try? await engine.screen("note-check", reader: reader, input: Ask(note: note, today: Note.day()))) ?? []
+  }
+
+  /// Keeps an entry (one with the same id replaces it).
+  func keep(_ note: Note) async {
+    notes.removeAll { $0.id == note.id }
+    notes.append(note)
+    await notesChanged()
+  }
+
+  func forget(_ ids: Set<String>) async {
+    notes.removeAll { ids.contains($0.id) }
+    await notesChanged()
+  }
+
+  /// The entries in words, and the file for the Mac, made again.
+  func refreshNotes() async {
+    if notes.isEmpty { notes = notesStore.load() }
+    struct Ask: Encodable, Sendable {
+      let notes: [Note]
+      let today: String
+    }
+    notesList = try? await engine.screen("notes", reader: reader, input: Ask(notes: notes, today: Note.day()))
+    notesFile = notes.isEmpty ? nil : try? notesStore.exportFile(notes)
+  }
+
+  private func notesChanged() async {
+    do { try notesStore.save(notes) } catch { problem = error.localizedDescription }
+    await refreshNotes()
   }
 
   /// An alert acknowledged on the watch: found again by its key (the pack may be newer than the watch's summary), in the

@@ -13,7 +13,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parent.parent / "ios"
 builds = root / ".build/xcode/Build/Intermediates.noindex/MazdaDash.build"
 TARGETS = {"MazdaDash": ["MazdaDash/Localizable.xcstrings", "MazdaDash/AppShortcuts.xcstrings"], "MazdaWidgets": ["MazdaWidgets/Localizable.xcstrings"],
-    "MazdaWatch": ["MazdaWatch/Localizable.xcstrings"], "MazdaWatchWidgets": ["MazdaWatchWidgets/Localizable.xcstrings"]}
+    "MazdaWatch": ["MazdaWatch/Localizable.xcstrings", "MazdaWatch/AppShortcuts.xcstrings"], "MazdaWatchWidgets": ["MazdaWatchWidgets/Localizable.xcstrings"]}
 wrong = False
 for target, catalogues in TARGETS.items():
     used = {
@@ -31,6 +31,8 @@ for target, catalogues in TARGETS.items():
     for catalogue in catalogues:
         keys = set(json.loads((root / catalogue).read_text())["strings"])
         (phrases if catalogue.endswith("AppShortcuts.xcstrings") else have).update(keys)
+    # Xcode adds texts of nothing but values to the catalogues by itself: nothing to translate in them
+    have = {key for key in have if re.search(r"[A-Za-z]", re.sub(r"%(\d+\$)?(@|l*[du]|f)|\$\{\w+\}", "", key))}
     missing = sorted(used - have - phrases)
     unused = sorted(have - used)
     for key in missing:

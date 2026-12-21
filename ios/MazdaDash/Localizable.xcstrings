@@ -1,7 +1,27 @@
 {
   "sourceLanguage": "en",
-  "version": "1.0",
   "strings": {
+    "%@": {},
+    "%@ %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ %2$@"
+          }
+        }
+      }
+    },
+    "%@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "A pack holds your car's VIN: keep it private.": {
       "extractionState": "manual",
       "localizations": {
@@ -31,6 +51,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Confirmar todos"
+          }
+        }
+      }
+    },
+    "Add a fill-up": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registar um abastecimento"
+          }
+        }
+      }
+    },
+    "Add a service note": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registar uma nota de manutenção"
           }
         }
       }
@@ -90,6 +132,28 @@
         }
       }
     },
+    "Amount paid": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Valor pago"
+          }
+        }
+      }
+    },
+    "An entry not yet on the Mac is lost.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uma entrada que ainda não esteja no Mac perde-se."
+          }
+        }
+      }
+    },
     "Appearance": {
       "extractionState": "manual",
       "localizations": {
@@ -130,6 +194,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Forma incluída"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelar"
           }
         }
       }
@@ -277,6 +352,28 @@
         }
       }
     },
+    "Delete these entries from this device?": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar estas entradas deste dispositivo?"
+          }
+        }
+      }
+    },
+    "Delete those already on the Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apagar as que já estão no Mac"
+          }
+        }
+      }
+    },
     "Demo data, synthetic": {
       "extractionState": "manual",
       "localizations": {
@@ -339,6 +436,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Avarias"
+          }
+        }
+      }
+    },
+    "Fill-up": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abastecimento"
+          }
+        }
+      }
+    },
+    "For %@, the car on screen.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Para o %@, o carro no ecrã."
           }
         }
       }
@@ -409,6 +528,28 @@
         }
       }
     },
+    "Keep": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Guardar"
+          }
+        }
+      }
+    },
+    "Kind": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tipo"
+          }
+        }
+      }
+    },
     "Language": {
       "extractionState": "manual",
       "localizations": {
@@ -427,6 +568,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Claro"
+          }
+        }
+      }
+    },
+    "Litres (optional)": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Litros (opcional)"
           }
         }
       }
@@ -486,6 +638,28 @@
         }
       }
     },
+    "Notes": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notas"
+          }
+        }
+      }
+    },
+    "Nothing written yet. Entries stay on this device until you send them to the Mac.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ainda nada registado. As entradas ficam neste dispositivo até as enviar para o Mac."
+          }
+        }
+      }
+    },
     "Notifications are off for Mazda Data: turn them on in the iOS settings.": {
       "extractionState": "manual",
       "localizations": {
@@ -504,6 +678,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "OK"
+          }
+        }
+      }
+    },
+    "Odometer (optional)": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conta-quilómetros (opcional)"
+          }
+        }
+      }
+    },
+    "On the Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Mac"
           }
         }
       }
@@ -669,6 +865,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ver no local"
+          }
+        }
+      }
+    },
+    "Send to the Mac": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enviar para o Mac"
+          }
+        }
+      }
+    },
+    "Service note": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nota de manutenção"
           }
         }
       }
@@ -959,6 +1177,28 @@
         }
       }
     },
+    "What was done": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que foi feito"
+          }
+        }
+      }
+    },
+    "Written on this device or the watch": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registadas neste dispositivo ou no relógio"
+          }
+        }
+      }
+    },
     "You can import its data pack again at any time.": {
       "extractionState": "manual",
       "localizations": {
@@ -1014,5 +1254,6 @@
         }
       }
     }
-  }
+  },
+  "version": "1.0"
 }

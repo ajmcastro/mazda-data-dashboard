@@ -1095,6 +1095,7 @@ Run them from the project folder. The first group is what you need to use the da
 | `make models`, `make migrate-models` | show the car models and where their files are; move a single-car install into the model folders |
 | `make compat` | per model: which signals the dashboard reads are missing from your data, and which of your signals nothing reads yet |
 | `make codes-export` / `make codes-import` | share the codes you described, or look at a file another owner shared (see [Sharing code descriptions](#sharing-code-descriptions)) |
+| `make import-notes FILE=<file>` | take in the fill-ups and service notes written on the iPhone, iPad or watch: lists them, and adds them to `fuel_log.yaml` / `service_log.yaml` only with `ARGS=--add`, never twice |
 | `make map-download` | make the offline map file of Portugal, `maps/portugal.pmtiles`, and its label fonts, for the drives' maps (needs `pmtiles`; see [A map of each drive](#a-map-of-each-drive-the-mac-only)); `make map-fonts` gets the fonts alone |
 | `make car-mesh-inspect` / `make car-mesh` | look at your own 3D model of the car, then make `models3d/<id>/car.glb` from it (needs Blender; see [Use your own 3D model](#use-your-own-3d-model-optional)) |
 | `make mobile-pack` | export each model's database as `db/<model>.cx5pack` for the phone app (`MESH=1` adds your own 3D model: for your own phone only) |

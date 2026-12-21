@@ -20,6 +20,9 @@ struct CarsView: View {
           }
         }
         .tabViewStyle(.verticalPage)
+        .navigationDestination(isPresented: $model.askedForFillUp) {
+          if let car = model.cars.first(where: { $0.id == model.chosen }) { FillUpForm(car: car) }
+        }
       }
     }
   }
@@ -75,6 +78,13 @@ struct CarCard: View {
         if car.faults > 0 {
           Label("Faults listed: \(car.faults)", systemImage: "exclamationmark.octagon").foregroundStyle(Color.soul)
         }
+        // writing things down (M92): sent to the iPhone, then to the Mac
+        HStack {
+          NavigationLink { FillUpForm(car: car) } label: { Label("Fill-up", systemImage: "fuelpump") }
+          NavigationLink { ServiceForm(car: car) } label: { Label("Service", systemImage: "wrench.and.screwdriver") }
+        }
+        .labelStyle(.iconOnly)
+        .tint(.gray)
         if let drive = car.drive {
           VStack(alignment: .leading, spacing: 2) {
             Text("Newest drive").font(.caption2).foregroundStyle(.secondary)
@@ -129,5 +139,104 @@ struct AlertsView: View {
       if alerts.isEmpty { Text("All clear: no unacknowledged alerts.").font(.footnote).multilineTextAlignment(.center) }
     }
     .navigationTitle("Alerts")
+  }
+}
+
+/// A fill-up at the pump: the amount and the litres with the Digital Crown.
+struct FillUpForm: View {
+  @Environment(WatchModel.self) private var model
+  @Environment(\.dismiss) private var dismiss
+  let car: CarSummary
+  @State private var paid = 50.0
+  @State private var litres = 30.0
+  @State private var withLitres = true
+  @State private var sent = false
+  @FocusState private var turning: Field?
+  enum Field { case paid, litres }
+
+  var body: some View {
+    ScrollView {
+      VStack(spacing: 8) {
+        Amount(label: "Amount paid", value: paid.formatted(.number.precision(.fractionLength(2))), unit: car.form?.currency ?? "", active: turning == .paid)
+          .focusable()
+          .focused($turning, equals: .paid)
+          .digitalCrownRotation($paid, from: 0, through: 500, by: 0.05, sensitivity: .high, isContinuous: false, isHapticFeedbackEnabled: true)
+        if withLitres {
+          Amount(label: "Litres", value: litres.formatted(.number.precision(.fractionLength(1))), unit: "l", active: turning == .litres)
+            .focusable()
+            .focused($turning, equals: .litres)
+            .digitalCrownRotation($litres, from: 0, through: 200, by: 0.1, sensitivity: .high, isContinuous: false, isHapticFeedbackEnabled: true)
+        }
+        Toggle("Litres", isOn: $withLitres).font(.footnote)
+        Button(sent ? "Sent to the iPhone" : "Send", systemImage: sent ? "checkmark" : "paperplane") { send() }
+          .tint(.steel)
+          .disabled(sent || paid <= 0)
+      }
+    }
+    .navigationTitle(car.car.short)
+    .onAppear { turning = .paid }
+  }
+
+  private func send() {
+    model.write(Note(
+      car: car.id, kind: .fillUp, date: Note.day(), paid: (paid * 100).rounded() / 100,
+      litres: withLitres ? (litres * 10).rounded() / 10 : nil, currency: car.form?.currency,
+      madeOn: "Apple Watch", madeAt: Note.now()))
+    sent = true
+    Task {
+      try? await Task.sleep(for: .seconds(1.2))
+      dismiss()
+    }
+  }
+}
+
+private struct Amount: View {
+  let label: LocalizedStringKey
+  let value: String
+  let unit: String
+  let active: Bool
+  var body: some View {
+    VStack(spacing: 0) {
+      Text(label).font(.caption2).foregroundStyle(.secondary)
+      HStack(alignment: .firstTextBaseline, spacing: 3) {
+        Text(value).font(.figure(.title2))
+        Text(verbatim: unit).font(.caption2).foregroundStyle(.secondary)
+      }
+    }
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, 4)
+    .background(active ? Color.steel.opacity(0.25) : .clear, in: .rect(cornerRadius: 10))
+  }
+}
+
+/// A service note: the kind from a list, the note by dictation or Scribble.
+struct ServiceForm: View {
+  @Environment(WatchModel.self) private var model
+  @Environment(\.dismiss) private var dismiss
+  let car: CarSummary
+  @State private var kind = "service"
+  @State private var text = ""
+  @State private var sent = false
+
+  var body: some View {
+    Form {
+      Picker("Kind", selection: $kind) {
+        ForEach(car.form?.kinds ?? [], id: \.id) { Text(verbatim: $0.label).tag($0.id) }
+      }
+      TextField("What was done", text: $text)
+      Button(sent ? "Sent to the iPhone" : "Send", systemImage: sent ? "checkmark" : "paperplane") {
+        model.write(Note(
+          car: car.id, kind: .service, date: Note.day(), serviceKind: kind,
+          note: text.trimmingCharacters(in: .whitespaces), madeOn: "Apple Watch", madeAt: Note.now()))
+        sent = true
+        Task {
+          try? await Task.sleep(for: .seconds(1.2))
+          dismiss()
+        }
+      }
+      .tint(.steel)
+      .disabled(sent || text.trimmingCharacters(in: .whitespaces).isEmpty)
+    }
+    .navigationTitle(car.car.short)
   }
 }
