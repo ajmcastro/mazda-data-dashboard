@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct GarageView: View {
+  @Environment(Router.self) private var router
   @Environment(AppModel.self) private var model
   @Environment(\.horizontalSizeClass) private var width
 
@@ -12,7 +13,7 @@ struct GarageView: View {
           ForEach(model.cards, id: \.car.id) { card in
             CarCard(card: card, span: model.cards.map(\.car.profile.length).max() ?? 5) {
               Task { await model.show(card.car.id) }
-              model.page = .overview
+              router.page = .overview
             }
           }
         }

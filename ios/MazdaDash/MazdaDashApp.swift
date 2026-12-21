@@ -40,6 +40,51 @@ struct MazdaDashApp: App {
           await model.start()
         }
     }
+    .commands { AppCommands(model: model) }
+  }
+}
+
+/// The iPad's menus and keyboard (M94), for the window in front.
+struct AppCommands: Commands {
+  let model: AppModel
+  @FocusedValue(\.router) private var router
+
+  private static let pages: [(Page, LocalizedStringKey, KeyEquivalent?)] = [
+    (.overview, "Overview", "1"), (.car, "Car", "2"), (.alerts, "Alerts", "3"), (.faults, "Faults", "4"),
+    (.warnings, "Warnings", "5"), (.day, "Day", "6"), (.trends, "Trends", "7"), (.compare, "Compare", "8"),
+    (.trips, "Trips", "9"), (.diagnostics, "Diagnostics", nil), (.report, "Report", nil), (.health, "Data health", nil),
+    (.notes, "Notes", nil), (.cars, "All cars", nil), (.settings, "Settings", nil),
+  ]
+
+  var body: some Commands {
+    CommandGroup(after: .newItem) {
+      Button("Add a data pack…", systemImage: "folder") { router?.choosingPack = true }
+        .keyboardShortcut("o")
+        .disabled(router == nil)
+    }
+    CommandMenu("Go") {
+      ForEach(Self.pages, id: \.0) { page, name, key in
+        if let key {
+          Button(name) { router?.page = page }.keyboardShortcut(key).disabled(router == nil)
+        } else {
+          Button(name) { router?.page = page }.disabled(router == nil)
+        }
+      }
+    }
+    CommandMenu("Car") {
+      Button("Previous car") { step(-1) }.keyboardShortcut("[").disabled(model.packs.count < 2)
+      Button("Next car") { step(1) }.keyboardShortcut("]").disabled(model.packs.count < 2)
+      Divider()
+      ForEach(model.packs) { pack in
+        Button(pack.manifest.model.name) { Task { await model.show(pack.id) } }
+      }
+    }
+  }
+
+  private func step(_ by: Int) {
+    let ids = model.packs.map(\.id)
+    guard let at = ids.firstIndex(of: model.current ?? "") else { return }
+    Task { await model.show(ids[(at + by + ids.count) % ids.count]) }
   }
 }
 

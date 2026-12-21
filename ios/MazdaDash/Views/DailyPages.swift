@@ -19,6 +19,8 @@ private struct DailyPage<Content: View>: View {
   @Environment(AppModel.self) private var model
   let title: LocalizedStringKey
   var period = true
+  /// as wide as the window allows, for two columns of sections (M94)
+  var wide = true
   @ViewBuilder let content: Content
 
   var body: some View {
@@ -26,7 +28,7 @@ private struct DailyPage<Content: View>: View {
       content
         .padding(.horizontal, 16)
         .padding(.bottom, 24)
-        .frame(maxWidth: 900)
+        .frame(maxWidth: wide ? 1400 : 900)
         .frame(maxWidth: .infinity)
     }
     .background(Color.ground)
@@ -43,6 +45,7 @@ private struct DailyPage<Content: View>: View {
 // MARK: - Alerts
 
 struct AlertsView: View {
+  @Environment(Router.self) private var router
   @Environment(AppModel.self) private var model
   @State private var tab = "new"
   @State private var part: String?
@@ -82,16 +85,17 @@ struct AlertsView: View {
     .task(id: [String(model.version), tab, part ?? ""]) {
       page = try? await model.page("alerts", ["tab": tab, "part": part ?? ""])
     }
-    .onChange(of: model.opening, initial: true) { _, link in
+    .onChange(of: router.opening, initial: true) { _, link in
       // a pin of the car opens the alerts about its part
       guard let link, link.page == "alerts" else { return }
       (part, tab) = (link.arg, "new")
-      model.opening = nil
+      router.opening = nil
     }
   }
 }
 
 private struct AlertCard: View {
+  @Environment(Router.self) private var router
   @Environment(AppModel.self) private var model
   let item: AlertsPage.Item
   var body: some View {
@@ -104,7 +108,7 @@ private struct AlertCard: View {
       Text("\(item.severity) · \(item.meta)").font(.caption).foregroundStyle(.secondary)
       if item.open || item.link != nil {
         HStack {
-          if let link = item.link { Button("Open", systemImage: "arrow.forward") { model.go(link) } }
+          if let link = item.link { Button("Open", systemImage: "arrow.forward") { router.go(link) } }
           Spacer()
           if item.open {
             // neutral: on this page red and amber are what the alerts are
@@ -124,36 +128,66 @@ private struct AlertCard: View {
 // MARK: - Faults
 
 struct FaultsView: View {
+  @Environment(Router.self) private var router
   @Environment(AppModel.self) private var model
   @State private var state: [String: String] = [:]
   @State private var path: [String] = []
+  /// on a wide screen the chosen fault opens next to the list (M94)
+  @State private var selected: String?
+  @State private var width: CGFloat = 0
+  private var wide: Bool { width >= 900 }
 
   var body: some View {
     NavigationStack(path: $path) {
-      DailyPage(title: "Faults") { SectionsPage(name: "faults", state: $state) }
-        .navigationDestination(for: String.self) { FaultView(key: $0) }
+      Group {
+        if wide {
+          HStack(alignment: .top, spacing: 0) {
+            DailyPage(title: "Faults", wide: false) { SectionsPage(name: "faults", state: $state) }
+              .frame(width: max(360, width * 0.42))
+            Divider()
+            Group {
+              if let selected {
+                FaultView(key: selected, inline: true).id(selected)
+              } else {
+                ContentUnavailableView("Choose a fault", systemImage: "exclamationmark.triangle", description: Text("Its read-outs and freeze frames open here."))
+              }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.ground)
+          }
+        } else {
+          DailyPage(title: "Faults") { SectionsPage(name: "faults", state: $state) }
+        }
+      }
+      .navigationDestination(for: String.self) { FaultView(key: $0) }
     }
-    .onChange(of: model.opening, initial: true) { _, link in
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    .onChange(of: router.opening, initial: true) { _, link in
       guard let link, link.page == "faults", let key = link.arg else { return }
-      path = [key]
-      model.opening = nil
+      if wide { selected = key } else { path = [key] }
+      router.opening = nil
     }
   }
 }
 
-/// One fault: a page of its own, pushed on the list.
+/// One fault: a page of its own, pushed on the list, or (`inline`) next to it on a wide screen.
 private struct FaultView: View {
   @Environment(AppModel.self) private var model
   let key: String
+  var inline = false
   @State private var state: [String: String] = [:]
   @State private var page: FaultPage?
 
   var body: some View {
     ScrollView {
-      if let page { SectionsView(sections: page.sections) { name, value in state[name] = value }.padding(16) } else { ProgressView().padding(60) }
+      VStack(alignment: .leading, spacing: 12) {
+        if inline, let page { Text(page.title).font(.title2.bold()).padding(.horizontal, 4) }
+        if let page { SectionsView(sections: page.sections) { name, value in state[name] = value } } else { ProgressView().padding(60) }
+      }
+      .padding(16)
     }
     .background(Color.ground)
-    .navigationTitle(page?.title ?? "")
+    .navigationTitle(inline ? "" : page?.title ?? "")
     .navigationBarTitleDisplayMode(.inline)
     .task(id: [String(model.version), state.description]) {
       page = try? await model.page("fault", state.merging(["key": key]) { a, _ in a })
@@ -164,16 +198,17 @@ private struct FaultView: View {
 // MARK: - Warnings
 
 struct WarningsView: View {
+  @Environment(Router.self) private var router
   @Environment(AppModel.self) private var model
   @State private var state: [String: String] = [:]
   var body: some View {
     NavigationStack {
       DailyPage(title: "Warnings") { SectionsPage(name: "warnings", state: $state) }
     }
-    .onChange(of: model.opening, initial: true) { _, link in
+    .onChange(of: router.opening, initial: true) { _, link in
       guard let link, link.page == "warnings", let code = link.arg else { return }
       state = ["code": code]
-      model.opening = nil
+      router.opening = nil
     }
     .onChange(of: model.version) { state["offset"] = nil }
   }
@@ -182,6 +217,7 @@ struct WarningsView: View {
 // MARK: - Day
 
 struct DayView: View {
+  @Environment(Router.self) private var router
   @Environment(AppModel.self) private var model
   @State private var day: String?
   @State private var page: DayPage?
@@ -229,10 +265,10 @@ struct DayView: View {
     .task(id: [String(model.version), day ?? ""]) {
       page = try? await model.page("day", day.map { ["day": $0] } ?? [:])
     }
-    .onChange(of: model.opening, initial: true) { _, link in
+    .onChange(of: router.opening, initial: true) { _, link in
       guard let link, link.page == "day", let arg = link.arg else { return }
       day = arg
-      model.opening = nil
+      router.opening = nil
     }
     .onChange(of: model.current) { day = nil }
   }

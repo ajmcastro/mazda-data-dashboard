@@ -55,6 +55,17 @@
         }
       }
     },
+    "Add a data pack…": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adicionar um pacote de dados…"
+          }
+        }
+      }
+    },
     "Add a fill-up": {
       "extractionState": "manual",
       "localizations": {
@@ -271,6 +282,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Escolher um dia"
+          }
+        }
+      }
+    },
+    "Choose a fault": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escolha uma avaria"
           }
         }
       }
@@ -528,6 +550,17 @@
         }
       }
     },
+    "Go": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ir"
+          }
+        }
+      }
+    },
     "How is my car": {
       "extractionState": "manual",
       "localizations": {
@@ -557,6 +590,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Importado em %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Its read-outs and freeze frames open here.": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As leituras e os instantâneos dela abrem aqui."
           }
         }
       }
@@ -667,6 +711,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Seguinte"
+          }
+        }
+      }
+    },
+    "Next car": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carro seguinte"
           }
         }
       }
@@ -843,6 +898,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anterior"
+          }
+        }
+      }
+    },
+    "Previous car": {
+      "extractionState": "manual",
+      "localizations": {
+        "pt-PT": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Carro anterior"
           }
         }
       }

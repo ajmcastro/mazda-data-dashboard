@@ -4,6 +4,7 @@ import SwiftUI
 /// The car part by part: in 3D, and as the list that says the same.
 struct CarPage: View {
   @Environment(AppModel.self) private var model
+  @Environment(Router.self) private var router
   @Environment(\.accessibilityReduceMotion) private var still
   @State private var orbit = Orbit.view(.front)
   @State private var picked: String?
@@ -65,7 +66,7 @@ struct CarPage: View {
 
   private func stage(_ screen: CarScreen) -> some View {
     VStack(spacing: 8) {
-      if let meshes = model.meshes, model.shows3D(on: .car) {
+      if let meshes = model.meshes, model.shows3D(on: .car, in: router) {
         CarView3D(car: meshes, states: screen.states, pins: screen.pins(picked), orbit: $orbit, picked: $picked)
       } else {
         CarSilhouette(profile: screen.car.profile).padding(24).frame(maxHeight: .infinity)
@@ -158,6 +159,7 @@ extension CarScreen {
 }
 
 private struct PartRow: View {
+  @Environment(Router.self) private var router
   @Environment(AppModel.self) private var model
   let part: CarScreen.Part
   let picked: Bool
@@ -171,7 +173,7 @@ private struct PartRow: View {
           VStack(alignment: .leading, spacing: 4) { name; value }
         }
         if let alerts = part.alerts {
-          Button { model.go(PageLink(page: "alerts", arg: part.id)) } label: {
+          Button { router.go(PageLink(page: "alerts", arg: part.id)) } label: {
             Label(alerts, systemImage: Tone.warn.symbol).font(.footnote).foregroundStyle(Color.caution)
           }
           .buttonStyle(.plain)

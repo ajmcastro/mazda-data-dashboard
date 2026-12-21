@@ -7,19 +7,77 @@ struct SectionsView: View {
   let sections: [PageSection]
   var set: (String, String) -> Void = { _, _ in }
 
+  @State private var width: CGFloat = 0
+
   var body: some View {
-    LazyVStack(alignment: .leading, spacing: 16) {
-      ForEach(sections) { section in
-        VStack(alignment: .leading, spacing: 12) {
-          if let title = section.title { CardTitle(title: title, hint: section.hint) }
-          ForEach(Array(section.blocks.enumerated()), id: \.offset) { _, block in BlockView(block: block, set: set) }
-          if let notes = section.notes, !notes.isEmpty {
-            Text(notes.joined(separator: "\n\n")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    Group {
+      if width >= 820 {
+        // a wide screen (M94): the untitled sections at the top across the width, the rest in two columns
+        let top = Array(sections.prefix { $0.title == nil })
+        let (left, right) = Self.columns(Array(sections.dropFirst(top.count)))
+        VStack(alignment: .leading, spacing: 16) {
+          ForEach(top) { SectionView(section: $0, set: set) }
+          HStack(alignment: .top, spacing: 16) {
+            LazyVStack(alignment: .leading, spacing: 16) { ForEach(left) { SectionView(section: $0, set: set) } }
+            LazyVStack(alignment: .leading, spacing: 16) { ForEach(right) { SectionView(section: $0, set: set) } }
           }
         }
-        .modifier(SectionCard(card: section.title != nil))
+      } else {
+        LazyVStack(alignment: .leading, spacing: 16) {
+          ForEach(sections) { SectionView(section: $0, set: set) }
+        }
       }
     }
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+  }
+
+  /// Each section to the shorter column so far, by a rough estimate of its height.
+  static func columns(_ sections: [PageSection]) -> ([PageSection], [PageSection]) {
+    var left: [PageSection] = [], right: [PageSection] = []
+    var heights: (CGFloat, CGFloat) = (0, 0)
+    for section in sections {
+      let h = height(section)
+      if heights.0 <= heights.1 { left.append(section); heights.0 += h } else { right.append(section); heights.1 += h }
+    }
+    return (left, right)
+  }
+
+  static func height(_ section: PageSection) -> CGFloat {
+    var h: CGFloat = section.title == nil ? 0 : 50
+    for block in section.blocks {
+      switch block {
+      case .text(let text, _, _): h += 22 * (1 + CGFloat(text.count / 60))
+      case .rows(let rows): h += rows.reduce(0) { $0 + 44 + 18 * CGFloat($1.lines?.count ?? 0) }
+      case .chart: h += 220
+      case .figures(let figures): h += 110 * CGFloat((figures.count + 1) / 2)
+      case .metric: h += 240
+      default: h += 40
+      }
+    }
+    return h + 18 * CGFloat(section.notes?.count ?? 0) * 3
+  }
+}
+
+/// One section: a card with its title, or the page's text without one. Trends cards side by side when there is room.
+private struct SectionView: View {
+  let section: PageSection
+  var set: (String, String) -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      if let title = section.title { CardTitle(title: title, hint: section.hint) }
+      if section.blocks.allSatisfy({ if case .metric = $0 { true } else { false } }) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {
+          ForEach(Array(section.blocks.enumerated()), id: \.offset) { _, block in BlockView(block: block, set: set) }
+        }
+      } else {
+        ForEach(Array(section.blocks.enumerated()), id: \.offset) { _, block in BlockView(block: block, set: set) }
+      }
+      if let notes = section.notes, !notes.isEmpty {
+        Text(notes.joined(separator: "\n\n")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+      }
+    }
+    .modifier(SectionCard(card: section.title != nil))
   }
 }
 
@@ -149,6 +207,7 @@ private struct MetricCard: View {
 
 /// A row: a title and its value, lines under it, perhaps a badge; tapping it opens a page or changes this one.
 struct RowView: View {
+  @Environment(Router.self) private var router
   @Environment(AppModel.self) private var model
   let row: BlockRow
   var set: (String, String) -> Void = { _, _ in }
@@ -170,7 +229,7 @@ struct RowView: View {
     .padding(.horizontal, -8)
     .contentShape(.rect)
     if let link = row.link {
-      Button { model.go(link) } label: { HStack { content; Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary) } }
+      Button { router.go(link) } label: { HStack { content; Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary) } }
         .buttonStyle(.plain).accessibilityElement(children: .combine)
     } else if let change = row.set {
       Button { set(change.name, change.value) } label: { content }.buttonStyle(.plain)
@@ -215,6 +274,7 @@ extension Color {
 }
 
 private struct BlockChart: View {
+  @Environment(Router.self) private var router
   @Environment(AppModel.self) private var model
   let chart: Block.ChartBlock
   @State private var picked: Date?
@@ -245,7 +305,7 @@ private struct BlockChart: View {
       .onChange(of: picked) { _, day in
         // tapping a day of a chart of days opens it
         guard chart.daysOpen == true, let day else { return }
-        model.go(PageLink(page: "day", arg: day.formatted(.iso8601.year().month().day())))
+        router.go(PageLink(page: "day", arg: day.formatted(.iso8601.year().month().day())))
       }
       if !chart.unit.isEmpty {
         Text([chart.unit, chart.xUnit.map { "x: \($0)" }].compactMap { $0 }.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary)

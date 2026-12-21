@@ -37,7 +37,12 @@ final class AppModel {
   }
   /// The camera's view is there until it has gone from the screen, a little longer than `inTheRoom` says.
   var roomIsOpen = false
-  func shows3D(on page: Page) -> Bool { self.page == page && !roomIsOpen }
+  /// Only one 3D view may exist at a time: on the page on screen of the first window (M94), never while AR is open.
+  func shows3D(on page: Page, in router: Router) -> Bool { router.page == page && windows.first == router.id && !roomIsOpen }
+  /// The windows open now, oldest first (M94).
+  var windows: [UUID] = []
+  /// A link from outside a window (Siri, a widget): every window takes it.
+  private(set) var request: (link: PageLink, n: Int)?
   private(set) var cards: [CardScreen] = []
   private(set) var garageNote = ""
   private(set) var importing = false
@@ -280,11 +285,10 @@ final class AppModel {
 
   private var othersMade: (key: [String], cars: [OtherCar])?
 
-  /// Opens a page, and in it what the link is about.
+  /// Opens a page in every window, and in it what the link is about (links from outside a window).
   func go(_ link: PageLink) {
-    guard let page = Page(rawValue: link.page) else { return }
-    opening = link.arg == nil ? nil : link
-    self.page = page
+    guard Page(rawValue: link.page) != nil else { return }
+    request = (link, (request?.n ?? 0) + 1)
   }
 
   /// Acknowledges an alert, or every open one (nil). The car is drawn again: its notices count them.

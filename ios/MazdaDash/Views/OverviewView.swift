@@ -2,6 +2,7 @@ import Charts
 import SwiftUI
 
 struct OverviewView: View {
+  @Environment(Router.self) private var router
   @Environment(AppModel.self) private var model
   @Environment(\.horizontalSizeClass) private var width
   @State private var choosingDays = false
@@ -34,7 +35,7 @@ struct OverviewView: View {
 
   @ViewBuilder private func content(_ screen: OverviewScreen) -> some View {
     VStack(spacing: 16) {
-      Hero(screen: screen) { model.page = .car }
+      Hero(screen: screen) { router.page = .car }
       if let period = screen.period {
         Button { choosingDays = true } label: { PeriodLine(period: period) }.buttonStyle(.plain)
       }
@@ -87,6 +88,7 @@ struct CarMenu: View {
 
 /// The car and its odometer: the first thing seen.
 private struct Hero: View {
+  @Environment(Router.self) private var router
   @Environment(\.horizontalSizeClass) private var width
   @Environment(AppModel.self) private var model
   let screen: OverviewScreen
@@ -97,7 +99,7 @@ private struct Hero: View {
     layout {
       Button(action: open) {
         Group {
-          if let meshes = model.meshes, model.shows3D(on: .overview) {
+          if let meshes = model.meshes, model.shows3D(on: .overview, in: router) {
             CarView3D(
               car: meshes, states: model.carScreen?.states ?? [:], orbit: .constant(Orbit(azimuth: -0.78, polar: 1.3, distance: 2.35)),
               picked: .constant(nil), turning: false)
