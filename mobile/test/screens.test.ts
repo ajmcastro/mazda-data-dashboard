@@ -55,7 +55,8 @@ describe.skipIf(!existsSync(packOf('cx5'))).each(['cx5', 'cx60', 'mx5'])('%s', (
     expect(empty.period!.empty).toContain('No data in this period')
   })
 
-  it('reads well in both languages and in other units', async () => {
+  // every page in both languages on the MX-5's pack takes over a minute on GitHub's machines
+  it('reads well in both languages and in other units', { timeout: 300_000 }, async () => {
     for (const lang of ['en', 'pt']) {
       for (const units of [{}, { pressure: 'bar', consumption: 'mpg-uk', distance: 'mi' }]) {
         setReader({ lang, units })

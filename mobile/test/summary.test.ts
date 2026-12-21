@@ -20,7 +20,8 @@ describe.skipIf(!existsSync(packOf('cx5'))).each(['cx5', 'cx60', 'mx5'])('%s', (
     api.use(raw, model)
   }, 120_000)
 
-  it('says when its figures are from, and holds no VIN', async () => {
+  // every page in both languages on the MX-5's pack takes over a minute on GitHub's machines
+  it('says when its figures are from, and holds no VIN', { timeout: 300_000 }, async () => {
     setReader({ lang: 'en', units: {} })
     const s = await carSummary(api, manifest)
     expect(s.asOf.day).toBe(manifest.last_data_day)

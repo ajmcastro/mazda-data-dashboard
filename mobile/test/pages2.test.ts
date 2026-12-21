@@ -42,7 +42,8 @@ async function others(but: string): Promise<OtherCar[]> {
 }
 
 describe.skipIf(!existsSync(packOf('cx5'))).each(CARS)('%s', (model) => {
-  it('every page reads well, in both languages', async () => {
+  // every page in both languages on the MX-5's pack takes over a minute on GitHub's machines
+  it('every page reads well, in both languages', { timeout: 300_000 }, async () => {
     const { api, manifest } = loaded[model]
     for (const lang of ['en', 'pt']) {
       setReader({ lang, units: {} })
