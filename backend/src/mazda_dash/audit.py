@@ -57,6 +57,11 @@ class Report:
         )
 
 
+# the placeholder the docs and Config.xcconfig show
+TEAM_EXAMPLE = "ABCDE12345"
+TEAM = re.compile(r"DEVELOPMENT_TEAM\s*=\s*\"?([A-Z0-9]{10})\b")
+
+
 def mask(token: str) -> str:
     return (
         token if len(token) <= 6 else f"{token[:3]}…{token[-3:]} ({len(token)} chars)"
@@ -162,7 +167,23 @@ def audit(data_dir: Path, repo: Path, extra: list[str] | None = None) -> Report:
                 and not rel.startswith("sample_data/")
             )
             or re.search(
-                r"\.(glb|gltf|fbx|obj|blend|blend1|max|3ds)$", rel, re.IGNORECASE
+                r"\.(glb|gltf|fbx|obj|blend|blend1|max|3ds|usdz|reality)$",
+                rel,
+                re.IGNORECASE,
+            )
+            # the native app (M86–M95): the owner's signing (a profile, a key, the team in Local.xcconfig), test
+            # results (they hold screenshots of the owner's screen and room), and pictures outside an asset catalog
+            or re.search(
+                r"\.(mobileprovision|provisionprofile|p12|p8|cer|certSigningRequest)$",
+                rel,
+                re.IGNORECASE,
+            )
+            or rel.endswith("Local.xcconfig")
+            or ".xcresult/" in rel
+            or (
+                rel.startswith("ios/")
+                and ".xcassets/" not in rel
+                and re.search(r"\.(png|jpe?g|heic|mov|mp4)$", rel, re.IGNORECASE)
             )
         ):
             report.bad_files.append(rel)
@@ -173,6 +194,13 @@ def audit(data_dir: Path, repo: Path, extra: list[str] | None = None) -> Report:
             continue
         for n, line in enumerate(text.splitlines(), 1):
             report.file_hits += [(rel, n, mask(t)) for t in tokens if t in line]
+            # a signing team written into the Xcode project (Xcode does it when the project is opened): it belongs in
+            # the git-ignored ios/Local.xcconfig only
+            team = TEAM.search(line)
+            if team and team.group(1) != TEAM_EXAMPLE:
+                report.file_hits.append(
+                    (rel, n, f"DEVELOPMENT_TEAM {mask(team.group(1))}")
+                )
 
     for token in sorted(tokens):
         commits = _git(

@@ -1,9 +1,15 @@
-# Native app for iPhone and iPad (in progress)
+# Native app for iPhone, iPad and Apple Watch
 
 A native app next to the dashboard and the offline web app, which do not need it. The plan and the decisions are in
-[PLAN.md](../PLAN.md), "Native apps for iPhone, iPad and Apple Watch" (M86-M95). So far it has the Overview, the car
-in 3D part by part with the rest of Status (M88, M89), Alerts, Faults, Warnings, Day (M89), All cars and Settings
-(M87); the web app has the other pages (Trends, Compare, Trips, Diagnostics, Report, Data health).
+[PLAN.md](../PLAN.md), "Native apps for iPhone, iPad and Apple Watch" (M86–M95).
+
+**What it has:** every page of the web app (Overview, the car in 3D part by part with the rest of Status, Alerts,
+Faults, Warnings, Day, Trends, Compare, Trips, Diagnostics, the workshop report as a PDF, Data health, All cars),
+the car at real size in AR, Home and Lock Screen widgets, reminders, Siri and Shortcuts, fill-ups and service
+notes that go back to the Mac (`make import-notes`), and on the iPad two columns, a fault beside its list, menus
+with keyboard shortcuts, several windows and dropping a pack in. The Apple Watch app shows each car, its alerts
+(acknowledged there, reaching the iPhone) and takes fill-ups and service notes; its complications show fuel, the
+oil change and alerts. Everything shows when its figures are from: the data is as new as the last export.
 
 To use it with your own car, run `make mobile-pack` on the Mac and AirDrop `db/<model>.cx5pack` to the device
 (`make mobile-pack MESH=1` adds your own 3D model, for your own devices only).
@@ -17,7 +23,8 @@ You need Xcode 27 with the iOS simulator, and what the rest of the project needs
 | `make ios-build` | builds everything below, then the app for the simulator; afterwards `ios/MazdaDash.xcodeproj` also opens in Xcode |
 | `make ios-duckdb` | builds DuckDB for iOS from its released source (once, a few minutes) |
 | `make ios-engine` | bundles the phone app's data engine; run it after changing `mobile/src/engine/` or `views.sql` |
-| `make ios-test` | replays the Python API's recorded answers on the native engine, in the simulator |
+| `make ios-test` | replays the Python API's recorded answers on the native engine, and the app's own tests, in the simulator |
+| `make ios-test-device DEVICE=<udid>` | the car in AR on a real device (it taps the screen: turn on Do Not Disturb first) |
 | `make ios-measure DEVICE=<udid>` | installs on a connected, unlocked device and prints how fast it is |
 
 To install on a device, create `ios/Local.xcconfig` (git-ignored) with your own team:
@@ -26,6 +33,18 @@ To install on a device, create `ios/Local.xcconfig` (git-ignored) with your own 
 DEVELOPMENT_TEAM = ABCDE12345
 BUNDLE_ID_PREFIX = com.yourname
 ```
+
+Opening the project in Xcode's window writes your team into `MazdaDash.xcodeproj/project.pbxproj` too: delete
+those `DEVELOPMENT_TEAM` lines before committing (`make audit` finds them).
+
+**The watch app** is inside the iPhone app. A build for your own devices is signed for the devices your developer
+account knows, so the watch must have been seen by Xcode once (Window → Devices and Simulators, the watch unlocked,
+on the same network as the Mac, Developer Mode on); then the iPhone's Watch app installs it.
+
+**UI tests** (`MazdaDashUITests`, scheme `MazdaDashUI`, in the simulator with the demo cars): Apple's accessibility
+audit on the main pages (contrast, labels, Dynamic Type, tap targets), the iPad's keyboard shortcuts and a second
+window. Run them from Xcode or with `xcodebuild test -scheme MazdaDashUI -destination '<a simulator>'
+-only-testing:MazdaDashUITests/AccessibilityTests`.
 
 ## How it works
 

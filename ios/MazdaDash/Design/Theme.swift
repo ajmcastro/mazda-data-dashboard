@@ -7,7 +7,7 @@ extension Tone {
     case .warn: .caution
     case .ok: .calm
     case .info: .steel
-    case .neutral: .secondary
+    case .neutral: .subtle
     }
   }
 
@@ -42,7 +42,7 @@ struct CardTitle: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 2) {
       Text(title).font(.headline)
-      if let hint { Text(hint).font(.caption).foregroundStyle(.secondary) }
+      if let hint { Text(hint).font(.caption).foregroundStyle(Color.subtle) }
     }
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(.isHeader)

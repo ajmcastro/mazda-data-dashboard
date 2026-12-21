@@ -16,7 +16,7 @@ struct WelcomeView: View {
       VStack(alignment: .leading, spacing: 24) {
         VStack(alignment: .leading, spacing: 8) {
           Text("Your car's data, on this device").font(.largeTitle.bold())
-          Text("Everything stays here: the app never sends your data anywhere.").foregroundStyle(.secondary)
+          Text("Everything stays here: the app never sends your data anywhere.").foregroundStyle(Color.subtle)
         }
         .padding(.top, 40)
         VStack(alignment: .leading, spacing: 16) {
@@ -25,7 +25,7 @@ struct WelcomeView: View {
           step(3, "Choose Mazda Data when iOS asks. Each car has its own file.")
         }
         .cardStyle()
-        Text("A pack holds your car's VIN: keep it private.").font(.footnote).foregroundStyle(.secondary)
+        Text("A pack holds your car's VIN: keep it private.").font(.footnote).foregroundStyle(Color.subtle)
         VStack(spacing: 12) {
           Button { choosing = true } label: {
             Label("Choose a file", systemImage: "folder").frame(maxWidth: .infinity)

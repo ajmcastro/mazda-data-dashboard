@@ -117,6 +117,47 @@ def test_flags_bought_3d_models_unless_gitignored(repo):
     assert audit(data, repo_dir).bad_files == []
 
 
+def test_the_native_apps_private_files_are_flagged(repo):
+    """The native app (M95): signing, a team in the project, test results and pictures from a device never go in."""
+    repo_dir, data = repo
+    ios = repo_dir / "ios"
+    (ios / "MazdaDash.xcodeproj").mkdir(parents=True)
+    team = "QWERT" + "67890"  # made up; joined here so this file never holds one written out
+    (ios / "MazdaDash.xcodeproj" / "project.pbxproj").write_text(
+        f"\t\t\t\tDEVELOPMENT_TEAM = {team};\n"
+    )
+    (ios / "Local.xcconfig").write_text(f"DEVELOPMENT_TEAM = {team}\n")
+    (ios / "dev.mobileprovision").write_bytes(b"x")
+    (ios / "room.xcresult").mkdir()
+    (ios / "room.xcresult" / "Info.plist").write_text("x")
+    (ios / "shot.png").write_bytes(b"x")
+    (ios / "car.usdz").write_bytes(b"x")
+    (ios / "Assets.xcassets" / "AppIcon.appiconset").mkdir(parents=True)
+    (ios / "Assets.xcassets" / "AppIcon.appiconset" / "icon.png").write_bytes(b"x")
+    report = audit(data, repo_dir)
+    assert sorted(report.bad_files) == [
+        "ios/Local.xcconfig",
+        "ios/car.usdz",
+        "ios/dev.mobileprovision",
+        "ios/room.xcresult/Info.plist",
+        "ios/shot.png",
+    ]
+    assert [(f, n) for f, n, _ in report.file_hits] == [
+        ("ios/MazdaDash.xcodeproj/project.pbxproj", 1)
+    ]
+    assert not report.clean
+    # Xcode's own setting without a team, the docs' placeholder, and an icon in an asset catalog, are fine
+    (ios / "README.md").write_text("DEVELOPMENT_TEAM = ABCDE12345\n")
+    (ios / "MazdaDash.xcodeproj" / "project.pbxproj").write_text(
+        '\t\t\t\tDEVELOPMENT_TEAM = "";\n'
+    )
+    (repo_dir / ".gitignore").write_text(
+        "*.duckdb\nios/Local.xcconfig\n*.mobileprovision\n*.xcresult/\nios/shot.png\n*.usdz\n"
+    )
+    report = audit(data, repo_dir)
+    assert report.bad_files == [] and report.file_hits == []
+
+
 def test_mask_hides_most_of_the_value():
     assert "REALVIN" not in mask(SECRET_VIN)
     assert mask("abc") == "abc"

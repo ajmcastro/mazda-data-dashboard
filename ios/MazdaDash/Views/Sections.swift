@@ -60,6 +60,7 @@ struct SectionsView: View {
 
 /// One section: a card with its title, or the page's text without one. Trends cards side by side when there is room.
 private struct SectionView: View {
+  @ScaledMetric(relativeTo: .body) private var cardWidth: CGFloat = 300
   let section: PageSection
   var set: (String, String) -> Void
 
@@ -67,14 +68,14 @@ private struct SectionView: View {
     VStack(alignment: .leading, spacing: 12) {
       if let title = section.title { CardTitle(title: title, hint: section.hint) }
       if section.blocks.allSatisfy({ if case .metric = $0 { true } else { false } }) {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 14, alignment: .top)], spacing: 14) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: min(cardWidth, 900)), spacing: 14, alignment: .top)], spacing: 14) {
           ForEach(Array(section.blocks.enumerated()), id: \.offset) { _, block in BlockView(block: block, set: set) }
         }
       } else {
         ForEach(Array(section.blocks.enumerated()), id: \.offset) { _, block in BlockView(block: block, set: set) }
       }
       if let notes = section.notes, !notes.isEmpty {
-        Text(notes.joined(separator: "\n\n")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(notes.joined(separator: "\n\n")).font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       }
     }
     .modifier(SectionCard(card: section.title != nil))
@@ -90,6 +91,8 @@ private struct SectionCard: ViewModifier {
 
 struct BlockView: View {
   @Environment(AppModel.self) private var model
+  /// a tile's least width grows with the text, so large text gets fewer, wider tiles (M95)
+  @ScaledMetric(relativeTo: .body) private var tileWidth: CGFloat = 150
   let block: Block
   var set: (String, String) -> Void
 
@@ -97,7 +100,7 @@ struct BlockView: View {
     switch block {
     case .text(let text, let muted, let tone):
       Text(text).font(muted ? .footnote : .subheadline)
-        .foregroundStyle(tone.map(\.color) ?? (muted ? .secondary : .primary))
+        .foregroundStyle(tone.map(\.color) ?? (muted ? Color.subtle : .primary))
         .fixedSize(horizontal: false, vertical: true)
     case .rows(let rows):
       VStack(spacing: 0) {
@@ -108,10 +111,8 @@ struct BlockView: View {
       }
     case .chart(let chart): BlockChart(chart: chart)
     case .chips(let chips):
-      ViewThatFits(in: .horizontal) {
-        HStack { ForEach(Array(chips.enumerated()), id: \.offset) { chip($1) } }
-        ScrollView(.horizontal) { HStack { ForEach(Array(chips.enumerated()), id: \.offset) { chip($1) } } }
-      }
+      // one copy of the chips (ViewThatFits keeps a hidden second one, M95), scrolling sideways when they do not fit
+      ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach(Array(chips.enumerated()), id: \.offset) { chip($1) } } }
     case .choice(let name, let label, let options, let selected):
       LabeledContent(label) {
         Picker(label, selection: Binding(get: { selected }, set: { set(name, $0) })) {
@@ -126,13 +127,13 @@ struct BlockView: View {
     case .toggle(let name, let label, let on, let whenOn, let whenOff):
       Toggle(label, isOn: Binding(get: { on }, set: { set(name, $0 ? whenOn : whenOff) })).font(.subheadline).tint(.steel)
     case .figures(let figures):
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12, alignment: .topLeading)], alignment: .leading, spacing: 12) {
+      LazyVGrid(columns: [GridItem(.adaptive(minimum: min(tileWidth, 600)), spacing: 12, alignment: .topLeading)], alignment: .leading, spacing: 12) {
         ForEach(figures, id: \.self) { FigureTile(figure: $0) }
       }
     case .metric(let metric): MetricCard(metric: metric)
     case .pager(let text, let name, let previous, let next):
       HStack {
-        Text(text).font(.footnote).foregroundStyle(.secondary)
+        Text(text).font(.footnote).foregroundStyle(Color.subtle)
         Spacer()
         Button("Previous", systemImage: "chevron.left") { if let previous { set(name, previous) } }.disabled(previous == nil)
         Button("Next", systemImage: "chevron.right") { if let next { set(name, next) } }.disabled(next == nil)
@@ -143,8 +144,8 @@ struct BlockView: View {
   }
 
   private func chip(_ chip: Block.Chip) -> some View {
-    Text(chip.text).font(.footnote.monospaced()).padding(.horizontal, 10).padding(.vertical, 5)
-      .background(Color.hairline.opacity(0.6), in: .capsule)
+    Text(chip.text).font(.footnote.monospaced()).foregroundStyle(.primary).padding(.horizontal, 10).padding(.vertical, 5)
+      .background(Color.hairline.opacity(0.35), in: .capsule)
   }
 }
 
@@ -153,13 +154,14 @@ private struct FigureTile: View {
   let figure: Block.Figure
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
-      Text(figure.label).font(.caption).foregroundStyle(.secondary)
+      Text(figure.label).font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       HStack(alignment: .firstTextBaseline, spacing: 4) {
         // a short figure large, a figure in words smaller
         Text(figure.value).font(figure.value.count > 10 ? .headline : .figure(.title2)).foregroundStyle(figure.tone.map(\.color) ?? .primary)
-        if let unit = figure.unit { Text(unit).font(.caption).foregroundStyle(.secondary) }
+          .fixedSize(horizontal: false, vertical: true)
+        if let unit = figure.unit { Text(unit).font(.caption).foregroundStyle(Color.subtle) }
       }
-      if let sub = figure.sub { Text(sub).font(.caption2).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+      if let sub = figure.sub { Text(sub).font(.caption2).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true) }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(12)
@@ -174,14 +176,14 @@ private struct MetricCard: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       HStack(alignment: .firstTextBaseline) {
-        Text(metric.label).font(.subheadline.weight(.semibold))
+        Text(metric.label).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
         Spacer()
-        Text(metric.unit).font(.caption.monospaced()).foregroundStyle(.secondary)
+        Text(metric.unit).font(.caption.monospaced()).foregroundStyle(Color.subtle).fixedSize()
       }
       if let value = metric.value { Text(value).font(.figure(.title)) }
-      if let sub = metric.sub { Text(sub).font(.caption).foregroundStyle(.secondary) }
+      if let sub = metric.sub { Text(sub).font(.caption).foregroundStyle(Color.subtle) }
       if let change = metric.change {
-        Text(change.text).font(.footnote).foregroundStyle(change.tone == .neutral ? .secondary : change.tone.color)
+        Text(change.text).font(.footnote).foregroundStyle(change.tone == .neutral ? Color.subtle : change.tone.color)
           .fixedSize(horizontal: false, vertical: true)
       }
       Charts.Chart {
@@ -208,18 +210,22 @@ private struct MetricCard: View {
 /// A row: a title and its value, lines under it, perhaps a badge; tapping it opens a page or changes this one.
 struct RowView: View {
   @Environment(Router.self) private var router
+  @Environment(\.dynamicTypeSize) private var size
   @Environment(AppModel.self) private var model
   let row: BlockRow
   var set: (String, String) -> Void = { _, _ in }
 
   var body: some View {
     let content = VStack(alignment: .leading, spacing: 4) {
-      ViewThatFits(in: .horizontal) {
-        HStack(alignment: .firstTextBaseline, spacing: 8) { title; Spacer(minLength: 8); value }
-        VStack(alignment: .leading, spacing: 4) { title; value }
+      // one layout, not ViewThatFits: its hidden second copy of the text is still read by VoiceOver and audits (M95)
+      let stacked = size.isAccessibilitySize
+      (stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))) {
+        title.fixedSize(horizontal: false, vertical: true)
+        if !stacked { Spacer(minLength: 8) }
+        value
       }
       ForEach(Array((row.lines ?? []).enumerated()), id: \.offset) { _, line in
-        Text(line).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(line).font(.footnote).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
@@ -229,7 +235,7 @@ struct RowView: View {
     .padding(.horizontal, -8)
     .contentShape(.rect)
     if let link = row.link {
-      Button { router.go(link) } label: { HStack { content; Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary) } }
+      Button { router.go(link) } label: { HStack { content; Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.subtle) } }
         .buttonStyle(.plain).accessibilityElement(children: .combine)
     } else if let change = row.set {
       Button { set(change.name, change.value) } label: { content }.buttonStyle(.plain)
@@ -249,8 +255,9 @@ struct RowView: View {
   @ViewBuilder private var value: some View {
     HStack(alignment: .firstTextBaseline, spacing: 8) {
       if let badge = row.badge {
-        Text(badge.text).font(.caption.weight(.semibold)).foregroundStyle(badge.tone.color)
-          .padding(.horizontal, 8).padding(.vertical, 2).background(badge.tone.color.opacity(0.15), in: .capsule)
+        Text(badge.text).font(.caption.weight(.semibold)).foregroundStyle(.primary)
+          .padding(.horizontal, 8).padding(.vertical, 2).background(badge.tone.color.opacity(0.08), in: .capsule)
+          .overlay(Capsule().strokeBorder(badge.tone.color.opacity(0.35), lineWidth: 0.5))
       }
       if let value = row.value { Text(value).font(.figure(.headline)) }
     }
@@ -297,7 +304,8 @@ private struct BlockChart: View {
         }
       }
       .chartForegroundStyleScale(domain: names, range: chart.series.map { Color.ink($0.ink) })
-      .chartLegend(chart.series.count > 1 ? .visible : .hidden)
+      // the legend drawn below in a grey that reads (M95): Swift Charts' own is too pale
+      .chartLegend(.hidden)
       .chartYScale(domain: .automatic(includesZero: chart.fromZero ?? false))
       .chartYAxis { AxisMarks(values: .automatic(desiredCount: 4)) { AxisGridLine().foregroundStyle(Color.hairline); AxisValueLabel() } }
       .chartXSelection(value: chart.daysOpen == true ? $picked : .constant(nil))
@@ -307,8 +315,21 @@ private struct BlockChart: View {
         guard chart.daysOpen == true, let day else { return }
         router.go(PageLink(page: "day", arg: day.formatted(.iso8601.year().month().day())))
       }
+      if chart.series.count > 1 {
+        ScrollView(.horizontal, showsIndicators: false) {
+          HStack(spacing: 12) {
+            ForEach(chart.series, id: \.name) { series in
+              HStack(spacing: 4) {
+                Circle().fill(Color.ink(series.ink)).frame(width: 8, height: 8)
+                Text(series.name).font(.caption2).foregroundStyle(Color.subtle)
+              }
+            }
+          }
+        }
+        .accessibilityElement(children: .combine)
+      }
       if !chart.unit.isEmpty {
-        Text([chart.unit, chart.xUnit.map { "x: \($0)" }].compactMap { $0 }.joined(separator: " · ")).font(.caption2).foregroundStyle(.secondary)
+        Text([chart.unit, chart.xUnit.map { "x: \($0)" }].compactMap { $0 }.joined(separator: " · ")).font(.caption2).foregroundStyle(Color.subtle)
       }
     }
   }

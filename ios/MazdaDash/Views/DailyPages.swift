@@ -70,7 +70,7 @@ struct AlertsView: View {
               Label(page.empty, systemImage: Tone.ok.symbol).foregroundStyle(Color.calm).cardStyle()
             }
             ForEach(page.items) { item in AlertCard(item: item) }
-            Text(page.notes.joined(separator: "\n\n")).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+            Text(page.notes.joined(separator: "\n\n")).font(.footnote).foregroundStyle(Color.subtle).padding(.horizontal, 4)
           }
         }
       }
@@ -105,7 +105,7 @@ private struct AlertCard: View {
         Text(item.title).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
       }
       if let detail = item.detail { Text(detail).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
-      Text("\(item.severity) · \(item.meta)").font(.caption).foregroundStyle(.secondary)
+      Text("\(item.severity) · \(item.meta)").font(.caption).foregroundStyle(Color.subtle)
       if item.open || item.link != nil {
         HStack {
           if let link = item.link { Button("Open", systemImage: "arrow.forward") { router.go(link) } }
@@ -115,7 +115,8 @@ private struct AlertCard: View {
             Button("Acknowledge", systemImage: "checkmark") { Task { await model.acknowledge(item.id) } }
           }
         }
-        .buttonStyle(.glass)
+        // solid, not glass, on the card: the label must stand out from what is behind it (M95)
+        .buttonStyle(.bordered)
         .tint(.primary)
         .font(.subheadline)
       }
@@ -230,7 +231,7 @@ struct DayView: View {
           VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
               Text(page.title).font(.title2.bold())
-              if let summary = page.summary { Text(summary).font(.subheadline).foregroundStyle(.secondary) }
+              if let summary = page.summary { Text(summary).font(.subheadline).foregroundStyle(Color.subtle) }
             }
             .padding(.horizontal, 4)
             HStack {
@@ -244,9 +245,11 @@ struct DayView: View {
               }
               .disabled(page.next == nil)
             }
-            .buttonStyle(.glass)
+            // solid, not glass, and the text colour: the label must stand out (M95)
+            .buttonStyle(.bordered)
+            .tint(.primary)
             if let empty = page.empty {
-              Text(empty).foregroundStyle(.secondary).cardStyle()
+              Text(empty).foregroundStyle(Color.subtle).cardStyle()
             } else {
               VStack(spacing: 0) {
                 ForEach(page.rows) { row in
@@ -256,7 +259,7 @@ struct DayView: View {
               }
               .cardStyle()
             }
-            Text(page.notes.joined(separator: "\n\n")).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+            Text(page.notes.joined(separator: "\n\n")).font(.footnote).foregroundStyle(Color.subtle).padding(.horizontal, 4)
           }
           .sheet(isPresented: $choosing) { DayChooser(page: page) { day = $0 } }
         }
@@ -339,9 +342,9 @@ struct ReportView: View {
         if let report {
           VStack(alignment: .leading, spacing: 16) {
             Text(report.title).font(.title3.bold())
-            Text(report.made).font(.footnote).foregroundStyle(.secondary)
+            Text(report.made).font(.footnote).foregroundStyle(Color.subtle)
             SectionsView(sections: report.sections) { name, value in state[name] = value }
-            Text(report.footer.joined(separator: "\n\n")).font(.caption).foregroundStyle(.secondary)
+            Text(report.footer.joined(separator: "\n\n")).font(.caption).foregroundStyle(Color.subtle)
           }
         } else if let failed {
           ContentUnavailableView("This page could not be made", systemImage: "exclamationmark.triangle", description: Text(failed))
@@ -377,10 +380,10 @@ struct ReportView: View {
     let margin: CGFloat = 36
     let content = VStack(alignment: .leading, spacing: 14) {
       Text(report.title).font(.title3.bold())
-      Text(report.made).font(.footnote).foregroundStyle(.secondary)
+      Text(report.made).font(.footnote).foregroundStyle(Color.subtle)
       // the choices of what to include stay on the screen
       SectionsView(sections: report.sections.filter { $0.id != "options" })
-      Text(report.footer.joined(separator: "\n\n")).font(.caption).foregroundStyle(.secondary)
+      Text(report.footer.joined(separator: "\n\n")).font(.caption).foregroundStyle(Color.subtle)
     }
     .padding(margin)
     .frame(width: page.width, alignment: .leading)

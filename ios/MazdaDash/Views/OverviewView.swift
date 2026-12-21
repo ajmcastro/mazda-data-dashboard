@@ -53,7 +53,7 @@ struct OverviewView: View {
         economy(screen)
       }
       Text([screen.subtitle, screen.source].compactMap(\.self).joined(separator: "\n\n"))
-        .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
+        .font(.footnote).foregroundStyle(Color.subtle).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 4)
     }
   }
 
@@ -88,6 +88,8 @@ struct CarMenu: View {
 
 /// The car and its odometer: the first thing seen.
 private struct Hero: View {
+  /// the odometer's size, growing with Dynamic Type (M95)
+  @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 64
   @Environment(Router.self) private var router
   @Environment(\.horizontalSizeClass) private var width
   @Environment(AppModel.self) private var model
@@ -117,15 +119,15 @@ private struct Hero: View {
         VStack(spacing: 2) {
           // the iPad's tab bar takes the place of the title
           if width == .regular { Text(screen.car.name).font(.title2.bold()).padding(.bottom, 10) }
-          Text(odometer.label).font(.subheadline).foregroundStyle(.secondary)
+          Text(odometer.label).font(.subheadline).foregroundStyle(Color.subtle)
           HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(odometer.value)
-              .font(.system(size: width == .regular ? 76 : 64, weight: .semibold).width(.condensed).monospacedDigit())
+              .font(.system(size: heroSize * (width == .regular ? 1.19 : 1), weight: .semibold).width(.condensed).monospacedDigit())
               .contentTransition(.numericText())
               .minimumScaleFactor(0.5).lineLimit(1)
-            if let unit = odometer.unit { Text(unit).font(.title3).foregroundStyle(.secondary) }
+            if let unit = odometer.unit { Text(unit).font(.title3).foregroundStyle(Color.subtle) }
           }
-          if let sub = odometer.sub { Text(sub).font(.footnote).foregroundStyle(.secondary) }
+          if let sub = odometer.sub { Text(sub).font(.footnote).foregroundStyle(Color.subtle) }
         }
         .accessibilityElement(children: .combine)
         .frame(maxWidth: .infinity)
@@ -141,12 +143,12 @@ private struct PeriodLine: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
       HStack(spacing: 8) {
-        Image(systemName: "calendar").foregroundStyle(.secondary)
+        Image(systemName: "calendar").foregroundStyle(Color.subtle)
         Text(period.label).fontWeight(.semibold)
         Spacer(minLength: 8)
-        Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
+        Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(Color.subtle)
       }
-      Text(period.days).font(.footnote).foregroundStyle(.secondary)
+      Text(period.days).font(.footnote).foregroundStyle(Color.subtle)
       if let empty = period.empty { Text(empty).font(.footnote).foregroundStyle(Color.caution) }
     }
     .cardStyle()
@@ -167,7 +169,7 @@ struct Notices: View {
               .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
               Text(notice.title).font(.subheadline.weight(.medium))
-              if let detail = notice.detail { Text(detail).font(.footnote).foregroundStyle(.secondary) }
+              if let detail = notice.detail { Text(detail).font(.footnote).foregroundStyle(Color.subtle) }
             }
             .fixedSize(horizontal: false, vertical: true)
           }
@@ -205,15 +207,15 @@ private struct FigureTile: View {
   let figure: Figure
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
-      Text(figure.label).font(.subheadline).foregroundStyle(.secondary)
+      Text(figure.label).font(.subheadline).foregroundStyle(Color.subtle)
       HStack(alignment: .firstTextBaseline, spacing: 4) {
         Text(figure.value).font(.figure(.largeTitle)).foregroundStyle(figure.alert ? Color.caution : .primary)
           .contentTransition(.numericText()).minimumScaleFactor(0.5).lineLimit(1)
-        if let unit = figure.unit { Text(unit).font(.footnote).foregroundStyle(.secondary) }
+        if let unit = figure.unit { Text(unit).font(.footnote).foregroundStyle(Color.subtle) }
       }
       if let fraction = figure.fraction { Gauge(value: fraction) {}.gaugeStyle(LevelGauge(alert: figure.alert)) }
       if let sub = figure.sub {
-        Text(sub).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        Text(sub).font(.caption).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
       }
       Spacer(minLength: 0)
     }
@@ -256,7 +258,7 @@ private struct AheadCard: View {
       if !ahead.notes.isEmpty {
         DisclosureGroup("What this is based on", isExpanded: $showingBasis) {
           Text(ahead.notes.joined(separator: "\n\n"))
-            .font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
+            .font(.footnote).foregroundStyle(Color.subtle).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
         }
         .font(.footnote)
         .tint(.secondary)
@@ -279,7 +281,7 @@ private struct TiresCard: View {
       }
       .frame(maxWidth: .infinity)
       if let note = tires.note {
-        Text(note).font(.caption).foregroundStyle(tires.stale ? Color.caution : .secondary)
+        Text(note).font(.caption).foregroundStyle(tires.stale ? Color.caution : Color.subtle)
           .fixedSize(horizontal: false, vertical: true)
       }
     }
@@ -290,7 +292,7 @@ private struct TiresCard: View {
     if let wheel = tires.wheels.first(where: { $0.id == id }) {
       VStack(spacing: 2) {
         Text(wheel.value).font(.figure(.title)).foregroundStyle(wheel.low ? Color.caution : .primary)
-        Text(wheel.name).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        Text(wheel.name).font(.caption).foregroundStyle(Color.subtle).multilineTextAlignment(.center)
       }
       .frame(minWidth: 84, minHeight: 70)
       .accessibilityElement(children: .combine)
@@ -338,7 +340,7 @@ private struct ChartCard: View {
         if let shown, let value = shown.v {
           VStack(alignment: .trailing, spacing: 2) {
             Text("\(value, format: .number.precision(.fractionLength(kind == .months ? 1 : 0))) \(chart.unit)").font(.figure(.headline))
-            Text(shown.date, format: kind == .months ? Self.month : Self.day).font(.caption).foregroundStyle(.secondary)
+            Text(shown.date, format: kind == .months ? Self.month : Self.day).font(.caption).foregroundStyle(Color.subtle)
           }
         }
       }

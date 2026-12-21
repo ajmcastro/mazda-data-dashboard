@@ -97,6 +97,64 @@ jobs:
           ls mobile/dist/assets/Car3D-*.js
           grep -q 'assets/Car3D-' mobile/dist/sw.js
 
+  # The native app (PLAN.md M86–M95): its contract tests and the app's own in the simulator, the Portuguese of its
+  # texts, and a bundle with only the synthetic demo packs. It needs Xcode 27: on a runner without it, the job says
+  # so and stops there (the owner's Mac runs `make ios-test` before every change to ios/).
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+      - name: The newest Xcode on the runner
+        id: xcode
+        run: |
+          newest=$(ls -d /Applications/Xcode*.app | sort -V | tail -1)
+          sudo xcode-select -s "$newest"
+          version=$(xcodebuild -version | head -1 | awk '{print $2}')
+          echo "Using $newest ($version)"
+          if [ "${version%%.*}" -lt 27 ]; then
+            echo "::warning title=Native app not tested::This runner has Xcode $version; the native app needs Xcode 27."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            # a simulator of the newest iPhone the runner has
+            phone=$(xcrun simctl list devices available | grep -oE "iPhone [0-9]+ Pro Max" | sort -V | tail -1)
+            echo "sim=platform=iOS Simulator,name=${phone:-iPhone 18 Pro Max}" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: astral-sh/setup-uv@v7
+        if: steps.xcode.outputs.ready == 'true'
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: actions/setup-node@v6
+        if: steps.xcode.outputs.ready == 'true'
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      # DuckDB for iOS is built from its released source (long): kept between runs for the same version and script
+      - uses: actions/cache@v4
+        if: steps.xcode.outputs.ready == 'true'
+        with:
+          path: ios/CarEngine/Frameworks/DuckDB.xcframework
+          key: duckdb-ios-${{ hashFiles('backend/uv.lock', 'scripts/build_duckdb_ios.sh') }}
+      - if: steps.xcode.outputs.ready == 'true'
+        run: |
+          cd backend && uv sync --locked && cd ..
+          cd mobile && npm ci && cd ..
+          make ios-test IOS_SIM="${{ steps.xcode.outputs.sim }}"
+      - name: Every text of the native app has its Portuguese
+        if: steps.xcode.outputs.ready == 'true'
+        run: python3 scripts/check_ios_texts.py
+      - name: The app bundle holds the synthetic demo packs only, and no 3D model file
+        if: steps.xcode.outputs.ready == 'true'
+        run: |
+          app=$(find ios/.build/xcode/Build/Products -name MazdaDash.app -maxdepth 2 | head -1)
+          test -n "$app"
+          # the test bundle inside a test build holds the contract tests' own synthetic packs: not part of the app
+          test -z "$(find "$app" -path '*.xctest' -prune -o -name '*.cx5pack' ! -name 'demo-*.cx5pack' -print)"
+          test -z "$(find "$app" -iname '*.glb' -o -iname '*.usdz' -o -iname '*.fbx' -o -iname '*.obj' -o -iname '*.blend')"
+
   # Nothing private may be published: no databases, raw exports or data packs in git (see `make audit`).
   privacy:
     runs-on: ubuntu-latest

@@ -21,24 +21,24 @@ struct RootView: View {
         WelcomeView()
       case .ready, .failed:
         TabView(selection: $router.page) {
-          Tab("Overview", systemImage: "gauge.with.needle", value: Page.overview) { OverviewView() }
-          Tab("Car", systemImage: "car.side", value: Page.car) { CarPage() }
-          Tab("Alerts", systemImage: "bell", value: Page.alerts) { AlertsView() }
+          Tab("Overview", systemImage: "gauge.with.needle", value: Page.overview) { OverviewView().shown(router.page == .overview) }
+          Tab("Car", systemImage: "car.side", value: Page.car) { CarPage().shown(router.page == .car) }
+          Tab("Alerts", systemImage: "bell", value: Page.alerts) { AlertsView().shown(router.page == .alerts) }
             .badge(model.overview?.alertsNew ?? 0)
-          Tab("Faults", systemImage: "exclamationmark.triangle", value: Page.faults) { FaultsView() }
-          Tab("Warnings", systemImage: "light.beacon.max", value: Page.warnings) { WarningsView() }
-          Tab("Day", systemImage: "calendar.day.timeline.left", value: Page.day) { DayView() }
+          Tab("Faults", systemImage: "exclamationmark.triangle", value: Page.faults) { FaultsView().shown(router.page == .faults) }
+          Tab("Warnings", systemImage: "light.beacon.max", value: Page.warnings) { WarningsView().shown(router.page == .warnings) }
+          Tab("Day", systemImage: "calendar.day.timeline.left", value: Page.day) { DayView().shown(router.page == .day) }
           TabSection("More pages") {
-          Tab("Trends", systemImage: "chart.bar.xaxis", value: Page.trends) { MorePage(name: "trends", title: "Trends") }
-          Tab("Compare", systemImage: "arrow.left.arrow.right", value: Page.compare) { MorePage(name: "compare", title: "Compare", period: false) }
-          Tab("Trips", systemImage: "road.lanes", value: Page.trips) { MorePage(name: "trips", title: "Trips", period: false) }
-          Tab("Diagnostics", systemImage: "stethoscope", value: Page.diagnostics) { MorePage(name: "diagnostics", title: "Diagnostics", period: false) }
-          Tab("Report", systemImage: "doc.text", value: Page.report) { ReportView() }
-          Tab("Data health", systemImage: "waveform.path.ecg", value: Page.health) { MorePage(name: "health", title: "Data health") }
+          Tab("Trends", systemImage: "chart.bar.xaxis", value: Page.trends) { MorePage(name: "trends", title: "Trends").shown(router.page == .trends) }
+          Tab("Compare", systemImage: "arrow.left.arrow.right", value: Page.compare) { MorePage(name: "compare", title: "Compare", period: false).shown(router.page == .compare) }
+          Tab("Trips", systemImage: "road.lanes", value: Page.trips) { MorePage(name: "trips", title: "Trips", period: false).shown(router.page == .trips) }
+          Tab("Diagnostics", systemImage: "stethoscope", value: Page.diagnostics) { MorePage(name: "diagnostics", title: "Diagnostics", period: false).shown(router.page == .diagnostics) }
+          Tab("Report", systemImage: "doc.text", value: Page.report) { ReportView().shown(router.page == .report) }
+          Tab("Data health", systemImage: "waveform.path.ecg", value: Page.health) { MorePage(name: "health", title: "Data health").shown(router.page == .health) }
           }
-          Tab("Notes", systemImage: "square.and.pencil", value: Page.notes) { NotesView() }
-          Tab("All cars", systemImage: "car.2", value: Page.cars) { GarageView() }
-          Tab("Settings", systemImage: "gearshape", value: Page.settings) { SettingsView() }
+          Tab("Notes", systemImage: "square.and.pencil", value: Page.notes) { NotesView().shown(router.page == .notes) }
+          Tab("All cars", systemImage: "car.2", value: Page.cars) { GarageView().shown(router.page == .cars) }
+          Tab("Settings", systemImage: "gearshape", value: Page.settings) { SettingsView().shown(router.page == .settings) }
         }
         .tabViewStyle(.sidebarAdaptable)
       }
@@ -121,4 +121,9 @@ struct PackFile: Transferable {
       return PackFile(url: copy)
     }
   }
+}
+
+extension View {
+  /// A page kept alive behind another (a tab not on screen) is no element for VoiceOver (M95).
+  func shown(_ onScreen: Bool) -> some View { accessibilityHidden(!onScreen) }
 }

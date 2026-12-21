@@ -33,11 +33,12 @@ make demo            # try it on the synthetic data
 make test            # backend (pytest) and frontend (vitest)
 make lint            # ruff, oxlint, tsc
 make mobile-test     # the phone app: contract tests against the Python API, type check
+make ios-test        # the native app (needs Xcode 27): the same contract on native DuckDB, and the app's tests
 make audit           # privacy audit of the files and the git history
 make types sample-data   # regenerate the committed generated files after changing the API or the sample generator
 ```
 
-CI runs all of these plus the production builds.
+CI runs all of these plus the production builds (the native app's job only on a runner with Xcode 27).
 
 ## Rules that keep this project consistent
 
@@ -48,6 +49,9 @@ The code tour is in [CLAUDE.md](CLAUDE.md); the ones that matter most when chang
    commit; `make mobile-test` replays the Python API's answers against the TypeScript engine and fails on any
    difference (a value, a missing field, the order of rows). Every new route needs a case in
    `backend/src/mazda_dash/contract.py`.
+   The native app (`ios/`) runs the same TypeScript engine in JavaScriptCore: there is no Swift copy. What it
+   shows is composed in shared TypeScript (`mobile/native/`) with the web's wording modules; Swift only draws it, and
+   every text Swift writes needs its Portuguese in a `Localizable.xcstrings` (`scripts/check_ios_texts.py`).
 2. **Deterministic order.** Every `ORDER BY` ends in columns that make the order total; two engines order
    ties differently.
 3. **One SQL for both.** Views live in `backend/src/mazda_dash/model/views.sql` and run unchanged in the

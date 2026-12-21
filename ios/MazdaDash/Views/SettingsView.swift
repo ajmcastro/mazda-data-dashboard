@@ -96,7 +96,7 @@ private struct PackRow: View {
         }
         Text("Imported \(pack.importedAt, format: .dateTime.day().month().year().hour().minute()) · \(Int64(pack.bytes), format: .byteCount(style: .file))")
       }
-      .font(.footnote).foregroundStyle(.secondary)
+      .font(.footnote).foregroundStyle(Color.subtle)
     }
     .padding(.vertical, 2)
     .accessibilityElement(children: .combine)

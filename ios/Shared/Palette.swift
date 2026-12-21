@@ -12,6 +12,8 @@ extension Color {
   static let caution = Color(light: 0xA56A00, dark: 0xF2AA2E)
   static let calm = Color(light: 0x0B7A65, dark: 0x3DBBA0)
   static let steel = Color(light: 0x3F6E9B, dark: 0x7EA6CC)
+  /// Secondary text, dark enough on the cards and the ground to pass WCAG AA (M95); set as the app's secondary style.
+  static let subtle = Color(light: 0x57544D, dark: 0xA7AAB0)
 
   init(light: UInt32, dark: UInt32) {
     #if os(watchOS)

@@ -170,7 +170,8 @@ With more than one car model loaded, the sidebar has a model selector (here the 
   unknown codes, sharing code descriptions)
 - [Trip logs from an OBD adapter](#trip-logs-from-an-obd-adapter-optional): what you need, recording a drive,
   getting the file to the Mac, loading it, what each drive shows, and its map on the Mac
-- [Use it on your iPhone](#use-it-on-your-iphone-offline-with-your-data-on-the-phone)
+- [Use it on your iPhone](#use-it-on-your-iphone-offline-with-your-data-on-the-phone), and the
+  [native app for iPhone, iPad and Apple Watch](#the-native-app-for-iphone-ipad-and-apple-watch)
 - [Alerts](#alerts) · [Commands](#commands) · [How it works](#how-it-works) · [Limitations](#limitations)
 - [Privacy](#privacy) · [Troubleshooting](#troubleshooting) · [Development](#development)
 
@@ -1045,6 +1046,21 @@ Such a pack is for **your own phone only**: it is a zip anyone can open, so givi
 
 On the Status page choose **Model file** or **Built-in** next to 3D / List, as on the Mac.
 
+## The native app for iPhone, iPad and Apple Watch
+
+Besides the offline web app above, the project has a native app (`ios/`, built with Xcode 27; it needs an Apple
+developer account to install on your own devices). It reads the same data packs and says the same things, as it runs
+the phone app's own engine, and adds what a web page cannot: widgets on the Home and Lock Screen, reminders, Siri,
+the car in AR, the iPad's columns, keyboard and windows, and an Apple Watch app with complications. Fill-ups and
+service notes written on the phone or the watch come back to the Mac as one file:
+
+```bash
+make import-notes FILE=~/Downloads/mazda-notes-2026-12-21.json            # lists the entries, changes nothing
+make import-notes FILE=~/Downloads/mazda-notes-2026-12-21.json ARGS=--add # adds the new ones, never twice
+```
+
+How to build and install it: [ios/README.md](ios/README.md).
+
 ## Alerts
 
 `make ingest` (or `make alerts`) evaluates the rules in each model's `alerts.yaml` (for example [config/models/cx5/alerts.yaml](config/models/cx5/alerts.yaml));
@@ -1114,7 +1130,7 @@ For development (see [Development](#development)):
 | `make mobile-test` | check that the phone app's TypeScript engine answers exactly like the Python API |
 | `make mobile-golden`, `make mobile-golden-real` | record the Python API's answers for those tests (on the sample data / on your own database) |
 | `make mobile-install`, `make mobile-typecheck`, `make mobile-build`, `make mobile-demo-pack` | the phone app's packages, type check, production build, demo data pack |
-| `make ios-duckdb`, `make ios-engine`, `make ios-build`, `make ios-test`, `make ios-measure` | the native iPhone and iPad app (started, see [ios/README.md](ios/README.md)) |
+| `make ios-duckdb`, `make ios-engine`, `make ios-build`, `make ios-test`, `make ios-measure` | the native iPhone, iPad and Apple Watch app (see [ios/README.md](ios/README.md)) |
 | `make screenshots` | retake the README screenshots from the demo data (needs Google Chrome) |
 | `make profile` | per-file data profiling reports in `docs/profile/` |
 | `make clean` | remove generated profiling reports and tool caches |

@@ -40,7 +40,7 @@ struct NotesView: View {
         } else {
           Section {
             Text("Nothing written yet. Entries stay on this device until you send them to the Mac.")
-              .foregroundStyle(.secondary)
+              .foregroundStyle(Color.subtle)
           }
         }
       }
@@ -82,8 +82,8 @@ private struct NoteRow: View {
             .accessibilityLabel("On the Mac")
         }
       }
-      Text([carName, row.detail].joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
-      Text(row.made).font(.caption).foregroundStyle(.secondary)
+      Text([carName, row.detail].joined(separator: " · ")).font(.subheadline).foregroundStyle(Color.subtle)
+      Text(row.made).font(.caption).foregroundStyle(Color.subtle)
       ForEach(row.problems, id: \.self) { Text($0).font(.caption).foregroundStyle(Color.caution) }
     }
   }
@@ -175,7 +175,7 @@ private struct NumberField: View {
     LabeledContent(label) {
       HStack(spacing: 6) {
         TextField("", text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
-        if let unit { Text(verbatim: unit).foregroundStyle(.secondary) }
+        if let unit { Text(verbatim: unit).foregroundStyle(Color.subtle) }
       }
     }
   }

@@ -76,7 +76,9 @@ struct CarPage: View {
           Button(view.name) { fly(to: .view(view)) }
         }
       }
-      .buttonStyle(.glass)
+      // solid, not glass: the label must stand out from what is behind it (M95)
+      .buttonStyle(.bordered)
+      .tint(.primary)
       .font(.footnote)
       .padding(.bottom, 8)
     }
@@ -88,7 +90,7 @@ struct CarPage: View {
         VStack(alignment: .leading, spacing: 16) {
           VStack(alignment: .leading, spacing: 4) {
             Text(screen.headline).font(.headline).fixedSize(horizontal: false, vertical: true)
-            if let asOf = screen.asOf { Text(asOf).font(.footnote).foregroundStyle(.secondary) }
+            if let asOf = screen.asOf { Text(asOf).font(.footnote).foregroundStyle(Color.subtle) }
           }
           .padding(.horizontal, 4)
           if screen.reports.total > 1 { ReportSlider(reports: screen.reports) }
@@ -103,7 +105,7 @@ struct CarPage: View {
             }
             .cardStyle()
           }
-          Text(screen.notes.joined(separator: "\n\n")).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 4)
+          Text(screen.notes.joined(separator: "\n\n")).font(.footnote).foregroundStyle(Color.subtle).padding(.horizontal, 4)
           // the rest of the web's Status page: charts, fill-ups, the car's own warnings, who rides, trips, alarms
           SectionsPage(name: "status", state: .constant([:]))
         }
@@ -159,6 +161,7 @@ extension CarScreen {
 }
 
 private struct PartRow: View {
+  @Environment(\.dynamicTypeSize) private var size
   @Environment(Router.self) private var router
   @Environment(AppModel.self) private var model
   let part: CarScreen.Part
@@ -168,9 +171,11 @@ private struct PartRow: View {
   var body: some View {
     Button(action: pick) {
       VStack(alignment: .leading, spacing: 6) {
-        ViewThatFits(in: .horizontal) {
-          HStack(alignment: .firstTextBaseline) { name; Spacer(minLength: 12); value }
-          VStack(alignment: .leading, spacing: 4) { name; value }
+        // one layout, not ViewThatFits (its hidden copy is read too, M95); stacked at the largest text sizes
+        (size.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
+          name
+          if !size.isAccessibilitySize { Spacer(minLength: 12) }
+          value
         }
         if let alerts = part.alerts {
           Button { router.go(PageLink(page: "alerts", arg: part.id)) } label: {
@@ -180,7 +185,7 @@ private struct PartRow: View {
         }
         if picked || part.badge != nil {
           ForEach(part.notes, id: \.self) {
-            Text($0).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text($0).font(.footnote).foregroundStyle(Color.subtle).fixedSize(horizontal: false, vertical: true)
           }
         }
       }
@@ -216,7 +221,7 @@ private struct ReportSlider: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       HStack {
-        Text(reports.text).font(.footnote).foregroundStyle(.secondary)
+        Text(reports.text).font(.footnote).foregroundStyle(Color.subtle)
         Spacer()
         if reports.looking != nil { Button("Newest") { model.lookBack(to: nil) }.font(.footnote) }
       }
@@ -224,7 +229,7 @@ private struct ReportSlider: View {
         value: Binding(get: { Double(model.reportIndex ?? reports.total - 1) }, set: { model.lookBack(to: Int($0.rounded())) }),
         in: 0...Double(reports.total - 1)
       ) { Text("Status report shown") }
-      if let looking = reports.looking { Text(looking).font(.footnote).foregroundStyle(.secondary) }
+      if let looking = reports.looking { Text(looking).font(.footnote).foregroundStyle(Color.subtle) }
     }
     .cardStyle()
   }
