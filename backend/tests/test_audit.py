@@ -122,7 +122,9 @@ def test_the_native_apps_private_files_are_flagged(repo):
     repo_dir, data = repo
     ios = repo_dir / "ios"
     (ios / "MazdaDash.xcodeproj").mkdir(parents=True)
-    team = "QWERT" + "67890"  # made up; joined here so this file never holds one written out
+    team = (
+        "QWERT" + "67890"
+    )  # made up; joined here so this file never holds one written out
     (ios / "MazdaDash.xcodeproj" / "project.pbxproj").write_text(
         f"\t\t\t\tDEVELOPMENT_TEAM = {team};\n"
     )
