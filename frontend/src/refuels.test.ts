@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Refuel, Refuels } from './api/types'
 import { fmtDate, fmtDateTime, fmtNum } from './lib'
-import { REFUEL_NOTES, amount, between, doubt, lastFillUp, levels, matchLine, missingSetting, paidCell, sincePrevious, summaryLine } from './refuels'
+import { REFUEL_NOTES, amount, between, doubt, lastFillUp, levels, matchLine, missingSetting, paidCell, refuelNotes, sincePrevious, summaryLine } from './refuels'
 import { DEFAULT_UNITS, setUnits } from './units'
 
 afterEach(() => setUnits(DEFAULT_UNITS))
@@ -63,6 +63,11 @@ describe('the summary', () => {
     expect(missingSetting(none, 'cx60')).toContain('config/models/cx60/settings.yaml')
     expect(missingSetting(d({ currency: null, est_cost: null }), 'cx5')).toContain('fuel price')
     expect(missingSetting(d(), 'cx5')).toBeNull()
+  })
+  it('says what the litres rest on when the gauge was measured (M96)', () => {
+    expect(refuelNotes(d())).toEqual([...REFUEL_NOTES])
+    expect(refuelNotes(d({ gauge_litres: 46.2 })).at(-1)).toContain('46.2 l for the whole gauge')
+    expect(missingSetting(d({ tank_litres: null, gauge_litres: 46.2 }), 'cx5')).toBeNull()
   })
   it('says so when there is none', () => {
     const empty = d({ fill_ups: 0, refuels: [], litres: null, est_cost: null, paid: null })

@@ -20,6 +20,8 @@ export const FUEL: Record<string, string> = {
   'The litres are what the gauge gained. Fuel burned between the two reports is not seen, so the real amount is a little higher.': 'Os litros são o que o indicador ganhou. O combustível gasto entre os dois relatórios não se vê, por isso a quantidade real é um pouco maior.',
   'The cost is an estimate: the litres times your price for that day. "Paid" is what you noted in fuel_log.yaml, matched to the fill-up nearest its date (up to 3 days away): a likely or uncertain match is marked when the date is off or the litres disagree.':
     'O custo é uma estimativa: os litros vezes o seu preço desse dia. "Pago" é o que registou em fuel_log.yaml, associado ao abastecimento mais próximo da data (até 3 dias de distância): uma associação provável ou incerta é assinalada quando a data não coincide ou os litros não batem certo.',
+  'The litres count {n} l for the whole gauge, 0 to 100 % (gauge_litres in settings.yaml), not the size of the tank.':
+    'Os litros contam {n} l para todo o indicador, de 0 a 100 % (gauge_litres em settings.yaml), e não a capacidade do depósito.',
   'likely match': 'associação provável',
   'uncertain match': 'associação incerta',
   'noted {n} day from the two reports': 'registado a {n} dia dos dois relatórios',

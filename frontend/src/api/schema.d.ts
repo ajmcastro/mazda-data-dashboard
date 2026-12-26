@@ -3192,6 +3192,8 @@ export interface components {
         Refuels: {
             /** Tank Litres */
             tank_litres?: number | null;
+            /** Gauge Litres */
+            gauge_litres?: number | null;
             /** Min Points */
             min_points: number;
             /** Currency */

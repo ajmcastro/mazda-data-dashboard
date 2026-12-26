@@ -16,7 +16,7 @@ import {
 } from '@frontend/lib'
 import { ACTIVITY_NOTE, hourBars, summaryLine as activityLine, weekdayBars } from '@frontend/activity'
 import { OCCUPANCY_NOTE, SENSORS_NOTE, monthBars, sensorRows, shares, summaryLine as occupancyLine } from '@frontend/occupancy'
-import { REFUEL_NOTES, amount, doubt, levels, matchLine, missingSetting, paidCell, sincePrevious, summaryLine as refuelsLine } from '@frontend/refuels'
+import { amount, doubt, levels, matchLine, missingSetting, paidCell, refuelNotes, sincePrevious, summaryLine as refuelsLine } from '@frontend/refuels'
 import { routineOf } from '@frontend/routines'
 import { kindLabel, suggestionText } from '@frontend/service'
 import { documents, meaningOf, meanings, valueText } from '@frontend/signals'
@@ -512,7 +512,7 @@ export async function statusPage(api: Api, range: Range): Promise<Section[]> {
           { muted: true },
         ),
       ],
-      notes: refuels.refuels.length ? REFUEL_NOTES.map((n) => tr(n)) : [],
+      notes: refuels.refuels.length ? refuelNotes(refuels) : [],
     })
   }
   void missingSetting // it names a file on the Mac: not said here

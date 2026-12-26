@@ -79,7 +79,7 @@ export function summaryLine(d: Refuels | undefined): string | null {
 /** What is missing to show litres and costs, or null when nothing is. */
 export function missingSetting(d: Refuels | undefined, modelId: string): string | null {
   if (!d || d.fill_ups === 0) return null
-  if (d.tank_litres === null || d.tank_litres === undefined) {
+  if ((d.tank_litres ?? d.gauge_litres ?? null) === null) {
     return tr('Set tank_litres (the size of the fuel tank) in config/models/{model}/settings.yaml to see litres instead of points of the gauge.', { model: modelId })
   }
   if (!d.currency) return tr('Set a fuel price in config/models/{model}/settings.yaml to see an estimated cost.', { model: modelId })
@@ -98,3 +98,12 @@ export const REFUEL_NOTES = [
   msg('The litres are what the gauge gained. Fuel burned between the two reports is not seen, so the real amount is a little higher.'),
   msg('The cost is an estimate: the litres times your price for that day. "Paid" is what you noted in fuel_log.yaml, matched to the fill-up nearest its date (up to 3 days away): a likely or uncertain match is marked when the date is off or the litres disagree.'),
 ] as const
+
+/** The notes under the list, with what the litres rest on when the owner measured the gauge (M96). */
+export function refuelNotes(d: Refuels): string[] {
+  const notes = REFUEL_NOTES.map((n) => tr(n))
+  if (d.gauge_litres !== null && d.gauge_litres !== undefined) {
+    notes.push(tr('The litres count {n} l for the whole gauge, 0 to 100 % (gauge_litres in settings.yaml), not the size of the tank.', { n: fmtNum(d.gauge_litres, 1) }))
+  }
+  return notes
+}

@@ -31,6 +31,10 @@ fuel_prices:
 # need the size of the fuel tank (see the owner's manual). Remove the # and set YOUR tank's size, then run
 # `make model`. Without it fill-ups are shown in points of the gauge.
 tank_litres: 56
+# Optional: the litres 0 to 100 % of the gauge stand for, when that is less than the tank (some fuel is left at 0 %).
+# Litres at the pump / points the gauge rose x 100, from fill-ups to 100 %: 43.35 / 94 (25 Dec 2026) and
+# 34.21 / 74 (5 Dec 2026) both give 46. The fill-ups' litres are counted with this instead of tank_litres.
+gauge_litres: 46.2
 # A rise of the fuel level smaller than this many points is listed as doubtful (default 15).
 # refuel_min_points: 15
 # What you actually paid goes in a file next to this one, fuel_log.yaml (amounts in fuel_currency), e.g.

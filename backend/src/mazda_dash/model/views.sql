@@ -1003,15 +1003,17 @@ FROM ref_fuel_prices WINDOW w AS (ORDER BY valid_from);
 -- some time between the two, which is all the data can say. `points` is the rise in points of the gauge; a
 -- rise under 5 points is gauge noise (a slope, sloshing) and is not listed. `doubtful` = a rise that is under
 -- ref_settings.refuel_min_points (default 15), or one seen across a silence of 48 hours or more (the car may
--- have driven a lot in between, so the rise understates what went in). `litres` needs ref_settings.tank_litres
--- and is a LOWER bound: fuel burned between the two snapshots is not seen. Between two fill-ups the fuel
+-- have driven a lot in between, so the rise understates what went in). `litres` needs ref_settings.gauge_litres
+-- (M96: the litres the whole gauge stands for, less than the tank when a reserve is left at 0 %) or, without
+-- it, tank_litres, and is a LOWER bound: fuel burned between the two snapshots is not seen. Between two fill-ups the fuel
 -- used is the fall of the gauge from one's level after to the next one's level before, whatever the level the
 -- tank was filled to. `est_cost` = litres x the price in force that day (v_fuel_prices), an estimate.
 -- `local_day_before` / `local_day_after` are the car's local dates of the two snapshots (to match a payment
 -- the owner noted by date).
 CREATE OR REPLACE VIEW v_refuels AS
 WITH cfg AS (
-    SELECT try_cast(max(value) FILTER (WHERE key = 'tank_litres') AS DOUBLE) AS tank,
+    SELECT coalesce(try_cast(max(value) FILTER (WHERE key = 'gauge_litres') AS DOUBLE),
+                    try_cast(max(value) FILTER (WHERE key = 'tank_litres') AS DOUBLE)) AS gauge,
            coalesce(try_cast(max(value) FILTER (WHERE key = 'refuel_min_points') AS DOUBLE), 15) AS min_points,
            coalesce(max(value) FILTER (WHERE key = 'car_timezone'), 'UTC') AS zone,
            max(value) FILTER (WHERE key = 'fuel_currency') AS currency
@@ -1038,15 +1040,15 @@ SELECT c.before_at, c.after_at,
        CAST(timezone(cfg.zone, make_timestamptz(epoch_us(c.after_at))) AS DATE) AS local_day_after,
        c.level_before, c.level_after, c.points, c.gap_hours, c.odometer_km,
        c.points < cfg.min_points OR c.gap_hours >= 48 AS doubtful,
-       round(c.points * cfg.tank / 100, 1) AS litres,
+       round(c.points * cfg.gauge / 100, 1) AS litres,
        c.previous_after_at,
        round(c.odometer_km - c.previous_odometer_km, 1) AS km_since_previous,
-       round((c.previous_level_after - c.level_before) * cfg.tank / 100, 1) AS used_since_previous_l,
+       round((c.previous_level_after - c.level_before) * cfg.gauge / 100, 1) AS used_since_previous_l,
        CASE WHEN c.odometer_km - c.previous_odometer_km >= 50 AND c.previous_level_after > c.level_before
-            THEN round(100 * (c.previous_level_after - c.level_before) * cfg.tank / 100
+            THEN round(100 * (c.previous_level_after - c.level_before) * cfg.gauge / 100
                        / (c.odometer_km - c.previous_odometer_km), 2) END AS l_per_100km_since_previous,
-       round(c.points * cfg.tank / 100 * p.per_l, 2) AS est_cost,
-       CASE WHEN p.per_l IS NOT NULL AND cfg.tank IS NOT NULL THEN cfg.currency END AS currency
+       round(c.points * cfg.gauge / 100 * p.per_l, 2) AS est_cost,
+       CASE WHEN p.per_l IS NOT NULL AND cfg.gauge IS NOT NULL THEN cfg.currency END AS currency
 FROM chained c CROSS JOIN cfg
 LEFT JOIN v_fuel_prices p
        ON CAST(c.after_at AS DATE) >= p.valid_from AND (p.valid_to IS NULL OR CAST(c.after_at AS DATE) < p.valid_to);

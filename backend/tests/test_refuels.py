@@ -144,6 +144,34 @@ def test_without_the_tank_size_there_are_points_but_no_litres_or_costs(tmp_path)
         )
 
 
+def test_the_gauge_can_stand_for_less_than_the_tank(tmp_path):
+    """M96: with a reserve left at 0 %, a rise of 60 points is not 60 % of the tank."""
+    got = get(make_db(tmp_path / "a", TWO_FILLS, SETTINGS + "gauge_litres: 40\n"))
+    newest, first = got["refuels"]
+    assert (got["tank_litres"], got["gauge_litres"], got["litres"]) == (50, 40, 54.0)
+    assert (first["litres"], first["est_cost"]) == (24.0, 48.0)
+    # 90 % down to 20 % is 28 l over 1,045 km
+    assert newest["used_since_previous_l"] == 28.0
+    assert newest["l_per_100km_since_previous"] == round(100 * 28 / 1045, 2)
+    # it is enough on its own, and without it the tank's size counts as before
+    alone = get(make_db(tmp_path / "b", TWO_FILLS, "gauge_litres: 40\n"))
+    assert alone["tank_litres"] is None and alone["litres"] == 54.0
+    assert get(make_db(tmp_path / "c", TWO_FILLS))["gauge_litres"] is None
+
+
+def test_a_measured_gauge_makes_a_payments_litres_agree(tmp_path):
+    """The owner's fill-up of 25 Dec 2026: 6 to 100 %, 43.35 l at the pump, in a tank of 56 l."""
+    readings = [(0, 6, 8108), (1, 100, 8109)]
+    log = "- {date: 2026-05-01, paid: 78.64, litres: 43.35}\n"
+    base = SETTINGS.replace("tank_litres: 50", "tank_litres: 56")
+    [by_tank] = get(make_db(tmp_path / "a", readings, base, log))["refuels"]
+    assert by_tank["litres"] == 52.6 and by_tank["confidence"] == "medium"
+    [by_gauge] = get(
+        make_db(tmp_path / "b", readings, base + "gauge_litres: 46.2\n", log)
+    )["refuels"]
+    assert by_gauge["litres"] == 43.4 and by_gauge["confidence"] == "high"
+
+
 def test_without_a_price_there_are_litres_but_no_cost(tmp_path):
     got = get(make_db(tmp_path, TWO_FILLS, "tank_litres: 50\n"))
     assert got["litres"] == 67.5 and got["est_cost"] is None and got["currency"] is None
@@ -267,6 +295,11 @@ def test_no_fuel_log_is_an_empty_table_and_amounts_need_a_currency(tmp_path):
     [
         ("tank_litres: 5\n", "tank_litres must be a number from 20 to 200"),
         ("tank_litres: big\n", "tank_litres must be a number"),
+        ("gauge_litres: 5\n", "gauge_litres must be a number from 10 to 200"),
+        (
+            "tank_litres: 50\ngauge_litres: 51\n",
+            "gauge_litres .51. cannot be more than tank_litres .50.",
+        ),
         ("refuel_min_points: 2\n", "refuel_min_points must be a number from 5 to 80"),
         ("refuel_min_points: true\n", "refuel_min_points must be a number"),
     ],

@@ -51,6 +51,7 @@ export const refuels: Handler = async ({ con, range }) => {
   const base = ((await con.hasTable('ref_fuel_paid')) ? MATCHED : NO_PAYMENTS) + fillUps(where)
   const settings = await con.one(
     "SELECT try_cast(max(value) FILTER (WHERE key = 'tank_litres') AS DOUBLE) AS tank_litres, " +
+      "try_cast(max(value) FILTER (WHERE key = 'gauge_litres') AS DOUBLE) AS gauge_litres, " +
       "coalesce(try_cast(max(value) FILTER (WHERE key = 'refuel_min_points') AS DOUBLE), 15) AS min_points, " +
       "max(value) FILTER (WHERE key = 'fuel_currency') AS currency FROM ref_settings",
   )
@@ -79,6 +80,7 @@ export const refuels: Handler = async ({ con, range }) => {
   )
   return {
     tank_litres: settings.tank_litres ?? null,
+    gauge_litres: settings.gauge_litres ?? null,
     min_points: settings.min_points,
     currency: settings.currency ?? null,
     fill_ups: totals.fill_ups,

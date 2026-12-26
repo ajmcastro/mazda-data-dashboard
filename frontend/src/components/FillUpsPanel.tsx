@@ -5,7 +5,7 @@ import { useDayHref } from '../range'
 import type { Refuel } from '../api/types'
 import { fmtDate, fmtNum } from '../lib'
 import { useCurrentModel } from '../model'
-import { REFUEL_NOTES, amount, between, doubt, levels, matchLine, missingSetting, paidCell, sincePrevious, summaryLine } from '../refuels'
+import { amount, between, doubt, levels, matchLine, missingSetting, paidCell, refuelNotes, sincePrevious, summaryLine } from '../refuels'
 import { Badge, DataTable, Panel, QueryState, type Column } from './ui'
 
 /** The fill-ups of the period: rises of the fuel level between two status reports (PLAN.md M47). */
@@ -59,8 +59,8 @@ export function FillUpsPanel() {
             )}
             {d.refuels.length > 0 && (
               <ul className="car-notes muted">
-                {REFUEL_NOTES.map((n) => (
-                  <li key={n}>{tr(n)}</li>
+                {refuelNotes(d).map((n) => (
+                  <li key={n}>{n}</li>
                 ))}
               </ul>
             )}

@@ -17,8 +17,8 @@ DEFAULTS = {"car_timezone": "UTC", "tire_stale_hours": "6"}
 # fuel_currency / fuel_prices / fuel_price_per_l are optional: without a price there is no cost figure
 FUEL_KEYS = {"fuel_currency", "fuel_prices", "fuel_price_per_l"}
 # the fill-ups (M47): the tank's size turns points of fuel level into litres (no default: without it the log
-# shows points), and a rise of the level counts as a fill-up from this many points on
-REFUEL_KEYS = {"tank_litres", "refuel_min_points"}
+# shows points), or what the whole gauge stands for when that is less (M96), and a rise of the level counts as a fill-up from this many points on
+REFUEL_KEYS = {"tank_litres", "gauge_litres", "refuel_min_points"}
 REFUEL_MIN_POINTS = 15.0
 # warning episodes (M63): a silence longer than this many minutes between two warnings starts a new episode
 EPISODE_MINUTES = 10
@@ -357,6 +357,20 @@ def load_settings(con: duckdb.DuckDBPyConnection, path: Path | None) -> dict[str
     tank = _number(path, data, "tank_litres", 20, 200, "the size of the fuel tank")
     if tank is not None:
         values["tank_litres"] = f"{tank:g}"
+    gauge = _number(
+        path,
+        data,
+        "gauge_litres",
+        10,
+        200,
+        "the litres between 0 and 100 % of the fuel gauge",
+    )
+    if gauge is not None:
+        if tank is not None and gauge > tank:
+            raise ValueError(
+                f"{path}: gauge_litres ({gauge:g}) cannot be more than tank_litres ({tank:g})"
+            )
+        values["gauge_litres"] = f"{gauge:g}"
     points = _number(
         path,
         data,

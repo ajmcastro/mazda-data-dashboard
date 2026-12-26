@@ -10969,6 +10969,17 @@
             ],
             "title": "Tank Litres"
           },
+          "gauge_litres": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gauge Litres"
+          },
           "min_points": {
             "type": "number",
             "title": "Min Points"

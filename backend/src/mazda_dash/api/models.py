@@ -583,7 +583,7 @@ class Refuel(BaseModel):
     odometer_km: float | None = None
     doubtful: bool  # a small rise, or one seen across a long silence
     litres: float | None = (
-        None  # needs tank_litres; a lower bound (fuel burned in between is not seen)
+        None  # needs gauge_litres or tank_litres; a lower bound (fuel burned in between is not seen)
     )
     km_since_previous: float | None = None
     used_since_previous_l: float | None = (
@@ -613,7 +613,10 @@ class FuelPayment(BaseModel):
 
 class Refuels(BaseModel):
     tank_litres: float | None = (
-        None  # settings.yaml; without it there are no litres or costs
+        None  # settings.yaml; without it (or gauge_litres) there are no litres or costs
+    )
+    gauge_litres: float | None = (
+        None  # settings.yaml (M96): what 0 to 100 % of the gauge stands for, used instead of the tank's size
     )
     min_points: float  # a rise under this is doubtful
     currency: str | None = None

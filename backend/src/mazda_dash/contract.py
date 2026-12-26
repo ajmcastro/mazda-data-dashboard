@@ -360,6 +360,12 @@ def add_silent_unit(con) -> None:
     )
 
 
+def add_gauge_litres(con) -> None:
+    """M96: the CX-60's litres counted by the gauge instead of the tank's size. Only in the recorded database, never
+    in the sample files, so that both apps answer for a car with the setting and for one without."""
+    con.execute("INSERT INTO ref_settings (key, value) VALUES ('gauge_litres', '48.5')")
+
+
 def generate(out: Path, source_db: Path | None = None, model_id: str = "cx5") -> dict:
     """Record the goldens of one model into ``out``. With ``source_db`` (e.g. your real database) that
     database is used instead of the model's sample data; it is copied first because the alert requests
@@ -382,6 +388,8 @@ def generate(out: Path, source_db: Path | None = None, model_id: str = "cx5") ->
         if not source_db and model.id in MAZDA_PROFILES:
             add_obdlink_report(edge, model.id, Path(tmp))
             add_silent_unit(edge)
+        if not source_db and model.id == "cx60":
+            add_gauge_litres(edge)
         edge.close()
         build_pack(db, out / "sample.cx5pack", model=model)
         previous = os.environ.get("MAZDA_DB")

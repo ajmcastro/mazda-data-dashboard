@@ -516,8 +516,15 @@ the level in % only, so two optional lines in your model's `settings.yaml` make 
 
 ```yaml
 tank_litres: 56          # the size of YOUR fuel tank (owner's manual): shows litres instead of points of the gauge
+gauge_litres: 46.2       # optional: the litres 0 to 100 % of the gauge stand for, when less than the tank (see below)
 refuel_min_points: 15    # a smaller rise is listed as "doubtful" (default 15)
 ```
+
+A gauge at 0 % can still have a reserve under it, so the whole gauge may stand for less than the tank, and litres
+counted with the tank's size come out too high. To measure yours, take a fill-up to 100 % and divide the litres at the
+pump by the points the gauge rose, times 100: 43.35 l for a rise from 6 to 100 % is 43.35 ÷ 94 × 100 = 46.1 l. Check it
+with a second fill-up before you set `gauge_litres`; the litres, the estimated cost and the consumption between
+fill-ups then use it, and `tank_litres` stays the size of the tank.
 
 What it shows is an estimate and says so: a fill-up happened some time *between* two reports, the litres are what
 the gauge gained (fuel burned in between is not seen, so the real amount is a little higher), and the cost is those
@@ -1258,7 +1265,9 @@ data.
 - **The model selector does not show my second car**: it lists only models that have data. Put the car's exports
   in `data/<id>/` and run `make ingest MODEL=<id>`. (The address `?model=<id>` shows where to put the files.)
 - **The cost figures are missing**: no fuel price is set for that car; see [Fuel cost](#fuel-cost-optional).
-- **Fill-ups show "points" instead of litres**: `tank_litres` is not set for that car; see [Fill-ups](#fill-ups-optional).
+- **Fill-ups show "points" instead of litres**: neither `tank_litres` nor `gauge_litres` is set for that car; see [Fill-ups](#fill-ups-optional).
+- **Fill-ups show more litres than you put in**: the gauge probably keeps a reserve under 0 %; set `gauge_litres`, see
+  [Fill-ups](#fill-ups-optional).
 - **There is no Import entry in the menu, or no "Add an entry" in the service log**: the server is read-only.
   That is always so in the demo and in the phone app, and with `MAZDA_READONLY=1`; use `make dev` on your own data.
 - **The dashboard is in the wrong language**: the language menu is on *Auto*, which follows your browser. Pick

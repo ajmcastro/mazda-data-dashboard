@@ -68,6 +68,7 @@ def refuels(con: duckdb.DuckDBPyConnection, rng: DateRange) -> m.Refuels:
     settings = one(
         con,
         "SELECT try_cast(max(value) FILTER (WHERE key = 'tank_litres') AS DOUBLE) AS tank_litres, "
+        "try_cast(max(value) FILTER (WHERE key = 'gauge_litres') AS DOUBLE) AS gauge_litres, "
         "coalesce(try_cast(max(value) FILTER (WHERE key = 'refuel_min_points') AS DOUBLE), 15) AS min_points, "
         "max(value) FILTER (WHERE key = 'fuel_currency') AS currency FROM ref_settings",
     )
