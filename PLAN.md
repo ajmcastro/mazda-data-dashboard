@@ -383,7 +383,7 @@ The app is a web app (a PWA), so the same hosted address works in Chrome on Andr
 - **Left out:** interactive widgets (nothing to change from a widget), a widget on the watch (M91+), Live Activities (nothing happens live).
 - **Tests:** `mobile/test/summary.test.ts` (every sample car in both languages: the date, no VIN, the oil countdown only where the car sends it, each reminder once). The three Home Screen sizes were checked by hand in the simulator. On the iPhone and iPad the app was installed in Release with the app group and measured.
 
-### M91 — The watch app and its complications ✅ done (on the real watch: not yet checked)
+### M91 — The watch app and its complications ✅ done (on the real watch since 26 Dec 2026)
 
 **M91 as built (20 Dec 2026).**
 
@@ -394,7 +394,7 @@ The app is a web app (a PWA), so the same hosted address works in Chrome on Andr
 - **Left out until M92:** writing anything on the watch (fill-ups, service notes).
 - **Checked:** the watch screens in the Ultra 4 simulator from copied summaries; acknowledging; the Crown. The simulators' WatchConnectivity does not work here (its daemon `appconduitd` is missing from the simulator runtime), so the link is checked only on the real devices. The iPhone app with the watch app inside is signed and installed on the owner's iPhone. The watch app gets installed through the iPhone's Watch app. The complications were not looked at on a face.
 
-### M92 — Writing things down ✅ done (21 Dec 2026; the watch's part not yet on the real watch)
+### M92 — Writing things down ✅ done (21 Dec 2026; a fill-up written on a real device not yet tried)
 
 - **What can be written:** a **fill-up** (date, amount paid in the car's fuel currency, litres optional, odometer optional) and a **service note** (date, kind from `SERVICE_KINDS`, a note of one line, odometer optional): the same fields as `fuel_log.yaml` and `service_log.yaml`. The odometer of a fill-up is kept in the notes file but not written to `fuel_log.yaml`, which has no such field.
 - **Where:** a Notes tab on the iPhone and iPad (forms, the list of entries, "Send to the Mac"), and on the watch (amount and litres with the Digital Crown, the note by dictation, the kind from a list; sent to the iPhone with `transferUserInfo`, so it waits there when the iPhone is out of reach). An App Shortcut on the watch opens the fill-up form (so the Action button can be set to it).
@@ -408,7 +408,7 @@ The app is a web app (a PWA), so the same hosted address works in Chrome on Andr
 - **Watch:** two buttons on each car's card. The fill-up form turns the tapped figure with the Crown (amount in steps of 0.05, litres of 0.1, litres can be left out); the service form has a kind and dictation. The "Log a fill-up" shortcut opens the form, so the Action button can be set to it. The summary carries each car's currency and kinds (`form`).
 - **Mac:** `backend/src/mazda_dash/notes.py`, `make import-notes`. Checked by hand on the file the simulator made, against a copy of `config/`: listed, added with `--add`, nothing the second time.
 - **Tests:** backend `test_notes.py` (11), mobile `test/notes.test.ts` (6), iOS `notesAreKeptCheckedAndReadyForTheMac`.
-- **Not checked:** the watch sending to the iPhone (WatchConnectivity does not work in the simulators here, and the real watch cannot be installed yet).
+- **Not checked:** the watch sending to the iPhone (WatchConnectivity does not work in the simulators here, and the real watch could not be reached yet). On 26 Dec 2026 the watch app was installed and its link to the iPhone worked; entering a fill-up, on the watch or in the iPhone app, had not been tried.
 
 ### M93 — The remaining pages ✅ done (21 Dec 2026)
 
@@ -446,7 +446,9 @@ Looked at first on the 11" iPad simulator: the tab bar becomes a sidebar in land
 - **Drop:** a `.cx5pack` dragged onto a window is copied and imported (`PackFile`, a `Transferable` of the app's file type). Not tried by hand: the simulator cannot drag from Files.
 - **Tests:** `MazdaDashUITests/KeyboardTests` on the iPad simulator (⌘4 opens Faults, ⌘] the next car, ⌘N a second window). Checked by eye: Faults and Trends in landscape, Faults in portrait.
 
-### M95 — Finish ✅ done (21 Dec 2026; the watch not yet installed on the real watch)
+### M95 — Finish ✅ done (21 Dec 2026; the watch app installed on 26 Dec 2026)
+
+**The real watch (26 Dec 2026).** Once `xcrun devicectl list devices` listed the watch, a Release build of the iPhone app was signed for it and `xcrun devicectl device install app --device <watch udid> <MazdaDash.app>/Watch/MazdaWatch.app` installed the watch app directly (a first connection can fail: try again). The owner confirmed that the link works: the watch shows every car with the newest data. TestFlight is not needed.
 
 - **Accessibility:** `MazdaDashUITests/AccessibilityTests` runs Apple's audit (`performAccessibilityAudit`) on the nine pages ⌘1–⌘9 open, contrast first and on its own (the Dynamic Type checks enlarge the text, and a page reflowing gives false contrast readings), each page settled first. It fails on contrast, clipped text, unsupported Dynamic Type, unreachable text and small tap targets. It notes what nearly passes, "partially unsupported" Dynamic Type, chart bars (no tap targets; VoiceOver reads a chart as a graph), and contrast at the faded bottom edge (iOS 26 fades scrolled content there by design). It found 347 issues, now 0 failing. The fixes:
   - a darker secondary grey (`Color.subtle`, WCAG AA on cards and ground), used for every grey text and the neutral tone;
