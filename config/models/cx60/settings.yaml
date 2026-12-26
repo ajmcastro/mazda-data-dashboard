@@ -21,6 +21,7 @@ fuel_prices:
    - {from: 2026-10-01, per_l: 2.159}
    - {from: 2026-11-01, per_l: 2.135}
    - {from: 2026-11-28, per_l: 2.034}   
+   - {from: 2026-12-25, per_l: 1.894}     
 
 # Optional: fill-ups (the "Fill-ups" panel on Status). The car reports the fuel level in % only, so litres
 # need the size of the fuel tank (see the owner's manual). Remove the # and set YOUR tank's size, then run
