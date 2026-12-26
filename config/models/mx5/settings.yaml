@@ -21,6 +21,7 @@ fuel_prices:
    - {from: 2026-11-18, per_l: 1.859}
    - {from: 2026-11-24, per_l: 1.829}
    - {from: 2026-12-05, per_l: 1.804}   
+   - {from: 2026-12-25, per_l: 1.814}        
 
 # Optional: the size of the fuel tank (see the owner's manual), for fill-ups in litres. The MX-5's is about 45 l.
 tank_litres: 45
