@@ -1,5 +1,6 @@
 import CarEngine
 import Foundation
+import PDFKit
 import Testing
 
 @testable import MazdaDash
@@ -145,6 +146,25 @@ struct AppModelTests {
     if car != .mx5 { #expect(compare.contains { $0.id == "metrics" }) }
     let report: ReportScreen = try await model.page("report")
     #expect(report.sections.first?.id == "options" && report.footer.count == 3)
+  }
+
+  /// The PDF is drawn outside the window, so it must bring everything its rows need: without the router the app
+  /// stopped on a car whose report has a table.
+  @Test(arguments: DemoCar.allCases)
+  func theReportBecomesAPDF(car: DemoCar) async throws {
+    let model = model()
+    await model.start()
+    await model.importPack(at: try file(car))
+    let report: ReportScreen = try await model.page("report")
+    let url = try ReportView.makePDF(report, model: model)
+    defer { try? FileManager.default.removeItem(at: url) }
+    let pdf = try #require(PDFDocument(url: url))
+    #expect(pdf.pageCount >= 1)
+    // every section is in it, down to the last
+    let text = try #require(pdf.string).filter { !$0.isWhitespace }
+    for title in report.sections.filter({ $0.id != "options" }).compactMap(\.title) {
+      #expect(text.localizedCaseInsensitiveContains(title.filter { !$0.isWhitespace }), "\(title)")
+    }
   }
 
   @Test func anAcknowledgedAlertStaysSoAfterAnotherPackOfTheCar() async throws {

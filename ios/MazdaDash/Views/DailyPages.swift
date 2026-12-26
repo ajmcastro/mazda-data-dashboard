@@ -361,7 +361,7 @@ struct ReportView: View {
         let made: ReportScreen = try await model.page("report", state)
         report = made
         failed = nil
-        pdf = try? makePDF(made)
+        pdf = try? Self.makePDF(made, model: model)
       } catch is CancellationError {
       } catch {
         failed = error.localizedDescription
@@ -375,7 +375,7 @@ struct ReportView: View {
   }
 
   /// The report on A4 pages, in light colours whatever the theme, made on this device (no server).
-  private func makePDF(_ report: ReportScreen) throws -> URL {
+  static func makePDF(_ report: ReportScreen, model: AppModel) throws -> URL {
     let page = CGSize(width: 595, height: 842)
     let margin: CGFloat = 36
     let content = VStack(alignment: .leading, spacing: 14) {
@@ -387,7 +387,9 @@ struct ReportView: View {
     }
     .padding(margin)
     .frame(width: page.width, alignment: .leading)
+    // drawn outside the window, so nothing is inherited: the rows need a router even though nothing can be tapped here
     .environment(model)
+    .environment(Router(page: .overview))
     .environment(\.colorScheme, .light)
     let renderer = ImageRenderer(content: content)
     renderer.proposedSize = ProposedViewSize(width: page.width, height: nil)
